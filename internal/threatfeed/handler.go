@@ -5,6 +5,8 @@ import (
 	"embed"
 	"encoding/csv"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -61,9 +63,7 @@ func (s *webServer) handleJSON(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	e := json.NewEncoder(w)
-	e.SetIndent("", "  ")
-	if err := e.Encode(map[string]any{"threat_feed": s.db.snapshot(opt)}); err != nil {
+	if err := jsonv2.MarshalWrite(w, map[string]any{"threat_feed": s.db.snapshot(opt)}, jsontext.WithIndent("  ")); err != nil {
 		console.Error(console.Feed, "Failed to serve JSON threatfeed: %v", err)
 		return
 	}
