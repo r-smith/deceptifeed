@@ -523,7 +523,7 @@ func (t threatRecords) sort(method sortMethod, descending bool) {
 }
 
 // convertToIndicators converts the threatfeed into a collection of STIX
-// STIX Indicator objects.
+// Indicator objects.
 func (t threatRecords) convertToIndicators() []stix.Object {
 	if len(t) == 0 {
 		return []stix.Object{}

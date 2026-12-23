@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-// Compile-time check to ensure Monitor staisfies the io.Writer interface.
+// Compile-time check to ensure Monitor satisfies the io.Writer interface.
 var _ io.Writer = (*Monitor)(nil)
 
 // Monitor is an io.Writer that sends bytes written to its Write method to an

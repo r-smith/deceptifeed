@@ -183,7 +183,7 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 		// record proxy information.
 		if srv.SourceIPHeader != "" {
 			// If the header is missing, invalid, contains multiple IPs, or if
-			// there a multiple headers with the same name, parsing will fail,
+			// there are multiple headers with the same name, parsing will fail,
 			// and SourceIP will contain the IP that connected to the honeypot.
 			evt.ProxyIP = evt.SourceIP
 			header := r.Header[srv.SourceIPHeader]

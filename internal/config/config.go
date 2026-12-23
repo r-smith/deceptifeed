@@ -65,7 +65,7 @@ type Config struct {
 }
 
 // Load reads an XML configuration file, decodes it into a Config struct, and
-// applies sever defaults.
+// applies server defaults.
 func Load(filename string) (*Config, error) {
 	file, err := os.Open(filename)
 	if err != nil {

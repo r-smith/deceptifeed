@@ -162,7 +162,7 @@ const (
 	UDP
 )
 
-// String returns a string represenation of ServerType.
+// String returns a string representation of ServerType.
 func (t ServerType) String() string {
 	return [...]string{"http", "https", "ssh", "tcp", "udp"}[t]
 }

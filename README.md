@@ -314,7 +314,7 @@ The TCP honeypot server lets you create customizable honeypot services that log 
     "helo": "HELO example.com",
     "mail_from": "MAIL FROM:<spammer@example.com>",
     "rcpt_to": "RCPT TO:<recipient@example.com>",
-    "line1": "Subject: Congratualtions! You've won!",
+    "line1": "Subject: Congratulations! You've won!",
     "line2": "From: Customer Support <spammer@example.com>",
     "line3": "To: recipient@example.com",
   }

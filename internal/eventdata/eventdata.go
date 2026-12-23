@@ -27,7 +27,7 @@ type Connection struct {
 	ServerPort uint16
 
 	// ProxyIP is the IP address of the upstream proxy that forwarded the
-	// connection to the honeypot. It is only set when the the honeypot is
+	// connection to the honeypot. It is only set when the honeypot is
 	// configured to run behind a proxy.
 	ProxyIP netip.Addr
 

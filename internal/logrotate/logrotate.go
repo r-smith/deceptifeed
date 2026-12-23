@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// Compile-time check to ensure File staisfies the io.WriteCloser interface.
+// Compile-time check to ensure File satisfies the io.WriteCloser interface.
 var _ io.WriteCloser = (*File)(nil)
 
 // File is an io.WriteCloser that supports appending data to a file and file
@@ -96,7 +96,7 @@ func (f *File) rotate() error {
 }
 
 // Write writes len(b) bytes from b to the File. If the File's size exceeds its
-// maxSize, the file is renamed, a new file is opened with the orginal name,
+// maxSize, the file is renamed, a new file is opened with the original name,
 // and the write is applied to the new file. Write returns the number of bytes
 // written and an error, if any. Write returns a non-nil error when n != len(b).
 func (f *File) Write(b []byte) (n int, err error) {

@@ -304,7 +304,7 @@ uninstall_app() {
 
     # Delete the installation directory, if it exists.
     if [[ -d "${install_dir}" ]]; then
-        # Directory exists. Prompt for comfirmation to delete.
+        # Directory exists. Prompt for confirmation to delete.
         echo
         echo -e " ${red}The installation directory may contain logs and configuration files."
         echo -e " ${red}Are you ready to delete ${blue}'${install_dir}'${red}?${clear}"
@@ -322,7 +322,7 @@ uninstall_app() {
             echo -e " ${msg_info}  ${gray}Deleting installation directory: ${cyan}${install_dir}/${clear}"
             rm -rf "${install_dir}"
         else
-            # Skip deleteion.
+            # Skip deletion.
             echo
             echo -e " ${msg_info}  ${gray}Skipping deletion.${clear}"
         fi

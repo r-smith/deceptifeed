@@ -68,7 +68,7 @@ func (s *webServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// displayLogErrorPage servers an error page when there is a problem parsing
+// displayLogErrorPage serves an error page when there is a problem parsing
 // log files.
 func displayLogErrorPage(w http.ResponseWriter, err error) {
 	w.WriteHeader(http.StatusInternalServerError)
@@ -377,7 +377,7 @@ func (httpHostStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpHostStats) string { return e.Details.Host })
 }
 
-// logFiles represents open honeypot log files and their associate io.Reader.
+// logFiles represents open honeypot log files and their associated io.Reader.
 type logFiles struct {
 	servers []config.Server
 	files   []*os.File
