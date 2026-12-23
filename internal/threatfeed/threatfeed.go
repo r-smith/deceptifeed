@@ -562,6 +562,7 @@ func (t threatRecords) convertToObservables() []stix.Object {
 			ID:           stix.DeterministicID(t, "{\"value\":\""+entry.IP.String()+"\"}"),
 			Value:        entry.IP.String(),
 			CreatedByRef: stix.DeceptifeedID,
+			LastSeen:     entry.LastSeen,
 		})
 	}
 	return result

@@ -86,6 +86,10 @@ type ObservableIP struct {
 	ID           string `json:"id"`                       // Required
 	Value        string `json:"value"`                    // Required
 	CreatedByRef string `json:"created_by_ref,omitempty"` // Optional
+
+	// LastSeen is used to set TAXII response headers. It isn't part of the
+	// STIX object and is excluded from the JSON output.
+	LastSeen time.Time `json:"-"`
 }
 
 // Identity represents a STIX Identity SDO, used to represent individuals,

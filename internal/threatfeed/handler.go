@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -263,11 +262,7 @@ func handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 			case stix.Sighting:
 				timestamp = v.LastSeen
 			case stix.ObservableIP:
-				if addr, err := netip.ParseAddr(v.Value); err == nil {
-					if t, ok := db.entries[addr.Unmap()]; ok {
-						timestamp = t.lastSeen
-					}
-				}
+				timestamp = v.LastSeen
 			case stix.Identity:
 				timestamp = v.Created
 			}
