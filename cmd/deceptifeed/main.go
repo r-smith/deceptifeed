@@ -174,7 +174,13 @@ func run(ctx context.Context, cfg *config.Config) {
 
 			switch s.Type {
 			case config.HTTP, config.HTTPS:
-				httpserver.Start(&s, feed)
+				honeypot, err := httpserver.Start(&s, feed)
+				if err != nil {
+					console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", s.Port, err)
+					return
+				}
+				<-ctx.Done()
+				honeypot.Close()
 			case config.SSH:
 				honeypot, err := sshserver.Start(&s, feed)
 				if err != nil {

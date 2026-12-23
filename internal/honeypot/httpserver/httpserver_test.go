@@ -1,0 +1,163 @@
+package httpserver
+
+import (
+	"bufio"
+	"crypto/tls"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
+)
+
+// newTestServer returns the config for a honeypot on an unused port. Log
+// entries are sent to the returned channel.
+func newTestServer(t *testing.T, serverType config.ServerType) (*config.Server, <-chan []byte) {
+	t.Helper()
+
+	// Find an unused port.
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+
+	monitor := logmonitor.New()
+	return &config.Server{
+		Type:            serverType,
+		Port:            uint16(port),
+		LogConnections:  true,
+		LogInteractions: true,
+		SessionTimeout:  5,
+		Logger:          slog.New(slog.NewJSONHandler(monitor, nil)),
+	}, monitor.Channel
+}
+
+// waitForLog waits for the next log entry and checks that it contains want.
+func waitForLog(t *testing.T, logs <-chan []byte, want string) {
+	t.Helper()
+
+	select {
+	case entry := <-logs:
+		if !strings.Contains(string(entry), want) {
+			t.Errorf("log entry = %s, want it to contain %q", entry, want)
+		}
+	case <-time.After(5 * time.Second):
+		t.Errorf("no log entry containing %q", want)
+	}
+}
+
+// connect opens a connection to the honeypot and waits for it to be accepted.
+func connect(t *testing.T, srv *config.Server, logs <-chan []byte) net.Conn {
+	t.Helper()
+
+	addr := fmt.Sprintf("127.0.0.1:%d", srv.Port)
+	var conn net.Conn
+	var err error
+	if srv.Type == config.HTTPS {
+		conn, err = tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true})
+	} else {
+		conn, err = net.Dial("tcp", addr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	waitForLog(t, logs, `"connection"`)
+	return conn
+}
+
+func TestStartAndStop(t *testing.T) {
+	for _, serverType := range []config.ServerType{config.HTTP, config.HTTPS} {
+		t.Run(serverType.String(), func(t *testing.T) {
+			srv, logs := newTestServer(t, serverType)
+			srv.HomePagePath = "." // Serve files from this folder.
+			feed := threatfeed.NewDB(config.ThreatFeed{})
+
+			honeypot, err := Start(srv, feed)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Stop the honeypot in the middle of a request.
+			conn := connect(t, srv, logs)
+			fmt.Fprint(conn, "GET /fs.go HTTP/1.1\r\n")
+			if err := honeypot.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			// New connections must be refused.
+			if c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", srv.Port)); err == nil {
+				c.Close()
+				t.Error("honeypot accepted a connection after it was stopped")
+			}
+
+			// The open request must still be answered and logged.
+			fmt.Fprint(conn, "Host: localhost\r\n\r\n")
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+			}
+			if !resp.Close {
+				t.Error("connection was kept open after the honeypot was stopped")
+			}
+			waitForLog(t, logs, "/fs.go")
+
+			// The honeypot must be able to start again on the same port.
+			honeypot, err = Start(srv, feed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer honeypot.Close()
+			connect(t, srv, logs)
+		})
+	}
+}
+
+func TestStartErrors(t *testing.T) {
+	feed := threatfeed.NewDB(config.ThreatFeed{})
+
+	t.Run("port in use", func(t *testing.T) {
+		srv, _ := newTestServer(t, config.HTTP)
+		honeypot, err := Start(srv, feed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer honeypot.Close()
+
+		if second, err := Start(srv, feed); err == nil {
+			second.Close()
+			t.Error("two honeypots started on the same port")
+		}
+	})
+
+	t.Run("invalid certificate", func(t *testing.T) {
+		srv, _ := newTestServer(t, config.HTTPS)
+		dir := t.TempDir()
+		srv.CertPath = filepath.Join(dir, "cert.pem")
+		srv.KeyPath = filepath.Join(dir, "key.pem")
+		for _, path := range []string{srv.CertPath, srv.KeyPath} {
+			if err := os.WriteFile(path, []byte("not a certificate"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if honeypot, err := Start(srv, feed); err == nil {
+			honeypot.Close()
+			t.Error("honeypot started with an invalid certificate")
+		}
+	})
+}

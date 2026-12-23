@@ -44,6 +44,13 @@ type responseConfig struct {
 	fsHandler http.Handler
 }
 
+// close releases the directory opened for serving files, if there is one.
+func (r *responseConfig) close() {
+	if r.fsRoot != nil {
+		_ = r.fsRoot.Close()
+	}
+}
+
 // determineConfig reads the given configuration and returns a responseConfig,
 // selecting the honeypot's response mode based on whether the HomePagePath
 // setting is empty, a file, or a directory.
@@ -78,17 +85,46 @@ func determineConfig(srv *config.Server) *responseConfig {
 // request details and updates the threatfeed as needed. If a filesystem path
 // is specified in the configuration, the honeypot serves static content from
 // the path.
-func Start(srv *config.Server, feed *threatfeed.DB) {
+//
+// Start returns once the honeypot is listening. Close the returned io.Closer to
+// stop accepting new connections. Open connections are left to finish.
+func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	response := determineConfig(srv)
-	if response.mode == modeDirectory {
-		defer response.fsRoot.Close()
+	h, err := listen(srv, response, feed)
+	if err != nil {
+		response.close()
+		return nil, err
 	}
-
-	listen(srv, response, feed)
+	return h, nil
 }
 
-// listen configures the HTTP or HTTPS server and begins serving clients.
-func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) {
+// honeypot is a running HTTP or HTTPS honeypot.
+type honeypot struct {
+	server   *http.Server
+	listener net.Listener
+	response *responseConfig
+}
+
+// Close stops the honeypot from accepting new connections. Open connections can
+// finish their current request.
+func (h *honeypot) Close() error {
+	err := h.listener.Close()
+
+	// Close idle connections now, and the rest after their current request.
+	h.server.SetKeepAlivesEnabled(false)
+
+	// Clean up anything still open after the session timeout.
+	time.AfterFunc(h.server.ReadTimeout, func() {
+		_ = h.server.Shutdown(context.Background())
+		h.response.close()
+	})
+
+	return err
+}
+
+// listen configures the HTTP or HTTPS server and begins serving clients in the
+// background.
+func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (*honeypot, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleRequest(srv, response, feed))
 	s := &http.Server{
@@ -112,16 +148,14 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) {
 	// Setup certificates if using HTTPS.
 	if srv.Type == config.HTTPS {
 		if err := configureTLS(s, srv); err != nil {
-			console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-			return
+			return nil, err
 		}
 	}
 
 	// Start the listener.
 	l, err := net.Listen("tcp", s.Addr)
 	if err != nil {
-		console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return
+		return nil, err
 	}
 
 	// Wrap the listener if Proxy Protocol is enabled.
@@ -130,13 +164,19 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) {
 	}
 	console.Info(console.HTTP, "Honeypot is active and listening on port %d", srv.Port)
 
-	// Start serving.
+	go serve(s, l, srv)
+	return &honeypot{server: s, listener: l, response: response}, nil
+}
+
+// serve accepts incoming connections until the listener is closed.
+func serve(s *http.Server, l net.Listener, srv *config.Server) {
+	var err error
 	if srv.Type == config.HTTPS {
 		err = s.ServeTLS(l, "", "")
 	} else {
 		err = s.Serve(l)
 	}
-	if err != nil {
+	if !errors.Is(err, net.ErrClosed) {
 		console.Error(console.HTTP, "Honeypot stopped on port %d: %v", srv.Port, err)
 	}
 }
