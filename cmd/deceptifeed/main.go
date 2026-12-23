@@ -186,7 +186,13 @@ func run(ctx context.Context, cfg *config.Config) {
 				<-ctx.Done()
 				honeypot.Close()
 			case config.UDP:
-				udpserver.Start(&s)
+				honeypot, err := udpserver.Start(&s)
+				if err != nil {
+					console.Error(console.UDP, "Failed to start honeypot on port %d: %v", s.Port, err)
+					return
+				}
+				<-ctx.Done()
+				honeypot.Close()
 			}
 		}(server)
 	}

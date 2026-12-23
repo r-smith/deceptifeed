@@ -2,6 +2,8 @@ package udpserver
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -18,16 +20,23 @@ import (
 // Because UDP is connectionless and prone to IP spoofing, source IP addresses
 // are considered unreliable. For this reason, the UDP server does not
 // integrate with the threatfeed.
-func Start(srv *config.Server) {
+//
+// Start returns once the honeypot is listening. Close the returned io.Closer to
+// stop the honeypot.
+func Start(srv *config.Server) (io.Closer, error) {
 	// Start the UDP server.
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{Port: int(srv.Port), IP: nil})
 	if err != nil {
-		console.Error(console.UDP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return
+		return nil, err
 	}
-	defer conn.Close()
 	console.Info(console.UDP, "Honeypot is active and listening on port %d", srv.Port)
 
+	go serve(conn, srv)
+	return conn, nil
+}
+
+// serve logs incoming packets until the connection is closed.
+func serve(conn *net.UDPConn, srv *config.Server) {
 	// Store the server's local IP for logging.
 	srvIP := config.GetHostIP()
 
@@ -37,6 +46,9 @@ func Start(srv *config.Server) {
 	// Listen for and capture incoming UDP packets.
 	for {
 		n, udpAddr, err := conn.ReadFromUDP(buf)
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
 		if err != nil {
 			continue
 		}
