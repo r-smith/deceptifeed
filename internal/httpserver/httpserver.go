@@ -84,16 +84,11 @@ func Start(srv *config.Server) {
 		defer response.fsRoot.Close()
 	}
 
-	switch srv.Type {
-	case config.HTTP:
-		listenHTTP(srv, response)
-	case config.HTTPS:
-		listenHTTPS(srv, response)
-	}
+	listen(srv, response)
 }
 
-// listenHTTP initializes and starts an HTTP (plaintext) honeypot server.
-func listenHTTP(srv *config.Server, response *responseConfig) {
+// listen configures the HTTP or HTTPS server and begins serving clients.
+func listen(srv *config.Server, response *responseConfig) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleRequest(srv, response))
 	s := &http.Server{
@@ -114,7 +109,15 @@ func listenHTTP(srv *config.Server, response *responseConfig) {
 		},
 	}
 
-	// Start the HTTP listener.
+	// Setup certificates if using HTTPS.
+	if srv.Type == config.HTTPS {
+		if err := configureTLS(s, srv); err != nil {
+			console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
+			return
+		}
+	}
+
+	// Start the listener.
 	l, err := net.Listen("tcp", s.Addr)
 	if err != nil {
 		console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
@@ -128,76 +131,41 @@ func listenHTTP(srv *config.Server, response *responseConfig) {
 	console.Info(console.HTTP, "Honeypot is active and listening on port %d", srv.Port)
 
 	// Start serving.
-	if err := s.Serve(l); err != nil {
+	if srv.Type == config.HTTPS {
+		err = s.ServeTLS(l, "", "")
+	} else {
+		err = s.Serve(l)
+	}
+	if err != nil {
 		console.Error(console.HTTP, "Honeypot stopped on port %d: %v", srv.Port, err)
-		return
 	}
 }
 
-// listenHTTPS initializes and starts an HTTPS (encrypted) honeypot server.
-func listenHTTPS(srv *config.Server, response *responseConfig) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", handleRequest(srv, response))
-	s := &http.Server{
-		Addr:              net.JoinHostPort("", strconv.Itoa(int(srv.Port))),
-		Handler:           mux,
-		ErrorLog:          log.New(io.Discard, "", log.LstdFlags),
-		ReadTimeout:       time.Duration(srv.SessionTimeout) * time.Second,
-		WriteTimeout:      time.Duration(srv.SessionTimeout) * time.Second * 2,
-		ReadHeaderTimeout: 0, // Falls back to ReadTimeout
-		IdleTimeout:       0, // Falls back to ReadTimeout
-		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
-			return context.WithValue(ctx, "conn", c)
-		},
-		ConnState: func(c net.Conn, state http.ConnState) {
-			if state == http.StateNew && (srv.LogConnections || srv.ReportConnections) {
-				go handleConnection(c, srv)
-			}
-		},
-	}
-
-	// Load the provided certificate and key. Generate a self-signed cert
-	// if the files are missing or paths are empty.
+// configureTLS prepares the server's TLS configuration. It loads the provided
+// certificate and key. A self-signed certificate is generated if the files are
+// missing or paths are empty.
+func configureTLS(s *http.Server, srv *config.Server) error {
 	cert, status, err := certutil.GetCertificate(srv.CertPath, srv.KeyPath)
 
 	if status == certutil.Generated {
 		console.Info(console.HTTP, "Generated self-signed TLS certificate")
 	}
 
-	// Handle cert initialization errors. Print a warning for save errors,
-	// while all other errors stop the honeypot.
 	if err != nil {
 		var saveError *certutil.SaveError
 		if errors.As(err, &saveError) {
+			// If failed to save, print a warning and continue.
 			console.Warning(console.HTTP, "Failed to save certificate to disk; generated cert will not persist: %v", err)
 		} else {
-			console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-			return
+			return err
 		}
 	} else if status == certutil.Generated && srv.CertPath != "" && srv.KeyPath != "" {
 		console.Info(console.HTTP, "Certificate saved to '%s'", srv.CertPath)
 		console.Info(console.HTTP, "Private key saved to '%s'", srv.KeyPath)
 	}
+
 	s.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
-
-	// Start the HTTPS listener.
-	l, err := net.Listen("tcp", s.Addr)
-	if err != nil {
-		console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return
-	}
-
-	// Wrap the listener if Proxy Protocol is enabled.
-	if srv.UseProxyProtocol {
-		l = &proxyproto.Listener{Listener: l}
-	}
-	console.Info(console.HTTP, "Honeypot is active and listening on port %d", srv.Port)
-
-	// Start serving.
-	if err := s.ServeTLS(l, "", ""); err != nil {
-		console.Error(console.HTTP, "Honeypot stopped on port %d: %v", srv.Port, err)
-		return
-	}
+	return nil
 }
 
 // handleRequest processes incoming HTTP and HTTPS client requests. It logs the
