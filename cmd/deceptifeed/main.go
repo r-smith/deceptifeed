@@ -9,15 +9,11 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"sync"
 	"syscall"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
-	"github.com/r-smith/deceptifeed/internal/honeypot/httpserver"
-	"github.com/r-smith/deceptifeed/internal/honeypot/sshserver"
-	"github.com/r-smith/deceptifeed/internal/honeypot/tcpserver"
-	"github.com/r-smith/deceptifeed/internal/honeypot/udpserver"
+	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -148,81 +144,44 @@ func main() {
 // run spawns the threatfeed and configured honeypot servers, and blocks until
 // the program is terminated.
 func run(ctx context.Context, cfg *config.Config) {
-	var wg sync.WaitGroup
-
 	// Load the threatfeed before starting the honeypots that report to it.
 	feed := threatfeed.NewDB(cfg.ThreatFeed)
 
 	// Start the threatfeed.
-	if cfg.ThreatFeed.Enabled {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			threatfeed.Start(cfg, feed)
-		}()
-	}
-
-	// Start the honeypots.
-	for _, server := range cfg.Servers {
-		if !server.Enabled {
-			continue
-		}
-
-		wg.Add(1)
-		go func(s config.Server) {
-			defer wg.Done()
-
-			switch s.Type {
-			case config.HTTP, config.HTTPS:
-				honeypot, err := httpserver.Start(&s, feed)
-				if err != nil {
-					console.Error(console.HTTP, "Failed to start honeypot on port %d: %v", s.Port, err)
-					return
-				}
-				<-ctx.Done()
-				honeypot.Close()
-			case config.SSH:
-				honeypot, err := sshserver.Start(&s, feed)
-				if err != nil {
-					console.Error(console.SSH, "Failed to start honeypot on port %d: %v", s.Port, err)
-					return
-				}
-				<-ctx.Done()
-				honeypot.Close()
-			case config.TCP:
-				honeypot, err := tcpserver.Start(&s, feed)
-				if err != nil {
-					console.Error(console.TCP, "Failed to start honeypot on port %d: %v", s.Port, err)
-					return
-				}
-				<-ctx.Done()
-				honeypot.Close()
-			case config.UDP:
-				honeypot, err := udpserver.Start(&s)
-				if err != nil {
-					console.Error(console.UDP, "Failed to start honeypot on port %d: %v", s.Port, err)
-					return
-				}
-				<-ctx.Done()
-				honeypot.Close()
-			}
-		}(server)
-	}
-
-	// Create a channel to signal if all servers stop.
-	done := make(chan struct{})
+	feedStopped := make(chan struct{})
 	go func() {
-		wg.Wait()
-		close(done)
+		defer close(feedStopped)
+		if cfg.ThreatFeed.Enabled {
+			threatfeed.Start(cfg, feed)
+		}
 	}()
 
-	// Block until all servers stop naturally or interrupt signal is received.
-	select {
-	case <-done:
-		console.Info(console.Main, "All servers stopped")
-	case <-ctx.Done():
-		console.Info(console.Main, "Shutting down...")
+	// Start the honeypots.
+	honeypots := honeypot.NewManager(feed)
+	started := 0
+	for _, srv := range cfg.Servers {
+		if !srv.Enabled {
+			continue
+		}
+		if err := honeypots.Start(srv); err == nil {
+			started++
+		}
 	}
+
+	// Block until an interrupt signal is received. If no honeypots are running,
+	// also stop when the threatfeed does.
+	if started == 0 {
+		select {
+		case <-feedStopped:
+		case <-ctx.Done():
+		}
+	} else {
+		<-ctx.Done()
+	}
+	console.Info(console.Main, "Shutting down...")
+
+	// Stop the honeypots so nothing new is reported while saving.
+	honeypots.StopAll()
 
 	// Save any changes made since the last periodic save.
 	feed.Save()
