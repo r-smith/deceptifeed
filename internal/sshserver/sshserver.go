@@ -58,6 +58,8 @@ func Start(srv *config.Server) {
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
+			// Pause briefly before trying again.
+			time.Sleep(100 * time.Millisecond)
 			continue
 		}
 
