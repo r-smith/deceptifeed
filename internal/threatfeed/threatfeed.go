@@ -52,9 +52,10 @@ type threat struct {
 	alerted bool
 }
 
-// threatDB provides a thread-safe container for managing records in the
-// threatfeed database.
-type threatDB struct {
+// DB provides a thread-safe container for managing records in the threatfeed
+// database. It stores all recorded honeypot interactions and is the source for
+// serving the feed to clients.
+type DB struct {
 	sync.Mutex
 
 	// settings stores the threatfeed configuration.
@@ -85,22 +86,37 @@ type threatDB struct {
 // dateFormat specifies the timestamp format used for threatfeed entries.
 const dateFormat = time.RFC3339Nano
 
-// db is the global instance of the threatfeed database used to track IP
-// address activity. It serves as the central repository for all recorded
-// honeypot interactions and is the source for serving the feed to clients.
-var db = &threatDB{
-	entries: make(map[netip.Addr]*threat),
+// NewDB creates a threatfeed database using the provided settings. If the
+// threatfeed is enabled, the exclude list and any saved entries are loaded.
+func NewDB(settings config.ThreatFeed) *DB {
+	tdb := &DB{
+		settings: settings,
+		entries:  make(map[netip.Addr]*threat),
+	}
+	if !settings.Enabled {
+		return tdb
+	}
+
+	// Initialize and load exclude list.
+	if err := initExcludeList(settings.ExcludeListPath); err != nil {
+		console.Error(console.Feed, "Failed to initialize exclude list: %v", err)
+	}
+	tdb.exclude.reload(settings.ExcludeListPath)
+
+	// Load saved entries.
+	if err := tdb.loadCSV(); err != nil {
+		console.Error(console.Feed, "Failed to load threatfeed database '%s': %v", settings.DatabasePath, err)
+		return tdb
+	}
+	tdb.isLoaded.Store(true)
+	tdb.deleteExpired()
+
+	return tdb
 }
 
-// Update records a honeypot interaction for the given IP address in the
-// threatfeed database.
-func Update(ip netip.Addr) {
-	db.update(ip)
-}
-
-// update adds the IP address to the database or updates its existing entry.
-// IPs that don't belong in the threatfeed are ignored.
-func (tdb *threatDB) update(ip netip.Addr) {
+// Update records a honeypot interaction for the given IP address. IPs that
+// don't belong in the threatfeed are ignored.
+func (tdb *DB) Update(ip netip.Addr) {
 	const maxObservations = 999_999_999
 
 	if !tdb.settings.Enabled {
@@ -170,7 +186,7 @@ func (t *threat) checkActivity(ip netip.Addr, now time.Time) {
 
 // loadCSV populates the in-memory threatfeed with existing records from a CSV
 // file. It restores the threatfeed state during startup.
-func (tdb *threatDB) loadCSV() error {
+func (tdb *DB) loadCSV() error {
 	tdb.Lock()
 	defer tdb.Unlock()
 
@@ -264,7 +280,7 @@ func (tdb *threatDB) loadCSV() error {
 // saveCSV writes the threatfeed to a CSV file for persistence. This allows the
 // threatfeed to be restored after a restart. It is independent of the live
 // in-memory feed.
-func (tdb *threatDB) saveCSV() error {
+func (tdb *DB) saveCSV() error {
 	const header = "ip,added,last_seen,observations,weekly_hits,daily_hits"
 
 	tmpFile := tdb.settings.DatabasePath + ".tmp"
@@ -335,25 +351,20 @@ func (tdb *threatDB) saveCSV() error {
 // runMaintenance performs periodic maintenance tasks for the threatfeed. It
 // reloads the exclude list (if changed), deletes expired threatfeed entries,
 // and saves the threatfeed database to disk (if changed).
-func (tdb *threatDB) runMaintenance(interval time.Duration) {
+func (tdb *DB) runMaintenance(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for range ticker.C {
 		tdb.exclude.reload(tdb.settings.ExcludeListPath)
-		tdb.save()
+		tdb.Save()
 	}
 }
 
-// Save writes the threatfeed database to disk if there are unsaved changes. It
-// should be called before the program exits.
-func Save() {
-	db.save()
-}
-
-// save deletes expired threatfeed entries and writes the database to disk. It
-// does nothing if the database hasn't changed since the last save.
-func (tdb *threatDB) save() {
+// Save deletes expired threatfeed entries and writes the database to disk. It
+// does nothing if the database hasn't changed since the last save. It should
+// be called before the program exits.
+func (tdb *DB) Save() {
 	if !tdb.isLoaded.Load() {
 		return
 	}
@@ -370,7 +381,7 @@ func (tdb *threatDB) save() {
 }
 
 // deleteExpired deletes expired threatfeed entries from the database.
-func (tdb *threatDB) deleteExpired() {
+func (tdb *DB) deleteExpired() {
 	if tdb.settings.ExpiryHours <= 0 {
 		return
 	}
@@ -395,7 +406,7 @@ func (tdb *threatDB) deleteExpired() {
 
 // expired determines if a threat has exceeded the configured age limit based
 // on its lastSeen timestamp.
-func (tdb *threatDB) expired(t *threat, at time.Time) bool {
+func (tdb *DB) expired(t *threat, at time.Time) bool {
 	if tdb.settings.ExpiryHours <= 0 {
 		return false
 	}
@@ -436,7 +447,7 @@ const (
 
 // snapshot filters and converts the threatfeed database into a slice to serve
 // to clients.
-func (tdb *threatDB) snapshot(options ...feedOptions) threatRecords {
+func (tdb *DB) snapshot(options ...feedOptions) threatRecords {
 	// Set default feed options.
 	opt := feedOptions{
 		sortBy:     byIP,

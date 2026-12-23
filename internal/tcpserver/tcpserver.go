@@ -22,7 +22,7 @@ import (
 // Start initializes and starts a generic TCP honeypot server. It presents
 // custom prompts to connected clients and logs their responses. Interactions
 // with the TCP server are sent to the threatfeed.
-func Start(srv *config.Server) {
+func Start(srv *config.Server, feed *threatfeed.DB) {
 	addr := net.JoinHostPort("", strconv.Itoa(int(srv.Port)))
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -52,7 +52,7 @@ func Start(srv *config.Server) {
 			continue
 		}
 
-		go handleConnection(conn, srv)
+		go handleConnection(conn, srv, feed)
 	}
 }
 
@@ -60,7 +60,7 @@ func Start(srv *config.Server) {
 // server. It presents custom prompts to the client, records and logs their
 // responses, and then disconnects the client. This function manages the entire
 // client interaction.
-func handleConnection(conn net.Conn, srv *config.Server) {
+func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	defer conn.Close()
 
 	// Record the connection metadata.
@@ -73,7 +73,7 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 		console.Debug(console.TCP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 	if srv.ReportConnections {
-		threatfeed.Update(evt.SourceIP)
+		feed.Update(evt.SourceIP)
 	}
 
 	// Forcibly drop the connection using a TCP RST when SessionTimeout is 0.
@@ -153,7 +153,7 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 		console.Debug(console.TCP, "%s → %q", evt.SourceIP, responsesToString(responses))
 	}
 	if srv.ReportInteractions {
-		threatfeed.Update(evt.SourceIP)
+		feed.Update(evt.SourceIP)
 	}
 }
 

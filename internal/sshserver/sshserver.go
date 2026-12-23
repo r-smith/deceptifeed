@@ -22,7 +22,7 @@ import (
 // Start launches an SSH honeypot server that logs credentials and reports
 // activity to the threatfeed. All authentication attempts are rejected. It is
 // not possible to "login" to the server.
-func Start(srv *config.Server) {
+func Start(srv *config.Server, feed *threatfeed.DB) {
 	sshConfig := &ssh.ServerConfig{}
 
 	// Load or generate a private key and add it to the SSH configuration.
@@ -63,13 +63,13 @@ func Start(srv *config.Server) {
 			continue
 		}
 
-		go handleConnection(conn, sshConfig, srv)
+		go handleConnection(conn, sshConfig, srv, feed)
 	}
 }
 
 // handleConnection manages incoming SSH client connections. It performs the
 // handshake and handles authentication callbacks.
-func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.Server) {
+func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.Server, feed *threatfeed.DB) {
 	defer conn.Close()
 
 	// Record the connection metadata.
@@ -82,14 +82,14 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 		console.Debug(console.SSH, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 	if srv.ReportConnections {
-		threatfeed.Update(evt.SourceIP)
+		feed.Update(evt.SourceIP)
 	}
 
 	// Apply SessionTimeout as an absolute deadline for the connection.
 	_ = conn.SetDeadline(time.Now().Add(time.Duration(srv.SessionTimeout) * time.Second))
 
 	// Apply callbacks to config.
-	sshConfig := configureCallbacks(baseConfig, srv, &evt, logData)
+	sshConfig := configureCallbacks(baseConfig, srv, feed, &evt, logData)
 
 	// Perform the SSH handshake. Because all authentication attempts are
 	// rejected (return an error), NewServerConn never opens a connection. No
@@ -99,7 +99,7 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 
 // configureCallbacks attaches authentication callbacks to a base SSH config.
 // The callbacks log authentication attempts and update the threatfeed.
-func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, evt *eventdata.Connection, logData []slog.Attr) *ssh.ServerConfig {
+func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threatfeed.DB, evt *eventdata.Connection, logData []slog.Attr) *ssh.ServerConfig {
 	conf := *base
 
 	// Password authentication: Log the credentials, update the threatfeed,
@@ -118,7 +118,7 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, evt *eventda
 		}
 
 		if srv.ReportInteractions {
-			threatfeed.Update(evt.SourceIP)
+			feed.Update(evt.SourceIP)
 		}
 
 		// Insert a fixed delay, then reject the authentication attempt.
@@ -147,7 +147,7 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, evt *eventda
 		}
 
 		if srv.ReportInteractions {
-			threatfeed.Update(evt.SourceIP)
+			feed.Update(evt.SourceIP)
 		}
 
 		// Reject the authentication attempt.

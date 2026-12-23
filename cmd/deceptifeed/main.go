@@ -150,12 +150,15 @@ func main() {
 func run(ctx context.Context, cfg *config.Config) {
 	var wg sync.WaitGroup
 
+	// Load the threatfeed before starting the honeypots that report to it.
+	feed := threatfeed.NewDB(cfg.ThreatFeed)
+
 	// Start the threatfeed.
 	if cfg.ThreatFeed.Enabled {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			threatfeed.Start(cfg)
+			threatfeed.Start(cfg, feed)
 		}()
 	}
 
@@ -171,11 +174,11 @@ func run(ctx context.Context, cfg *config.Config) {
 
 			switch s.Type {
 			case config.HTTP, config.HTTPS:
-				httpserver.Start(&s)
+				httpserver.Start(&s, feed)
 			case config.SSH:
-				sshserver.Start(&s)
+				sshserver.Start(&s, feed)
 			case config.TCP:
-				tcpserver.Start(&s)
+				tcpserver.Start(&s, feed)
 			case config.UDP:
 				udpserver.Start(&s)
 			}
@@ -198,7 +201,7 @@ func run(ctx context.Context, cfg *config.Config) {
 	}
 
 	// Save any changes made since the last periodic save.
-	threatfeed.Save()
+	feed.Save()
 }
 
 // ensureDirs ensures the filesystem is ready by creating parent directories

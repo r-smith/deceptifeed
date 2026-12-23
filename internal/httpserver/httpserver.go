@@ -78,19 +78,19 @@ func determineConfig(srv *config.Server) *responseConfig {
 // request details and updates the threatfeed as needed. If a filesystem path
 // is specified in the configuration, the honeypot serves static content from
 // the path.
-func Start(srv *config.Server) {
+func Start(srv *config.Server, feed *threatfeed.DB) {
 	response := determineConfig(srv)
 	if response.mode == modeDirectory {
 		defer response.fsRoot.Close()
 	}
 
-	listen(srv, response)
+	listen(srv, response, feed)
 }
 
 // listen configures the HTTP or HTTPS server and begins serving clients.
-func listen(srv *config.Server, response *responseConfig) {
+func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", handleRequest(srv, response))
+	mux.HandleFunc("/", handleRequest(srv, response, feed))
 	s := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(int(srv.Port))),
 		Handler:           mux,
@@ -104,7 +104,7 @@ func listen(srv *config.Server, response *responseConfig) {
 		},
 		ConnState: func(c net.Conn, state http.ConnState) {
 			if state == http.StateNew && (srv.LogConnections || srv.ReportConnections) {
-				go handleConnection(c, srv)
+				go handleConnection(c, srv, feed)
 			}
 		},
 	}
@@ -171,7 +171,7 @@ func configureTLS(s *http.Server, srv *config.Server) error {
 // handleRequest processes incoming HTTP and HTTPS client requests. It logs the
 // details of each request, updates the threatfeed, and serves responses based
 // on the honeypot configuration.
-func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFunc {
+func handleRequest(srv *config.Server, response *responseConfig, feed *threatfeed.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Record the connection details.
 		evt := eventdata.Connection{}
@@ -240,7 +240,7 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 			console.Debug(console.HTTP, "%s → %s %q", evt.SourceIP, r.Method, r.URL.RequestURI())
 		}
 		if shouldUpdateThreatFeed(srv, r) {
-			threatfeed.Update(evt.SourceIP)
+			feed.Update(evt.SourceIP)
 		}
 
 		// Apply custom headers from the configuration to the HTTP response.
@@ -275,7 +275,7 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 }
 
 // handleConnection logs and reports client connections to the server.
-func handleConnection(c net.Conn, srv *config.Server) {
+func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	evt := eventdata.FromConn(c)
 
 	// Log and report the connection.
@@ -284,7 +284,7 @@ func handleConnection(c net.Conn, srv *config.Server) {
 		console.Debug(console.HTTP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 	if srv.ReportConnections {
-		threatfeed.Update(evt.SourceIP)
+		feed.Update(evt.SourceIP)
 	}
 }
 

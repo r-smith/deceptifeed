@@ -54,7 +54,7 @@ type history struct {
 // source for Atom feeds.
 type reporter struct {
 	sync.RWMutex
-	db       *threatDB
+	db       *DB
 	history  *history
 	settings *config.Reporting
 	diskMu   sync.Mutex
@@ -62,7 +62,7 @@ type reporter struct {
 
 // newReporter initializes a new reporter instance using the provided
 // reporting settings and threatfeed database.
-func newReporter(cfg *config.Reporting, db *threatDB) *reporter {
+func newReporter(cfg *config.Reporting, db *DB) *reporter {
 	return &reporter{
 		db: db,
 		history: &history{

@@ -18,27 +18,16 @@ import (
 // the application configuration.
 type webServer struct {
 	cfg *config.Config
-	db  *threatDB
+	db  *DB
 }
 
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
-func Start(c *config.Config) {
-	db.settings = c.ThreatFeed
-
-	// Initialize and load exclude list.
-	if err := initExcludeList(c.ThreatFeed.ExcludeListPath); err != nil {
-		console.Error(console.Feed, "Failed to initialize exclude list: %v", err)
-	}
-	db.exclude.reload(c.ThreatFeed.ExcludeListPath)
-
-	// Load threatfeed database.
-	if err := db.loadCSV(); err != nil {
-		console.Error(console.Feed, "Failed to load threatfeed database '%s': %v", c.ThreatFeed.DatabasePath, err)
+func Start(c *config.Config, db *DB) {
+	// Don't serve the threatfeed if the saved database couldn't be loaded.
+	if !db.isLoaded.Load() {
 		return
 	}
-	db.isLoaded.Store(true)
-	db.deleteExpired()
 
 	// Periodically save the database and reload the exclude list, as needed.
 	const saveInterval = 20 * time.Second
