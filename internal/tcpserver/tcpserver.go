@@ -123,6 +123,7 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 
 	// Display configured prompts to the client and record the responses.
 	scanner := bufio.NewScanner(conn)
+	scanner.Split(splitLines)
 	responses := make(map[string]string, len(srv.Prompts))
 	for i, prompt := range srv.Prompts {
 		_, _ = conn.Write([]byte(prompt.Text))
@@ -152,6 +153,9 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 		responses["data"] = scanner.Text()
 	}
 
+	// Read errors are expected (timeouts and disconnects) and can be ignored.
+	_ = scanner.Err()
+
 	// Check if the client sent any data. If not, exit without logging.
 	didProvideData := false
 	for _, v := range responses {
@@ -172,6 +176,16 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 	if srv.ReportInteractions {
 		threatfeed.Update(evt.SourceIP)
 	}
+}
+
+// splitLines is a bufio.SplitFunc that returns each line of text. Lines that
+// exceed the scanner's maximum size are returned in chunks.
+func splitLines(data []byte, atEOF bool) (int, []byte, error) {
+	advance, token, err := bufio.ScanLines(data, atEOF)
+	if advance == 0 && len(data) == bufio.MaxScanTokenSize {
+		return len(data), data, nil
+	}
+	return advance, token, err
 }
 
 // preparelog builds structured log fields from network connection metadata.
