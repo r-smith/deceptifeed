@@ -1,6 +1,7 @@
 package threatfeed
 
 import (
+	"bufio"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -9,7 +10,13 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/r-smith/deceptifeed/internal/console"
 )
+
+// maxLogLine is the maximum size, in bytes, of a single log entry that can be
+// read by the log viewer.
+const maxLogLine = 16 * 1024 * 1024
 
 // handleLogsMain serves a static page listing honeypot logs available for
 // viewing.
@@ -125,12 +132,13 @@ func handleLogHTTP(w http.ResponseWriter) {
 
 // fetchEntries decodes the last N entries of a specific log type from r.
 func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limit int) []T {
-	d := json.NewDecoder(r)
+	s := bufio.NewScanner(r)
+	s.Buffer(nil, maxLogLine)
 	data := make([]T, 0, limit+1)
 
-	for d.More() {
+	for s.Scan() {
 		var entry T
-		if err := d.Decode(&entry); err != nil || filter(entry) != target {
+		if err := json.Unmarshal(s.Bytes(), &entry); err != nil || filter(entry) != target {
 			continue
 		}
 		data = append(data, entry)
@@ -138,6 +146,10 @@ func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limi
 			data = data[1:]
 		}
 	}
+	if err := s.Err(); err != nil {
+		console.Error(console.Feed, "Failed to read honeypot logs: %v", err)
+	}
+
 	slices.Reverse(data)
 	return data
 }
@@ -206,11 +218,12 @@ type eventTyper interface {
 // returns a map of extracted values and their occurrence counts.
 func fieldCount[T eventTyper](r io.Reader, target string, extractor func(T) string) map[string]int {
 	counts := make(map[string]int)
-	d := json.NewDecoder(r)
+	s := bufio.NewScanner(r)
+	s.Buffer(nil, maxLogLine)
 
-	for d.More() {
+	for s.Scan() {
 		var entry T
-		if err := d.Decode(&entry); err != nil {
+		if err := json.Unmarshal(s.Bytes(), &entry); err != nil {
 			continue
 		}
 
@@ -220,6 +233,10 @@ func fieldCount[T eventTyper](r io.Reader, target string, extractor func(T) stri
 
 		counts[extractor(entry)]++
 	}
+	if err := s.Err(); err != nil {
+		console.Error(console.Feed, "Failed to read honeypot logs: %v", err)
+	}
+
 	return counts
 }
 
