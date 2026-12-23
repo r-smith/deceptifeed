@@ -72,6 +72,10 @@ var db = &threatDB{
 func Update(ip netip.Addr) {
 	const maxObservations = 999_999_999
 
+	if !cfg.ThreatFeed.Enabled {
+		return
+	}
+
 	// Filter out invalid, loopback, private (if configured), and excluded IPs.
 	ip = ip.Unmap()
 	if !ip.IsValid() ||
