@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
@@ -26,39 +27,39 @@ func handleLogsMain(w http.ResponseWriter, r *http.Request) {
 
 // handleLogs directs the request to the appropriate log parser based on the
 // request path.
-func handleLogs(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 	switch r.PathValue("logtype") {
 	case "http":
 		switch r.PathValue("subtype") {
 		case "":
-			handleLogHTTP(w)
+			s.handleLogHTTP(w)
 		case "ip":
-			displayStats(w, httpIPStats{})
+			s.displayStats(w, httpIPStats{})
 		case "useragent":
-			displayStats(w, httpUserAgentStats{})
+			s.displayStats(w, httpUserAgentStats{})
 		case "path":
-			displayStats(w, httpPathStats{})
+			s.displayStats(w, httpPathStats{})
 		case "query":
-			displayStats(w, httpQueryStats{})
+			s.displayStats(w, httpQueryStats{})
 		case "method":
-			displayStats(w, httpMethodStats{})
+			s.displayStats(w, httpMethodStats{})
 		case "host":
-			displayStats(w, httpHostStats{})
+			s.displayStats(w, httpHostStats{})
 		default:
 			handleNotFound(w, r)
 		}
 	case "ssh":
 		switch r.PathValue("subtype") {
 		case "":
-			handleLogSSH(w)
+			s.handleLogSSH(w)
 		case "ip":
-			displayStats(w, sshIPStats{})
+			s.displayStats(w, sshIPStats{})
 		case "client":
-			displayStats(w, sshClientStats{})
+			s.displayStats(w, sshClientStats{})
 		case "username":
-			displayStats(w, sshUsernameStats{})
+			s.displayStats(w, sshUsernameStats{})
 		case "password":
-			displayStats(w, sshPasswordStats{})
+			s.displayStats(w, sshPasswordStats{})
 		default:
 			handleNotFound(w, r)
 		}
@@ -77,8 +78,8 @@ func displayLogErrorPage(w http.ResponseWriter, err error) {
 // handleLogSSH serves the SSH honeypot logs as a web page. It opens the
 // honeypot log files, parses the data to JSON, and passes the result to an
 // HTML template for rendering.
-func handleLogSSH(w http.ResponseWriter) {
-	l := logFiles{}
+func (s *webServer) handleLogSSH(w http.ResponseWriter) {
+	l := logFiles{servers: s.cfg.Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)
@@ -105,8 +106,8 @@ func handleLogSSH(w http.ResponseWriter) {
 // handleLogHTTP serves the HTTP honeypot logs as a web page. It opens the
 // honeypot log files, parses the data to JSON, and passes the result to an
 // HTML template for rendering.
-func handleLogHTTP(w http.ResponseWriter) {
-	l := logFiles{}
+func (s *webServer) handleLogHTTP(w http.ResponseWriter) {
+	l := logFiles{servers: s.cfg.Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)
@@ -157,8 +158,8 @@ func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limi
 // displayStats handles the processing and rendering of statistics for a given
 // field. It reads honeypot log data, counts the occurrences of `field` and
 // displays the results.
-func displayStats(w http.ResponseWriter, fc fieldCounter) {
-	l := logFiles{}
+func (s *webServer) displayStats(w http.ResponseWriter, fc fieldCounter) {
+	l := logFiles{servers: s.cfg.Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)
@@ -378,7 +379,8 @@ func (httpHostStats) count(r io.Reader) map[string]int {
 
 // logFiles represents open honeypot log files and their associate io.Reader.
 type logFiles struct {
-	files []*os.File
+	servers []config.Server
+	files   []*os.File
 }
 
 // open opens all honeypot log files and returns an io.MultiReader that
@@ -388,7 +390,7 @@ func (l *logFiles) open() (io.Reader, error) {
 	seenPaths := make(map[string]bool)
 
 	// Determine unique log paths.
-	for _, s := range cfg.Servers {
+	for _, s := range l.servers {
 		p := s.LogPath
 		if seenPaths[p] {
 			continue

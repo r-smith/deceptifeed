@@ -38,14 +38,14 @@ func handleLiveIndex(w http.ResponseWriter, r *http.Request) {
 	_ = parsedTemplates.ExecuteTemplate(w, "live.html", "live")
 }
 
-// broadcastLogsToClients receives honeypot log data through a byte channel
-// configured to monitor the logs. When log data is received, the data is
-// sent to all connected WebSocket clients. It also stores recent log data in a
-// cache for newly connected clients.
-func broadcastLogsToClients() {
+// broadcastLogsToClients receives honeypot log data through the given channel.
+// When log data is received, the data is sent to all connected WebSocket
+// clients. It also stores recent log data in a cache for newly connected
+// clients.
+func broadcastLogsToClients(logs <-chan []byte) {
 	var clientsBuf []*wsClient
 
-	for msg := range cfg.Monitor.Channel {
+	for msg := range logs {
 		m := string(msg)
 
 		wsMu.Lock()

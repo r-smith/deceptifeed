@@ -54,15 +54,17 @@ type history struct {
 // source for Atom feeds.
 type reporter struct {
 	sync.RWMutex
+	db       *threatDB
 	history  *history
 	settings *config.Reporting
 	diskMu   sync.Mutex
 }
 
 // newReporter initializes a new reporter instance using the provided
-// reporting settings.
-func newReporter(cfg *config.Reporting) *reporter {
+// reporting settings and threatfeed database.
+func newReporter(cfg *config.Reporting, db *threatDB) *reporter {
 	return &reporter{
+		db: db,
 		history: &history{
 			Weekly: []stat{},
 			Daily:  []stat{},
@@ -144,12 +146,12 @@ func (rpt *reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 		threshold = now.AddDate(0, 0, -7)
 	}
 
-	db.Lock()
-	defer db.Unlock()
+	rpt.db.Lock()
+	defer rpt.db.Unlock()
 
 	s := stat{
 		Timestamp: now,
-		FeedSize:  len(db.entries),
+		FeedSize:  len(rpt.db.entries),
 	}
 
 	var snaps []ipSnapshot
@@ -157,8 +159,8 @@ func (rpt *reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 		snaps = make([]ipSnapshot, 0, s.FeedSize)
 	}
 
-	for ip, entry := range db.entries {
-		if db.exclude.contains(ip) {
+	for ip, entry := range rpt.db.entries {
+		if rpt.db.exclude.contains(ip) {
 			continue
 		}
 
@@ -190,11 +192,11 @@ func (rpt *reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 	}
 
 	if interval == hourly {
-		s.Hits = db.hourlyHits
-		db.hourlyHits = 0
+		s.Hits = rpt.db.hourlyHits
+		rpt.db.hourlyHits = 0
 	}
 
-	db.hasChanged.Store(true)
+	rpt.db.hasChanged.Store(true)
 	return s, snaps
 }
 
@@ -326,9 +328,9 @@ func (rpt *reporter) startHourly() {
 	nextHour := time.Now().Truncate(time.Hour).Add(time.Hour)
 	time.Sleep(time.Until(nextHour))
 
-	db.Lock()
-	db.hourlyHits = 0
-	db.Unlock()
+	rpt.db.Lock()
+	rpt.db.hourlyHits = 0
+	rpt.db.Unlock()
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for range ticker.C {
