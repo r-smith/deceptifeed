@@ -62,6 +62,14 @@ type threatDB struct {
 	// hasChanged indicates if the threatfeed was modified since the last save.
 	hasChanged atomic.Bool
 
+	// isLoaded indicates the saved database was loaded successfully. Saving is
+	// skipped until then, so the existing file is never replaced with a
+	// partial copy.
+	isLoaded atomic.Bool
+
+	// saveMu ensures only one save runs at a time.
+	saveMu sync.Mutex
+
 	// hourlyHits tracks the total interactions across all IPs in the past hour
 	// (resets via hourly ticker in reports.go).
 	hourlyHits int
@@ -320,12 +328,30 @@ func (tdb *threatDB) runMaintenance(interval time.Duration) {
 
 	for range ticker.C {
 		reloadExcludeList(cfg.ThreatFeed.ExcludeListPath)
+		tdb.save()
+	}
+}
 
-		if tdb.hasChanged.CompareAndSwap(true, false) {
-			tdb.deleteExpired()
-			if err := tdb.saveCSV(); err != nil {
-				console.Error(console.Feed, "Failed to save threatfeed database '%s': %v", cfg.ThreatFeed.DatabasePath, err)
-			}
+// Save writes the threatfeed database to disk if there are unsaved changes. It
+// should be called before the program exits.
+func Save() {
+	db.save()
+}
+
+// save deletes expired threatfeed entries and writes the database to disk. It
+// does nothing if the database hasn't changed since the last save.
+func (tdb *threatDB) save() {
+	if !tdb.isLoaded.Load() {
+		return
+	}
+
+	tdb.saveMu.Lock()
+	defer tdb.saveMu.Unlock()
+
+	if tdb.hasChanged.CompareAndSwap(true, false) {
+		tdb.deleteExpired()
+		if err := tdb.saveCSV(); err != nil {
+			console.Error(console.Feed, "Failed to save threatfeed database '%s': %v", cfg.ThreatFeed.DatabasePath, err)
 		}
 	}
 }

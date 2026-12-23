@@ -136,8 +136,8 @@ func main() {
 	// Resolve the system's hostname for identification in logs.
 	config.InitHostname()
 
-	// Setup signal context. Note: Graceful shutdown is not yet implemented.
-	// For now, only a shutdown message is printed before exiting.
+	// Setup signal context. Note: Graceful shutdown is not yet implemented for
+	// the servers. For now, only the threatfeed is saved before exiting.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -196,6 +196,9 @@ func run(ctx context.Context, cfg *config.Config) {
 	case <-ctx.Done():
 		console.Info(console.Main, "Shutting down...")
 	}
+
+	// Save any changes made since the last periodic save.
+	threatfeed.Save()
 }
 
 // ensureDirs ensures the filesystem is ready by creating parent directories

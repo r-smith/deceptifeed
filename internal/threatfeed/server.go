@@ -34,6 +34,7 @@ func Start(c *config.Config) {
 		console.Error(console.Feed, "Failed to load threatfeed database '%s': %v", cfg.ThreatFeed.DatabasePath, err)
 		return
 	}
+	db.isLoaded.Store(true)
 	db.deleteExpired()
 
 	// Periodically save the database and reload the exclude list, as needed.
