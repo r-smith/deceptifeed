@@ -121,9 +121,7 @@ upgrade_app() {
     fi
 
     # Set file permissions.
-    if id "${username}" >/dev/null 2>&1; then
-        chown "${username}":"${username}" "${target_bin}"
-    fi
+    chown root:root "${install_dir}" "${install_dir}/bin" "${target_bin}"
     chmod 755 "${target_bin}"
     setcap cap_net_bind_service=+ep "${target_bin}"
 
@@ -146,8 +144,7 @@ upgrade_app() {
 #   2. Create the directory structure.
 #   3. Copy the binary and default config to the installation directory.
 #   4. Create a service account user for running the application.
-#   5. Assign the user ownership and write permissions on the installation
-#      directory.
+#   5. Assign the user ownership of the directories the application writes to.
 #   6. Run setcap on the binary to allow it to bind to ports < 1024 when
 #      running as a non-root user.
 #   7. Create a systemd service, start the service, and configure for automatic
@@ -229,7 +226,8 @@ install_app() {
 
     # Set file and directory permissions.
     echo -e " ${msg_info}  ${gray}Setting file and directory permissions.${clear}"
-    chown -R "${username}":"${username}" "${install_dir}"
+    chown root:root "${install_dir}" "${install_dir}/bin" "${target_bin}"
+    chown -R "${username}":"${username}" "${install_dir}/certs" "${install_dir}/etc" "${install_dir}/logs"
     chmod 755 "${target_bin}"
     chmod 644 "${target_cfg}"
 
