@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -151,6 +152,9 @@ func (c *Config) Prepare() error {
 				s.SessionTimeout = DefaultSessionTimeout
 			}
 		}
+
+		// Canonicalize the source IP header name.
+		s.SourceIPHeader = http.CanonicalHeaderKey(s.SourceIPHeader)
 
 		// Parse custom HTTP response headers.
 		s.parseHeaders()
