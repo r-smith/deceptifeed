@@ -36,19 +36,21 @@ const excludeHeader = `# -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 # 10.0.50.0/24     # Ignore search engine crawler network
 `
 
-var (
-	// excludeMu protects access to the exclude list (excludeIPs/excludeCIDRs).
-	excludeMu sync.RWMutex
+// excludeList stores IP addresses and network ranges to exclude from the
+// threatfeed.
+type excludeList struct {
+	// mu protects access to ips and cidrs.
+	mu sync.RWMutex
 
-	// excludeIPs stores IP addresses to exclude from the threatfeed.
-	excludeIPs = make(map[netip.Addr]struct{})
+	// ips stores IP addresses to exclude.
+	ips map[netip.Addr]struct{}
 
-	// excludeCIDRs stores network ranges to exclude from the threatfeed.
-	excludeCIDRs = []netip.Prefix{}
+	// cidrs stores network ranges to exclude.
+	cidrs []netip.Prefix
 
-	// excludeModTime tracks the last modification time of the exclude file.
-	excludeModTime time.Time
-)
+	// modTime tracks the last modification time of the exclude file.
+	modTime time.Time
+}
 
 // initExcludeList checks for the existence of an exclude list file and creates
 // it with a default header if it's missing.
@@ -124,10 +126,9 @@ func parseExcludeList(path string) (map[netip.Addr]struct{}, []netip.Prefix, err
 	return ips, cidr, nil
 }
 
-// reloadExcludeList checks if the exclude list file has been modified since
-// the last load. If newer, it parses the file and updates the in-memory
-// exclude list.
-func reloadExcludeList(path string) {
+// reload checks if the exclude list file has been modified since the last load.
+// If newer, it parses the file and updates the in-memory exclude list.
+func (e *excludeList) reload(path string) {
 	if path == "" {
 		return
 	}
@@ -137,7 +138,7 @@ func reloadExcludeList(path string) {
 		return
 	}
 
-	if !info.ModTime().After(excludeModTime) {
+	if !info.ModTime().After(e.modTime) {
 		return
 	}
 
@@ -148,29 +149,29 @@ func reloadExcludeList(path string) {
 		return
 	}
 
-	excludeMu.Lock()
-	excludeIPs = ips
-	excludeCIDRs = cidrs
-	excludeMu.Unlock()
+	e.mu.Lock()
+	e.ips = ips
+	e.cidrs = cidrs
+	e.mu.Unlock()
 
-	if !excludeModTime.IsZero() {
+	if !e.modTime.IsZero() {
 		console.Info(console.Feed, "Exclude list refreshed (exclusions: %d IPs, %d CIDRs)", len(ips), len(cidrs))
 	}
 
 	// Update last modified timestamp.
-	excludeModTime = info.ModTime()
+	e.modTime = info.ModTime()
 }
 
-// isExcluded returns whether the provided IP address is in the exclude list.
-func isExcluded(ip netip.Addr) bool {
-	excludeMu.RLock()
-	defer excludeMu.RUnlock()
+// contains returns whether the provided IP address is in the exclude list.
+func (e *excludeList) contains(ip netip.Addr) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 
-	if _, found := excludeIPs[ip.Unmap()]; found {
+	if _, found := e.ips[ip.Unmap()]; found {
 		return true
 	}
 
-	for _, prefix := range excludeCIDRs {
+	for _, prefix := range e.cidrs {
 		if prefix.Contains(ip) {
 			return true
 		}

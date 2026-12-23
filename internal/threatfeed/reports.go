@@ -158,7 +158,7 @@ func (rpt *reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 	}
 
 	for ip, entry := range db.entries {
-		if isExcluded(ip) {
+		if db.exclude.contains(ip) {
 			continue
 		}
 

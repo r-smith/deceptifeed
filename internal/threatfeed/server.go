@@ -27,7 +27,7 @@ func Start(c *config.Config) {
 	if err := initExcludeList(c.ThreatFeed.ExcludeListPath); err != nil {
 		console.Error(console.Feed, "Failed to initialize exclude list: %v", err)
 	}
-	reloadExcludeList(c.ThreatFeed.ExcludeListPath)
+	db.exclude.reload(c.ThreatFeed.ExcludeListPath)
 
 	// Load threatfeed database.
 	if err := db.loadCSV(); err != nil {

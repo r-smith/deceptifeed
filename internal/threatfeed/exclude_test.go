@@ -5,12 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 // loadTestExcludeList writes text to a temporary exclude list and loads it.
-// The in-memory exclude list is cleared when the test ends.
-func loadTestExcludeList(t *testing.T, text string) {
+func loadTestExcludeList(t *testing.T, text string) *excludeList {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "exclude.txt")
@@ -18,16 +16,13 @@ func loadTestExcludeList(t *testing.T, text string) {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() {
-		excludeIPs = nil
-		excludeCIDRs = nil
-		excludeModTime = time.Time{}
-	})
-	reloadExcludeList(path)
+	list := &excludeList{}
+	list.reload(path)
+	return list
 }
 
-func TestIsExcluded(t *testing.T) {
-	loadTestExcludeList(t, `
+func TestExcludeList(t *testing.T) {
+	list := loadTestExcludeList(t, `
 # Full line comment
 203.0.113.5
 203.0.113.10   # Comment after an IP
@@ -65,17 +60,17 @@ not an ip
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := isExcluded(netip.MustParseAddr(tt.ip)); got != tt.want {
-				t.Errorf("isExcluded(%s) = %v, want %v", tt.ip, got, tt.want)
+			if got := list.contains(netip.MustParseAddr(tt.ip)); got != tt.want {
+				t.Errorf("contains(%s) = %v, want %v", tt.ip, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestIsExcludedEmptyList(t *testing.T) {
-	loadTestExcludeList(t, "")
+func TestExcludeListEmpty(t *testing.T) {
+	list := loadTestExcludeList(t, "")
 
-	if isExcluded(netip.MustParseAddr("203.0.113.5")) {
+	if list.contains(netip.MustParseAddr("203.0.113.5")) {
 		t.Error("IP was excluded by an empty list")
 	}
 }

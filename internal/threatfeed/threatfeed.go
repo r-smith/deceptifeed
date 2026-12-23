@@ -59,6 +59,9 @@ type threatDB struct {
 	// entries stores all tracked IP addresses and their interaction history.
 	entries map[netip.Addr]*threat
 
+	// exclude stores the IPs and networks to keep out of the threatfeed.
+	exclude excludeList
+
 	// hasChanged indicates if the threatfeed was modified since the last save.
 	hasChanged atomic.Bool
 
@@ -99,7 +102,7 @@ func Update(ip netip.Addr) {
 	if !ip.IsValid() ||
 		ip.IsLoopback() ||
 		(!cfg.ThreatFeed.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
-		isExcluded(ip) {
+		db.exclude.contains(ip) {
 		return
 	}
 
@@ -327,7 +330,7 @@ func (tdb *threatDB) runMaintenance(interval time.Duration) {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		reloadExcludeList(cfg.ThreatFeed.ExcludeListPath)
+		tdb.exclude.reload(cfg.ThreatFeed.ExcludeListPath)
 		tdb.save()
 	}
 }
@@ -448,7 +451,7 @@ func (tdb *threatDB) snapshot(options ...feedOptions) threatRecords {
 			continue
 		}
 
-		if isExcluded(ip) {
+		if tdb.exclude.contains(ip) {
 			continue
 		}
 
