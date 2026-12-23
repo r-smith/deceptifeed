@@ -109,7 +109,7 @@ func listenHTTP(srv *config.Server, response *responseConfig) {
 		},
 		ConnState: func(c net.Conn, state http.ConnState) {
 			if state == http.StateNew && (srv.LogConnections || srv.ReportConnections) {
-				handleConnection(c, srv)
+				go handleConnection(c, srv)
 			}
 		},
 	}
@@ -151,7 +151,7 @@ func listenHTTPS(srv *config.Server, response *responseConfig) {
 		},
 		ConnState: func(c net.Conn, state http.ConnState) {
 			if state == http.StateNew && (srv.LogConnections || srv.ReportConnections) {
-				handleConnection(c, srv)
+				go handleConnection(c, srv)
 			}
 		},
 	}

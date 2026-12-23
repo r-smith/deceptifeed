@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"sync"
 	"time"
 )
 
@@ -37,25 +38,19 @@ type Listener struct {
 // Ensure Listener satisfies the net.Listener interface.
 var _ net.Listener = (*Listener)(nil)
 
-// Accept waits for and returns the next connection to the listener. Proxy
-// Protocol headers are automatically parsed from incoming connections.
+// Accept waits for and returns the next connection to the listener. The Proxy
+// Protocol header is parsed when the connection is first used, not here, so
+// that accepting new connections isn't delayed.
 func (l *Listener) Accept() (net.Conn, error) {
 	rawConn, err := l.Listener.Accept()
 	if err != nil {
 		return nil, err
 	}
 
-	wrappedConn := &Conn{
+	return &Conn{
 		Conn: rawConn,
 		r:    bufio.NewReaderSize(rawConn, 512),
-	}
-
-	// Parse the Proxy Protocol header (with a set deadline).
-	_ = rawConn.SetDeadline(time.Now().Add(readHeaderTimeout))
-	wrappedConn.readHeader()
-	_ = rawConn.SetDeadline(time.Time{})
-
-	return wrappedConn, nil
+	}, nil
 }
 
 // Conn wraps a net.Conn and a bufio.Reader to ensure data read by Proxy
@@ -63,6 +58,7 @@ func (l *Listener) Accept() (net.Conn, error) {
 type Conn struct {
 	net.Conn
 	r           *bufio.Reader
+	parseOnce   sync.Once
 	extractedIP netip.Addr
 	proxyErr    error
 }
@@ -73,12 +69,14 @@ var _ net.Conn = (*Conn)(nil)
 // Read overrides the underlying net.Conn.Read to read from the internal
 // buffered reader instead of the underlying connection.
 func (c *Conn) Read(b []byte) (int, error) {
+	c.parseHeader()
 	return c.r.Read(b)
 }
 
 // RemoteAddr returns the original client's network address. If Proxy Protocol
 // parsing fails, it returns the underlying connection's remote address.
 func (c *Conn) RemoteAddr() net.Addr {
+	c.parseHeader()
 	if !c.extractedIP.IsValid() {
 		return c.Conn.RemoteAddr()
 	}
@@ -99,7 +97,19 @@ func (c *Conn) RemoteAddr() net.Addr {
 // ProxyData returns the source IP address extracted from the Proxy Protocol
 // header and any error encountered during parsing.
 func (c *Conn) ProxyData() (netip.Addr, error) {
+	c.parseHeader()
 	return c.extractedIP, c.proxyErr
+}
+
+// parseHeader parses the Proxy Protocol header the first time it's called.
+// This resets the connection's deadline, so callers should use RemoteAddr or
+// ProxyData before setting their own.
+func (c *Conn) parseHeader() {
+	c.parseOnce.Do(func() {
+		_ = c.Conn.SetDeadline(time.Now().Add(readHeaderTimeout))
+		c.readHeader()
+		_ = c.Conn.SetDeadline(time.Time{})
+	})
 }
 
 // readHeader reads and parses a Proxy Protocol version 1 or 2 header from the
