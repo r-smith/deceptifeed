@@ -39,6 +39,16 @@ type threat struct {
 	// dailyHits is the number of detections for this IP within the current
 	// day (resets via daily timer in reports.go).
 	dailyHits int
+
+	// sessionStart is when the current session of counting hits for alerts
+	// began.
+	sessionStart time.Time
+
+	// sessionHits is the number of detections within the current session.
+	sessionHits int
+
+	// alerted indicates an alert was sent for the IP's current activity.
+	alerted bool
 }
 
 // threatDB provides a thread-safe container for managing records in the
@@ -92,6 +102,7 @@ func Update(ip netip.Addr) {
 
 	if t, ok := db.entries[ip]; ok {
 		// Update existing entry.
+		t.checkActivity(ip, now)
 		t.lastSeen = now
 		if t.observations < maxObservations {
 			t.observations++
@@ -106,11 +117,34 @@ func Update(ip netip.Addr) {
 			observations: 1,
 			weeklyHits:   1,
 			dailyHits:    1,
+			sessionStart: now,
+			sessionHits:  1,
 		}
 	}
 
 	db.hourlyHits++
 	db.hasChanged.Store(true)
+}
+
+// checkActivity counts a new hit and queues an alert if the IP has reached
+// the limit for excessive hits. It must be called before lastSeen is updated.
+func (t *threat) checkActivity(ip netip.Addr, now time.Time) {
+	// Allow a new alert if the IP was inactive.
+	if now.Sub(t.lastSeen) > alertWindow {
+		t.alerted = false
+	}
+
+	// Start a new session if the current one has ended.
+	if now.Sub(t.sessionStart) > alertWindow {
+		t.sessionStart = now
+		t.sessionHits = 0
+	}
+
+	t.sessionHits++
+	if t.sessionHits >= excessiveHits && !t.alerted {
+		t.alerted = true
+		queueAlert(newExcessiveHitsAlert(ip, t.sessionHits, now.Sub(t.sessionStart)))
+	}
 }
 
 // loadCSV populates the in-memory threatfeed with existing records from a CSV
