@@ -1,6 +1,9 @@
 package httpserver
 
-import "io/fs"
+import (
+	"io"
+	"io/fs"
+)
 
 // noDirectoryFS is a wrapper around fs.FS that disables directory listings.
 type noDirectoryFS struct {
@@ -26,4 +29,14 @@ type noReadDirFile struct {
 // ReadDir always returns an error to disable directory listings.
 func (noReadDirFile) ReadDir(int) ([]fs.DirEntry, error) {
 	return nil, fs.ErrInvalid
+}
+
+// Seek moves the read position of the underlying file. The HTTP file server
+// uses this to detect a file's type and to serve parts of a file.
+func (f noReadDirFile) Seek(offset int64, whence int) (int64, error) {
+	s, ok := f.File.(io.Seeker)
+	if !ok {
+		return 0, fs.ErrInvalid
+	}
+	return s.Seek(offset, whence)
 }
