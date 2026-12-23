@@ -59,7 +59,7 @@ A `default-config.xml` file is included with the release but is not used by defa
 
 ```shell
 # Pull and run the latest Deceptifeed Docker image:
-docker run -d --name deceptifeed -p 2222:2222 -p 8080:8080 -p 9000:9000 deceptifeed/server:latest
+docker run -d --name deceptifeed -p 2222:2222 -p 8080:8080 -p 0.0.0.0:9000:9000 deceptifeed/server:latest
 
 # (Optional) Delete the container when you're finished testing:
 docker rm -f deceptifeed
@@ -147,7 +147,7 @@ docker run --detach --name deceptifeed \
 --publish 2222:2222 \
 --publish 8080:8080 \
 --publish 8443:8443 \
---publish 9000:9000 \
+--publish 0.0.0.0:9000:9000 \
 --restart unless-stopped \
 --volume /opt/deceptifeed/:/data/ \
 deceptifeed/server:latest
@@ -390,7 +390,7 @@ docker run --detach --name deceptifeed \
 --publish 2222:2222 \
 --publish 8080:8080 \
 --publish 8443:8443 \
---publish 9000:9000 \
+--publish 0.0.0.0:9000:9000 \
 --restart unless-stopped \
 --volume /opt/deceptifeed/:/data/ \
 deceptifeed/server:latest
