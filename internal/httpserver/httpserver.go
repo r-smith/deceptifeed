@@ -277,7 +277,7 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 			logData = append(logData, slog.Group("event_details", eventDetails...))
 			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "http", logData...)
 
-			console.Debug(console.HTTP, "%s → %s %s %s", evt.SourceIP, r.Method, r.URL.Path, r.URL.RawQuery)
+			console.Debug(console.HTTP, "%s → %s %q", evt.SourceIP, r.Method, r.URL.RequestURI())
 		}
 		if shouldUpdateThreatFeed(srv, r) {
 			threatfeed.Update(evt.SourceIP)
