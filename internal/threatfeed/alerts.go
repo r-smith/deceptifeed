@@ -16,10 +16,10 @@ const (
 	// alertWindow is the time period for counting hits. It is also how long an
 	// IP must be inactive before it can trigger another alert.
 	alertWindow = time.Hour
-)
 
-// alertQueue holds new alerts waiting to be recorded by the reporter.
-var alertQueue = make(chan alert, 32)
+	// alertQueueSize is the maximum number of alerts waiting to be recorded.
+	alertQueueSize = 32
+)
 
 type alertCategory int
 
@@ -61,9 +61,9 @@ func newExcessiveHitsAlert(ip netip.Addr, hits int, elapsed time.Duration) alert
 
 // queueAlert adds an alert to the queue. It never blocks. If the queue is
 // full, the alert is dropped.
-func queueAlert(a alert) {
+func (tdb *DB) queueAlert(a alert) {
 	select {
-	case alertQueue <- a:
+	case tdb.alertQueue <- a:
 	default:
 	}
 }

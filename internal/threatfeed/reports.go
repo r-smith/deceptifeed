@@ -378,7 +378,7 @@ func (rpt *reporter) startWeekly() {
 // startAlerts records alerts as they arrive in the alert queue. Only the most
 // recent alerts are kept.
 func (rpt *reporter) startAlerts() {
-	for a := range alertQueue {
+	for a := range rpt.db.alertQueue {
 		rpt.Lock()
 		rpt.history.Alerts = append(rpt.history.Alerts, a)
 		if len(rpt.history.Alerts) > maxAlerts {

@@ -78,6 +78,9 @@ type DB struct {
 	// saveMu ensures only one save runs at a time.
 	saveMu sync.Mutex
 
+	// alertQueue holds new alerts waiting to be recorded by the reporter.
+	alertQueue chan alert
+
 	// hourlyHits tracks the total interactions across all IPs in the past hour
 	// (resets via hourly ticker in reports.go).
 	hourlyHits int
@@ -90,8 +93,9 @@ const dateFormat = time.RFC3339Nano
 // threatfeed is enabled, the exclude list and any saved entries are loaded.
 func NewDB(settings config.ThreatFeed) *DB {
 	tdb := &DB{
-		settings: settings,
-		entries:  make(map[netip.Addr]*threat),
+		settings:   settings,
+		entries:    make(map[netip.Addr]*threat),
+		alertQueue: make(chan alert, alertQueueSize),
 	}
 	if !settings.Enabled {
 		return tdb
@@ -139,7 +143,7 @@ func (tdb *DB) Update(ip netip.Addr) {
 
 	if t, ok := tdb.entries[ip]; ok {
 		// Update existing entry.
-		t.checkActivity(ip, now)
+		tdb.checkActivity(t, ip, now)
 		t.lastSeen = now
 		if t.observations < maxObservations {
 			t.observations++
@@ -165,7 +169,7 @@ func (tdb *DB) Update(ip netip.Addr) {
 
 // checkActivity counts a new hit and queues an alert if the IP has reached
 // the limit for excessive hits. It must be called before lastSeen is updated.
-func (t *threat) checkActivity(ip netip.Addr, now time.Time) {
+func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time) {
 	// Allow a new alert if the IP was inactive.
 	if now.Sub(t.lastSeen) > alertWindow {
 		t.alerted = false
@@ -180,7 +184,7 @@ func (t *threat) checkActivity(ip netip.Addr, now time.Time) {
 	t.sessionHits++
 	if t.sessionHits >= excessiveHits && !t.alerted {
 		t.alerted = true
-		queueAlert(newExcessiveHitsAlert(ip, t.sessionHits, now.Sub(t.sessionStart)))
+		tdb.queueAlert(newExcessiveHitsAlert(ip, t.sessionHits, now.Sub(t.sessionStart)))
 	}
 }
 
