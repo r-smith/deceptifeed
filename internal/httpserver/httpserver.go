@@ -231,8 +231,9 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 			case 0:
 				evt.ProxyError = "missing header " + srv.SourceIPHeader
 			case 1:
+				// Accept a single IP address without a zone.
 				v := strings.TrimSpace(header[0])
-				if ip, err := netip.ParseAddr(v); err != nil {
+				if ip, err := netip.ParseAddr(v); err != nil || ip.Zone() != "" {
 					if strings.Contains(v, ",") {
 						evt.ProxyError = "multiple values in header " + srv.SourceIPHeader
 					} else {
