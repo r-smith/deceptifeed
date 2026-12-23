@@ -361,6 +361,7 @@ func paginate(items []stix.Object, limit int, page int) ([]stix.Object, bool) {
 	if limit <= 0 {
 		return items, false
 	}
+	limit = min(limit, len(items))
 	if page < 1 {
 		page = 1
 	}
