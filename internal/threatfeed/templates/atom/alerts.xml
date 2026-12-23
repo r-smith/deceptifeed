@@ -12,14 +12,21 @@
   </author>
   {{ range .Records }}
   <entry>
-    <id>tag:deceptifeed.com,2025:{{ $.ID }}:alert:{{ .Timestamp.UTC.Format "20060102T1504Z" }}</id>
+    <id>tag:deceptifeed.com,2025:{{ $.ID }}:alert:{{ .Timestamp.UTC.Format "20060102T1504Z" }}:{{ .IP }}</id>
     <updated>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</updated>
     <published>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</published>
-    <link href="{{ $.Link }}/" />
-    <title>{{ .Category }}: {{ .IP }}</title>
+    <link href="{{ $.Link }}/?alert={{ .IP }}#timestamp={{ .Timestamp.UTC.Format "20060102T1504Z" }}" />
+    <title>Alert: {{ .Category }} from {{ .IP }}</title>
     <content type="html">
     <![CDATA[
-    <h2>{{ .Category }}: {{ .IP }}</h2>
+    <div style="color: inherit; font-family: sans-serif; line-height: 1.5; margin: 0;">
+      <h3 style="margin-bottom: 10px;">Excessive Honeypot Activity</h3>
+      <table width="auto" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+        <tr><td style="padding: 1.25px 0;">IP address: {{ .IP }}</td></tr>
+        <tr><td style="padding: 1.25px 0;">Interactions: {{ .Data.hits }} hits in {{ .Data.duration }}</td></tr>
+        <tr><td style="padding: 1.25px 0;">Detected: {{ .Timestamp.Format "January 2, 2006 at 3:04 PM" }}</td></tr>
+      </table>
+    </div>
     ]]>
     </content>
   </entry>
