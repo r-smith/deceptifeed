@@ -14,11 +14,11 @@ import (
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
-	"github.com/r-smith/deceptifeed/internal/httpserver"
-	"github.com/r-smith/deceptifeed/internal/sshserver"
-	"github.com/r-smith/deceptifeed/internal/tcpserver"
+	"github.com/r-smith/deceptifeed/internal/honeypot/httpserver"
+	"github.com/r-smith/deceptifeed/internal/honeypot/sshserver"
+	"github.com/r-smith/deceptifeed/internal/honeypot/tcpserver"
+	"github.com/r-smith/deceptifeed/internal/honeypot/udpserver"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
-	"github.com/r-smith/deceptifeed/internal/udpserver"
 )
 
 func main() {
