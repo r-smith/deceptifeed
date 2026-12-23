@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/stix"
 )
@@ -56,6 +57,9 @@ type threat struct {
 type threatDB struct {
 	sync.Mutex
 
+	// settings stores the threatfeed configuration.
+	settings config.ThreatFeed
+
 	// entries stores all tracked IP addresses and their interaction history.
 	entries map[netip.Addr]*threat
 
@@ -91,9 +95,15 @@ var db = &threatDB{
 // Update records a honeypot interaction for the given IP address in the
 // threatfeed database.
 func Update(ip netip.Addr) {
+	db.update(ip)
+}
+
+// update adds the IP address to the database or updates its existing entry.
+// IPs that don't belong in the threatfeed are ignored.
+func (tdb *threatDB) update(ip netip.Addr) {
 	const maxObservations = 999_999_999
 
-	if !cfg.ThreatFeed.Enabled {
+	if !tdb.settings.Enabled {
 		return
 	}
 
@@ -101,17 +111,17 @@ func Update(ip netip.Addr) {
 	ip = ip.Unmap().WithZone("")
 	if !ip.IsValid() ||
 		ip.IsLoopback() ||
-		(!cfg.ThreatFeed.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
-		db.exclude.contains(ip) {
+		(!tdb.settings.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
+		tdb.exclude.contains(ip) {
 		return
 	}
 
 	now := time.Now()
 
-	db.Lock()
-	defer db.Unlock()
+	tdb.Lock()
+	defer tdb.Unlock()
 
-	if t, ok := db.entries[ip]; ok {
+	if t, ok := tdb.entries[ip]; ok {
 		// Update existing entry.
 		t.checkActivity(ip, now)
 		t.lastSeen = now
@@ -122,7 +132,7 @@ func Update(ip netip.Addr) {
 		}
 	} else {
 		// Create a new entry.
-		db.entries[ip] = &threat{
+		tdb.entries[ip] = &threat{
 			added:        now,
 			lastSeen:     now,
 			observations: 1,
@@ -133,8 +143,8 @@ func Update(ip netip.Addr) {
 		}
 	}
 
-	db.hourlyHits++
-	db.hasChanged.Store(true)
+	tdb.hourlyHits++
+	tdb.hasChanged.Store(true)
 }
 
 // checkActivity counts a new hit and queues an alert if the IP has reached
@@ -164,7 +174,7 @@ func (tdb *threatDB) loadCSV() error {
 	tdb.Lock()
 	defer tdb.Unlock()
 
-	f, err := os.Open(cfg.ThreatFeed.DatabasePath)
+	f, err := os.Open(tdb.settings.DatabasePath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -257,7 +267,7 @@ func (tdb *threatDB) loadCSV() error {
 func (tdb *threatDB) saveCSV() error {
 	const header = "ip,added,last_seen,observations,weekly_hits,daily_hits"
 
-	tmpFile := cfg.ThreatFeed.DatabasePath + ".tmp"
+	tmpFile := tdb.settings.DatabasePath + ".tmp"
 	f, err := os.OpenFile(tmpFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	if err != nil {
 		return err
@@ -319,7 +329,7 @@ func (tdb *threatDB) saveCSV() error {
 	}
 
 	// Replace (or create) the database file with the temp file.
-	return os.Rename(tmpFile, cfg.ThreatFeed.DatabasePath)
+	return os.Rename(tmpFile, tdb.settings.DatabasePath)
 }
 
 // runMaintenance performs periodic maintenance tasks for the threatfeed. It
@@ -330,7 +340,7 @@ func (tdb *threatDB) runMaintenance(interval time.Duration) {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		tdb.exclude.reload(cfg.ThreatFeed.ExcludeListPath)
+		tdb.exclude.reload(tdb.settings.ExcludeListPath)
 		tdb.save()
 	}
 }
@@ -354,18 +364,18 @@ func (tdb *threatDB) save() {
 	if tdb.hasChanged.CompareAndSwap(true, false) {
 		tdb.deleteExpired()
 		if err := tdb.saveCSV(); err != nil {
-			console.Error(console.Feed, "Failed to save threatfeed database '%s': %v", cfg.ThreatFeed.DatabasePath, err)
+			console.Error(console.Feed, "Failed to save threatfeed database '%s': %v", tdb.settings.DatabasePath, err)
 		}
 	}
 }
 
 // deleteExpired deletes expired threatfeed entries from the database.
 func (tdb *threatDB) deleteExpired() {
-	if cfg.ThreatFeed.ExpiryHours <= 0 {
+	if tdb.settings.ExpiryHours <= 0 {
 		return
 	}
 
-	cutoff := time.Now().Add(-time.Hour * time.Duration(cfg.ThreatFeed.ExpiryHours))
+	cutoff := time.Now().Add(-time.Hour * time.Duration(tdb.settings.ExpiryHours))
 	isModified := false
 
 	tdb.Lock()
@@ -385,11 +395,11 @@ func (tdb *threatDB) deleteExpired() {
 
 // expired determines if a threat has exceeded the configured age limit based
 // on its lastSeen timestamp.
-func (t *threat) expired(at time.Time) bool {
-	if cfg.ThreatFeed.ExpiryHours <= 0 {
+func (tdb *threatDB) expired(t *threat, at time.Time) bool {
+	if tdb.settings.ExpiryHours <= 0 {
 		return false
 	}
-	return t.lastSeen.Before(at.Add(-time.Hour * time.Duration(cfg.ThreatFeed.ExpiryHours)))
+	return t.lastSeen.Before(at.Add(-time.Hour * time.Duration(tdb.settings.ExpiryHours)))
 }
 
 type (
@@ -443,11 +453,11 @@ func (tdb *threatDB) snapshot(options ...feedOptions) threatRecords {
 	threats := make(threatRecords, 0, len(tdb.entries))
 
 	for ip, t := range tdb.entries {
-		if t.expired(asOf) || !t.lastSeen.After(opt.after) {
+		if tdb.expired(t, asOf) || !t.lastSeen.After(opt.after) {
 			continue
 		}
 
-		if ip.IsPrivate() && !cfg.ThreatFeed.IsPrivateIncluded {
+		if ip.IsPrivate() && !tdb.settings.IsPrivateIncluded {
 			continue
 		}
 

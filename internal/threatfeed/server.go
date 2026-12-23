@@ -22,6 +22,7 @@ var cfg config.Config
 // API to retrieve IP addresses observed interacting with the honeypot servers.
 func Start(c *config.Config) {
 	cfg = *c
+	db.settings = c.ThreatFeed
 
 	// Initialize and load exclude list.
 	if err := initExcludeList(c.ThreatFeed.ExcludeListPath); err != nil {
