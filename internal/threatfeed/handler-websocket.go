@@ -125,22 +125,31 @@ func handleWebSocket(ws *websocket.Conn) {
 		console.Debug(console.Feed, "%s disconnected from websocket live feed (connections: %d)", host, count)
 	}()
 
-	// Goroutine to send messages to clients. Read from the 'send' channel and
-	// push to the WebSocket.
+	// Signal the goroutine below to stop when the client disconnects.
+	done := make(chan struct{})
+	defer close(done)
+
+	// Goroutine to send messages to the client. Stops if a send fails.
 	go func() {
-		for msg := range client.send {
+		// Push initial cached messages.
+		for _, msg := range append(recent, "---end---") {
 			if err := websocket.Message.Send(client.conn, msg); err != nil {
-				// Stop goroutine if send fails.
+				return
+			}
+		}
+
+		// Read from the 'send' channel and push to the WebSocket.
+		for {
+			select {
+			case msg := <-client.send:
+				if err := websocket.Message.Send(client.conn, msg); err != nil {
+					return
+				}
+			case <-done:
 				return
 			}
 		}
 	}()
-
-	// Push initial cached messages.
-	for _, msg := range recent {
-		client.send <- msg
-	}
-	client.send <- "---end---"
 
 	// Block here to keep connection alive / wait for client to disconnect.
 	var message string
