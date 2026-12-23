@@ -33,7 +33,7 @@ var (
 
 // handlePlain handles HTTP requests to serve the threatfeed in plain text. It
 // returns a list of IP addresses that interacted with the honeypot servers.
-func handlePlain(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handlePlain(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -41,7 +41,7 @@ func handlePlain(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/plain")
-	for _, entry := range db.snapshot(opt) {
+	for _, entry := range s.db.snapshot(opt) {
 		_, err := fmt.Fprintln(w, entry.IP)
 		if err != nil {
 			console.Debug(console.Feed, "Failed to serve plain-text threatfeed: %v", err)
@@ -53,7 +53,7 @@ func handlePlain(w http.ResponseWriter, r *http.Request) {
 // handleJSON handles HTTP requests to serve the full threatfeed in JSON
 // format. It returns a JSON array containing all IoC data (IP addresses and
 // their associated data).
-func handleJSON(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleJSON(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -63,7 +63,7 @@ func handleJSON(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	e := json.NewEncoder(w)
 	e.SetIndent("", "  ")
-	if err := e.Encode(map[string]any{"threat_feed": db.snapshot(opt)}); err != nil {
+	if err := e.Encode(map[string]any{"threat_feed": s.db.snapshot(opt)}); err != nil {
 		console.Error(console.Feed, "Failed to serve JSON threatfeed: %v", err)
 		return
 	}
@@ -72,7 +72,7 @@ func handleJSON(w http.ResponseWriter, r *http.Request) {
 // handleCSV handles HTTP requests to serve the full threatfeed in CSV format.
 // It returns a CSV file containing all IoC data (IP addresses and their
 // associated data).
-func handleCSV(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleCSV(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -88,7 +88,7 @@ func handleCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, entry := range db.snapshot(opt) {
+	for _, entry := range s.db.snapshot(opt) {
 		if err := c.Write([]string{
 			entry.IP.String(),
 			entry.Added.Format(dateFormat),
@@ -110,7 +110,7 @@ func handleCSV(w http.ResponseWriter, r *http.Request) {
 // format. The response includes all IoC data (IP addresses and their
 // associated data). The response is structured as a STIX Bundle containing
 // `Indicators` (STIX Domain Objects) for each IP address in the threatfeed.
-func handleSTIX(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleSTIX(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -121,7 +121,7 @@ func handleSTIX(w http.ResponseWriter, r *http.Request) {
 	result := stix.Bundle{
 		Type:    bundle,
 		ID:      stix.NewID(bundle),
-		Objects: db.snapshot(opt).convertToIndicators(),
+		Objects: s.db.snapshot(opt).convertToIndicators(),
 	}
 
 	w.Header().Set("Content-Type", stix.ContentType)
@@ -204,7 +204,7 @@ func handleTAXIICollections(w http.ResponseWriter, r *http.Request) {
 // handleTAXIIObjects returns the threatfeed as STIX objects. The objects are
 // structured according to the requested TAXII collection and wrapped in a
 // TAXII Envelope. Request URL format: `{api-root}/collections/{id}/objects/`.
-func handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -220,11 +220,11 @@ func handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 	result := taxii.Envelope{}
 	switch r.PathValue("id") {
 	case taxii.IndicatorsID, taxii.IndicatorsAlias:
-		result.Objects = db.snapshot(opt).convertToIndicators()
+		result.Objects = s.db.snapshot(opt).convertToIndicators()
 	case taxii.ObservablesID, taxii.ObservablesAlias:
-		result.Objects = db.snapshot(opt).convertToObservables()
+		result.Objects = s.db.snapshot(opt).convertToObservables()
 	case taxii.SightingsID, taxii.SightingsAlias:
-		result.Objects = db.snapshot(opt).convertToSightings()
+		result.Objects = s.db.snapshot(opt).convertToSightings()
 	default:
 		handleNotFound(w, r)
 		return
@@ -308,18 +308,18 @@ func handleCSS(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleConfig serves a page that displays the Deceptifeed configuration.
-func handleConfig(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
-		C       config.Config
+		C       *config.Config
 		Version string
 		NavData string
 	}
-	d := templateData{C: cfg, Version: config.Version, NavData: "config"}
+	d := templateData{C: s.cfg, Version: config.Version, NavData: "config"}
 	_ = parsedTemplates.ExecuteTemplate(w, "config.html", d)
 }
 
 // handleHTML returns the threatfeed as a web page for viewing in a browser.
-func handleHTML(w http.ResponseWriter, r *http.Request) {
+func (s *webServer) handleHTML(w http.ResponseWriter, r *http.Request) {
 	opt, err := parseParams(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -350,7 +350,7 @@ func handleHTML(w http.ResponseWriter, r *http.Request) {
 	_ = parsedTemplates.ExecuteTemplate(
 		w,
 		"webfeed.html",
-		map[string]any{"Data": db.snapshot(opt), "SortDirection": d, "SortMethod": m, "NavData": "webfeed"},
+		map[string]any{"Data": s.db.snapshot(opt), "SortDirection": d, "SortMethod": m, "NavData": "webfeed"},
 	)
 }
 

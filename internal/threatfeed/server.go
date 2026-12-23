@@ -18,6 +18,13 @@ import (
 // threatfeed server as well as for each individual honeypot server.
 var cfg config.Config
 
+// webServer provides the web page handlers with access to the threatfeed and
+// the application configuration.
+type webServer struct {
+	cfg *config.Config
+	db  *threatDB
+}
+
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
 func Start(c *config.Config) {
@@ -54,9 +61,10 @@ func Start(c *config.Config) {
 	go broadcastLogsToClients()
 
 	// Setup HTTP configuration and start the server.
+	web := &webServer{cfg: c, db: db}
 	srv := &http.Server{
 		Addr:         net.JoinHostPort("", strconv.Itoa(int(c.ThreatFeed.Port))),
-		Handler:      newHandler(rpt),
+		Handler:      web.newHandler(rpt),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  0,
@@ -132,7 +140,7 @@ func configureTLS(srv *http.Server) error {
 
 // newHandler constructs the primary mux for the threatfeed server. It maps URL
 // patterns to their respective handlers.
-func newHandler(rpt *reporter) http.Handler {
+func (s *webServer) newHandler(rpt *reporter) http.Handler {
 	mux := http.NewServeMux()
 
 	// Web UI.
@@ -140,16 +148,16 @@ func newHandler(rpt *reporter) http.Handler {
 	mux.HandleFunc("GET /{$}", enforcePrivateIP(handleHome))
 	mux.HandleFunc("GET /css/style.css", enforcePrivateIP(handleCSS))
 	mux.HandleFunc("GET /docs", enforcePrivateIP(handleDocs))
-	mux.HandleFunc("GET /config", enforcePrivateIP(handleConfig))
+	mux.HandleFunc("GET /config", enforcePrivateIP(s.handleConfig))
 	mux.HandleFunc("GET /live", enforcePrivateIP(handleLiveIndex))
 	mux.Handle("GET /live-ws", websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin})
 	// Threatfeed.
-	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(handleHTML)))
-	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(handlePlain)))
-	mux.HandleFunc("GET /text", enforcePrivateIP(disableCache(handlePlain)))
-	mux.HandleFunc("GET /csv", enforcePrivateIP(disableCache(handleCSV)))
-	mux.HandleFunc("GET /json", enforcePrivateIP(disableCache(handleJSON)))
-	mux.HandleFunc("GET /stix", enforcePrivateIP(disableCache(handleSTIX)))
+	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(s.handleHTML)))
+	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(s.handlePlain)))
+	mux.HandleFunc("GET /text", enforcePrivateIP(disableCache(s.handlePlain)))
+	mux.HandleFunc("GET /csv", enforcePrivateIP(disableCache(s.handleCSV)))
+	mux.HandleFunc("GET /json", enforcePrivateIP(disableCache(s.handleJSON)))
+	mux.HandleFunc("GET /stix", enforcePrivateIP(disableCache(s.handleSTIX)))
 	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(rpt.serveReport))
 	// TAXII.
 	mux.HandleFunc("GET /taxii2/", enforcePrivateIP(handleNotFound))
@@ -159,7 +167,7 @@ func newHandler(rpt *reporter) http.Handler {
 	mux.HandleFunc("GET /taxii2/api/{$}", enforcePrivateIP(handleTAXIIRoot))
 	mux.HandleFunc("GET /taxii2/api/collections/{$}", enforcePrivateIP(handleTAXIICollections))
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/{$}", enforcePrivateIP(handleTAXIICollections))
-	mux.HandleFunc("GET /taxii2/api/collections/{id}/objects/{$}", enforcePrivateIP(disableCache(handleTAXIIObjects)))
+	mux.HandleFunc("GET /taxii2/api/collections/{id}/objects/{$}", enforcePrivateIP(disableCache(s.handleTAXIIObjects)))
 	// Web UI (Logs).
 	mux.HandleFunc("GET /logs", enforcePrivateIP(handleLogsMain))
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(handleLogs))
