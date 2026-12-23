@@ -248,7 +248,7 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 			}
 		}
 
-		logData := prepareLog(&evt, srv)
+		logData := evt.LogAttrs(srv)
 
 		// Record the HTTP request information.
 		eventDetails := []any{
@@ -334,7 +334,7 @@ func handleConnection(c net.Conn, srv *config.Server) {
 
 	// Log and report the connection.
 	if srv.LogConnections {
-		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", prepareLog(&evt, srv)...)
+		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv)...)
 		console.Debug(console.HTTP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 	if srv.ReportConnections {
@@ -368,27 +368,6 @@ func extractProxyData(c net.Conn) (proxyIP netip.Addr, parsed bool, proxyErr str
 		}
 	}
 	return
-}
-
-// preparelog builds structured log fields from network connection metadata.
-func prepareLog(evt *eventdata.Connection, srv *config.Server) []slog.Attr {
-	d := make([]slog.Attr, 0, 8)
-	d = append(d,
-		slog.Any("source_ip", evt.SourceIP),
-	)
-	if srv.UseProxyProtocol || srv.SourceIPHeader != "" {
-		d = append(d,
-			slog.Any("proxy_ip", evt.ProxyIP),
-			slog.Bool("proxy_parsed", evt.ProxyParsed),
-			slog.String("proxy_error", evt.ProxyError),
-		)
-	}
-	d = append(d,
-		slog.Any("server_ip", evt.ServerIP),
-		slog.Uint64("server_port", uint64(evt.ServerPort)),
-		slog.String("server_name", config.Hostname),
-	)
-	return d
 }
 
 // serveErrorPage serves an error HTTP response code and optional html page.

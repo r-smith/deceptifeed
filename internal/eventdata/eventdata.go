@@ -1,6 +1,11 @@
 package eventdata
 
-import "net/netip"
+import (
+	"log/slog"
+	"net/netip"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+)
 
 // Connection describes network metadata for incoming honeypot connections.
 type Connection struct {
@@ -30,4 +35,26 @@ type Connection struct {
 	// ProxyError describes any error encountered while parsing a proxy header.
 	// It is only set when parsing fails.
 	ProxyError string
+}
+
+// LogAttrs returns the connection details as structured log fields. Proxy
+// fields are included when the honeypot is configured to run behind a proxy.
+func (c *Connection) LogAttrs(srv *config.Server) []slog.Attr {
+	d := make([]slog.Attr, 0, 8)
+	d = append(d,
+		slog.Any("source_ip", c.SourceIP),
+	)
+	if srv.UseProxyProtocol || srv.SourceIPHeader != "" {
+		d = append(d,
+			slog.Any("proxy_ip", c.ProxyIP),
+			slog.Bool("proxy_parsed", c.ProxyParsed),
+			slog.String("proxy_error", c.ProxyError),
+		)
+	}
+	d = append(d,
+		slog.Any("server_ip", c.ServerIP),
+		slog.Uint64("server_port", uint64(c.ServerPort)),
+		slog.String("server_name", config.Hostname),
+	)
+	return d
 }

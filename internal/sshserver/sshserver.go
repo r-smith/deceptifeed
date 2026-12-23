@@ -97,7 +97,7 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 		}
 	}
 
-	logData := prepareLog(&evt, srv)
+	logData := evt.LogAttrs(srv)
 
 	// Log and report the connection.
 	if srv.LogConnections {
@@ -118,27 +118,6 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 	// rejected (return an error), NewServerConn never opens a connection. No
 	// further connection or channel handling is necessary.
 	_, _, _, _ = ssh.NewServerConn(conn, sshConfig)
-}
-
-// prepareLog builds structured log fields from network connection metadata.
-func prepareLog(evt *eventdata.Connection, srv *config.Server) []slog.Attr {
-	d := make([]slog.Attr, 0, 8)
-	d = append(d,
-		slog.Any("source_ip", evt.SourceIP),
-	)
-	if srv.UseProxyProtocol {
-		d = append(d,
-			slog.Any("proxy_ip", evt.ProxyIP),
-			slog.Bool("proxy_parsed", evt.ProxyParsed),
-			slog.String("proxy_error", evt.ProxyError),
-		)
-	}
-	d = append(d,
-		slog.Any("server_ip", evt.ServerIP),
-		slog.Uint64("server_port", uint64(evt.ServerPort)),
-		slog.String("server_name", config.Hostname),
-	)
-	return d
 }
 
 // configureCallbacks attaches authentication callbacks to a base SSH config.

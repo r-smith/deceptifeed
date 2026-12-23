@@ -88,7 +88,7 @@ func handleConnection(conn net.Conn, srv *config.Server) {
 		}
 	}
 
-	logData := prepareLog(&evt, srv)
+	logData := evt.LogAttrs(srv)
 
 	// Log and report the connection.
 	if srv.LogConnections {
@@ -188,27 +188,6 @@ func splitLines(data []byte, atEOF bool) (int, []byte, error) {
 		return len(data), data, nil
 	}
 	return advance, token, err
-}
-
-// preparelog builds structured log fields from network connection metadata.
-func prepareLog(evt *eventdata.Connection, srv *config.Server) []slog.Attr {
-	d := make([]slog.Attr, 0, 8)
-	d = append(d,
-		slog.Any("source_ip", evt.SourceIP),
-	)
-	if srv.UseProxyProtocol {
-		d = append(d,
-			slog.Any("proxy_ip", evt.ProxyIP),
-			slog.Bool("proxy_parsed", evt.ProxyParsed),
-			slog.String("proxy_error", evt.ProxyError),
-		)
-	}
-	d = append(d,
-		slog.Any("server_ip", evt.ServerIP),
-		slog.Uint64("server_port", uint64(evt.ServerPort)),
-		slog.String("server_name", config.Hostname),
-	)
-	return d
 }
 
 // responsesToString converts a map of responses from custom prompts into a
