@@ -46,6 +46,7 @@ func Start(c *config.Config) {
 	go rpt.startHourly()
 	go rpt.startDaily()
 	go rpt.startWeekly()
+	go rpt.startAlerts()
 
 	// Handle WebSocket clients in the web UI (/live).
 	go broadcastLogsToClients()

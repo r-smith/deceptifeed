@@ -5,6 +5,12 @@ import (
 	"time"
 )
 
+// maxAlerts is the maximum number of alerts to keep.
+const maxAlerts = 50
+
+// alertQueue holds new alerts waiting to be recorded by the reporter.
+var alertQueue = make(chan alert, 32)
+
 type alertCategory int
 
 const (

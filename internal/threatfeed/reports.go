@@ -373,6 +373,23 @@ func (rpt *reporter) startWeekly() {
 	}
 }
 
+// startAlerts records alerts as they arrive in the alert queue. Only the most
+// recent alerts are kept.
+func (rpt *reporter) startAlerts() {
+	for a := range alertQueue {
+		rpt.Lock()
+		rpt.history.Alerts = append(rpt.history.Alerts, a)
+		if len(rpt.history.Alerts) > maxAlerts {
+			rpt.history.Alerts = rpt.history.Alerts[1:]
+		}
+		rpt.Unlock()
+
+		if err := rpt.save(); err != nil {
+			console.Error(console.Feed, "Couldn't save alerts: %v", err)
+		}
+	}
+}
+
 // serveReport serves reports in either Atom or JSON format. It routes requests
 // to the appropriate handler based on the requested path.
 func (rpt *reporter) serveReport(w http.ResponseWriter, r *http.Request) {
@@ -488,7 +505,7 @@ func (rpt *reporter) serveJSON(w http.ResponseWriter, path string) {
 	case "alerts.json":
 		data = slices.Clone(rpt.history.Alerts)
 	case "all.json":
-		data = rpt.history
+		data = *rpt.history
 	default:
 		rpt.RUnlock()
 		http.Error(w, "Report not found", http.StatusNotFound)
