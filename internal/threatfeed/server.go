@@ -106,8 +106,7 @@ func (s *webServer) configureTLS(srv *http.Server) error {
 	}
 
 	if err != nil {
-		var saveError *certutil.SaveError
-		if errors.As(err, &saveError) {
+		if _, ok := errors.AsType[*certutil.SaveError](err); ok {
 			// If failed to save, print a warning and continue.
 			console.Warning(console.Feed, "Failed to save certificate to disk; generated cert will not persist: %v", err)
 		} else {

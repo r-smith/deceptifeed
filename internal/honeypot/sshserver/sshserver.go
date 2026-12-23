@@ -201,8 +201,7 @@ func createKey(path string) (ssh.Signer, error) {
 
 	priv, err := certutil.GenerateEd25519Key(path)
 	if err != nil {
-		var saveError *certutil.SaveError
-		if errors.As(err, &saveError) {
+		if _, ok := errors.AsType[*certutil.SaveError](err); ok {
 			console.Warning(console.SSH, "Failed to save SSH key to disk; generated key will not persist after restart: %v", err)
 			return ssh.NewSignerFromKey(priv)
 		}
