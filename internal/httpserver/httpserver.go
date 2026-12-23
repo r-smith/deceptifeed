@@ -205,18 +205,10 @@ func listenHTTPS(srv *config.Server, response *responseConfig) {
 // on the honeypot configuration.
 func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Record connection details.
+		// Record the connection details.
 		evt := eventdata.Connection{}
-		evt.ServerIP, evt.ServerPort = getLocalAddr(r)
-		if addr, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
-			evt.SourceIP = addr.Addr().Unmap()
-		}
-
-		// If the connection is Proxy Protocol wrapped, extract the metadata.
-		if srv.UseProxyProtocol {
-			if c, ok := r.Context().Value("conn").(net.Conn); ok {
-				evt.ProxyIP, evt.ProxyParsed, evt.ProxyError = extractProxyData(c)
-			}
+		if c, ok := r.Context().Value("conn").(net.Conn); ok {
+			evt = eventdata.FromConn(c)
 		}
 
 		// If configured to use a proxy header, extract the client IP and
@@ -316,21 +308,7 @@ func handleRequest(srv *config.Server, response *responseConfig) http.HandlerFun
 
 // handleConnection logs and reports client connections to the server.
 func handleConnection(c net.Conn, srv *config.Server) {
-	evt := eventdata.Connection{}
-
-	// Extract connection endpoints.
-	if addr, ok := c.LocalAddr().(*net.TCPAddr); ok {
-		evt.ServerIP = addr.AddrPort().Addr().Unmap()
-		evt.ServerPort = addr.AddrPort().Port()
-	}
-	if addr, ok := c.RemoteAddr().(*net.TCPAddr); ok {
-		evt.SourceIP = addr.AddrPort().Addr().Unmap()
-	}
-
-	// If the connection is Proxy Protocol wrapped, extract the metadata.
-	if srv.UseProxyProtocol {
-		evt.ProxyIP, evt.ProxyParsed, evt.ProxyError = extractProxyData(c)
-	}
+	evt := eventdata.FromConn(c)
 
 	// Log and report the connection.
 	if srv.LogConnections {
@@ -340,34 +318,6 @@ func handleConnection(c net.Conn, srv *config.Server) {
 	if srv.ReportConnections {
 		threatfeed.Update(evt.SourceIP)
 	}
-}
-
-// extractProxyData retrieves Proxy Protocol info from a connection.
-func extractProxyData(c net.Conn) (proxyIP netip.Addr, parsed bool, proxyErr string) {
-	// Unwrap TLS layer to find the proxyproto.Conn.
-	ic := c
-	for {
-		if tc, ok := ic.(*tls.Conn); ok {
-			ic = tc.NetConn()
-			continue
-		}
-		break
-	}
-
-	if pc, ok := ic.(*proxyproto.Conn); ok {
-		// Record the proxy's IP.
-		if rawAddr, ok := pc.Conn.RemoteAddr().(*net.TCPAddr); ok {
-			proxyIP = rawAddr.AddrPort().Addr().Unmap()
-		}
-
-		// Record the parsing results.
-		if extractedIP, err := pc.ProxyData(); err == nil && extractedIP.IsValid() {
-			parsed = true
-		} else if err != nil {
-			proxyErr = err.Error()
-		}
-	}
-	return
 }
 
 // serveErrorPage serves an error HTTP response code and optional html page.
@@ -460,25 +410,4 @@ func flattenHeaders(headers map[string][]string) map[string]string {
 	// Delete the User-Agent header, as it is managed separately.
 	delete(newHeaders, "user-agent")
 	return newHeaders
-}
-
-// getLocalAddr returns the local IP address and port from a given HTTP
-// request.
-func getLocalAddr(r *http.Request) (ip netip.Addr, port uint16) {
-	localAddr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
-	if !ok {
-		return netip.Addr{}, 0
-	}
-
-	// Parse as a TCP address.
-	if addr, ok := localAddr.(*net.TCPAddr); ok {
-		return addr.AddrPort().Addr().Unmap(), addr.AddrPort().Port()
-	}
-
-	// Fallback: If not TCP, use the string parser.
-	if addr, err := netip.ParseAddrPort(localAddr.String()); err == nil {
-		return addr.Addr().Unmap(), addr.Port()
-	}
-
-	return netip.Addr{}, 0
 }

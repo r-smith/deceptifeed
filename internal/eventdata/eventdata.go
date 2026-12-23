@@ -1,10 +1,13 @@
 package eventdata
 
 import (
+	"crypto/tls"
 	"log/slog"
+	"net"
 	"net/netip"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/proxyproto"
 )
 
 // Connection describes network metadata for incoming honeypot connections.
@@ -35,6 +38,43 @@ type Connection struct {
 	// ProxyError describes any error encountered while parsing a proxy header.
 	// It is only set when parsing fails.
 	ProxyError string
+}
+
+// FromConn returns the details of a client connection. If the connection uses
+// Proxy Protocol, this includes the results of parsing the proxy header.
+func FromConn(conn net.Conn) Connection {
+	c := Connection{}
+
+	// Record the connection's endpoints.
+	if addr, ok := conn.LocalAddr().(*net.TCPAddr); ok {
+		c.ServerIP = addr.AddrPort().Addr().Unmap()
+		c.ServerPort = addr.AddrPort().Port()
+	}
+	if addr, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
+		c.SourceIP = addr.AddrPort().Addr().Unmap()
+	}
+
+	// For TLS connections, get the underlying connection.
+	if tlsConn, ok := conn.(*tls.Conn); ok {
+		conn = tlsConn.NetConn()
+	}
+
+	// If the connection is Proxy Protocol wrapped, extract the metadata.
+	if pconn, ok := conn.(*proxyproto.Conn); ok {
+		// Record the proxy's IP.
+		if rawAddr, ok := pconn.Conn.RemoteAddr().(*net.TCPAddr); ok {
+			c.ProxyIP = rawAddr.AddrPort().Addr().Unmap()
+		}
+
+		// Record the parsing results.
+		if extractedIP, err := pconn.ProxyData(); err == nil && extractedIP.IsValid() {
+			c.ProxyParsed = true
+		} else if err != nil {
+			c.ProxyError = err.Error()
+		}
+	}
+
+	return c
 }
 
 // LogAttrs returns the connection details as structured log fields. Proxy

@@ -72,31 +72,8 @@ func Start(srv *config.Server) {
 func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.Server) {
 	defer conn.Close()
 
-	// Capture connection metadata.
-	evt := eventdata.Connection{}
-	if addr, ok := conn.LocalAddr().(*net.TCPAddr); ok {
-		evt.ServerIP = addr.AddrPort().Addr().Unmap()
-		evt.ServerPort = addr.AddrPort().Port()
-	}
-	if addr, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
-		evt.SourceIP = addr.AddrPort().Addr().Unmap()
-	}
-
-	// If the connection is Proxy Protocol wrapped, extract the metadata.
-	if pconn, ok := conn.(*proxyproto.Conn); ok {
-		// Record the proxy's IP.
-		if rawAddr, ok := pconn.Conn.RemoteAddr().(*net.TCPAddr); ok {
-			evt.ProxyIP = rawAddr.AddrPort().Addr().Unmap()
-		}
-
-		// Record the parsing results.
-		if extractedIP, err := pconn.ProxyData(); err == nil && extractedIP.IsValid() {
-			evt.ProxyParsed = true
-		} else if err != nil {
-			evt.ProxyError = err.Error()
-		}
-	}
-
+	// Record the connection metadata.
+	evt := eventdata.FromConn(conn)
 	logData := evt.LogAttrs(srv)
 
 	// Log and report the connection.
