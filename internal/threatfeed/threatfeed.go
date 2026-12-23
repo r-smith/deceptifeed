@@ -77,7 +77,7 @@ func Update(ip netip.Addr) {
 	}
 
 	// Filter out invalid, loopback, private (if configured), and excluded IPs.
-	ip = ip.Unmap()
+	ip = ip.Unmap().WithZone("")
 	if !ip.IsValid() ||
 		ip.IsLoopback() ||
 		(!cfg.ThreatFeed.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
