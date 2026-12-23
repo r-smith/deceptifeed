@@ -1,9 +1,11 @@
 package threatfeed
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 
 	"github.com/r-smith/deceptifeed/internal/console"
@@ -69,6 +71,20 @@ func broadcastLogsToClients() {
 			}
 		}
 	}
+}
+
+// checkOrigin verifies that a WebSocket connection was opened from the
+// threatfeed's own web interface.
+func checkOrigin(c *websocket.Config, r *http.Request) error {
+	origin, err := websocket.Origin(c, r)
+	if err != nil {
+		return err
+	}
+	if origin == nil || !strings.EqualFold(origin.Host, r.Host) {
+		return errors.New("origin not allowed")
+	}
+	c.Origin = origin
+	return nil
 }
 
 // handleWebSocket establishes and maintains WebSocket connections.

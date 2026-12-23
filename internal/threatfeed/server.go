@@ -139,7 +139,7 @@ func newHandler(rpt *reporter) http.Handler {
 	mux.HandleFunc("GET /docs", enforcePrivateIP(handleDocs))
 	mux.HandleFunc("GET /config", enforcePrivateIP(handleConfig))
 	mux.HandleFunc("GET /live", enforcePrivateIP(handleLiveIndex))
-	mux.Handle("GET /live-ws", websocket.Handler(handleWebSocket))
+	mux.Handle("GET /live-ws", websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin})
 	// Threatfeed.
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(handleHTML)))
 	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(handlePlain)))
