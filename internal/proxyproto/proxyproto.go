@@ -204,15 +204,14 @@ func parseVersion1(r *bufio.Reader) (netip.Addr, error) {
 	if err != nil {
 		return netip.Addr{}, errors.New("invalid proxy v1 source address")
 	}
-	ip = ip.Unmap()
 
 	// Verify the protocol and address match.
 	if (isIPv4 && !ip.Is4()) || (isIPv6 && !ip.Is6()) {
 		return netip.Addr{}, errors.New("proxy v1 protocol/address mismatch")
 	}
 
-	// Return the IP.
-	return ip, nil
+	// Return the IP. IPv4 addresses written in IPv6 form are converted to IPv4.
+	return ip.Unmap(), nil
 }
 
 // parseVersion2 reads and parses a Proxy Protocol version 2 binary header and
