@@ -3,7 +3,9 @@ package tcpserver
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net"
@@ -22,18 +24,19 @@ import (
 // Start initializes and starts a generic TCP honeypot server. It presents
 // custom prompts to connected clients and logs their responses. Interactions
 // with the TCP server are sent to the threatfeed.
-func Start(srv *config.Server, feed *threatfeed.DB) {
+//
+// Start returns once the honeypot is listening. Close the returned io.Closer to
+// stop accepting new connections. Open connections are left to finish.
+func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	addr := net.JoinHostPort("", strconv.Itoa(int(srv.Port)))
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		console.Error(console.TCP, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return
+		return nil, err
 	}
 
 	if srv.UseProxyProtocol {
 		listener = &proxyproto.Listener{Listener: listener}
 	}
-	defer listener.Close()
 	console.Info(console.TCP, "Honeypot is active and listening on port %d", srv.Port)
 
 	// Replace occurrences of "\n" with "\r\n". The configuration file uses
@@ -43,9 +46,17 @@ func Start(srv *config.Server, feed *threatfeed.DB) {
 		srv.Prompts[i].Text = strings.ReplaceAll(srv.Prompts[i].Text, "\\n", "\r\n")
 	}
 
-	// Listen for and accept incoming connections.
+	go serve(listener, srv, feed)
+	return listener, nil
+}
+
+// serve accepts incoming connections until the listener is closed.
+func serve(listener net.Listener, srv *config.Server, feed *threatfeed.DB) {
 	for {
 		conn, err := listener.Accept()
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
 		if err != nil {
 			// Pause briefly before trying again.
 			time.Sleep(100 * time.Millisecond)

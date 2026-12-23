@@ -178,7 +178,13 @@ func run(ctx context.Context, cfg *config.Config) {
 			case config.SSH:
 				sshserver.Start(&s, feed)
 			case config.TCP:
-				tcpserver.Start(&s, feed)
+				honeypot, err := tcpserver.Start(&s, feed)
+				if err != nil {
+					console.Error(console.TCP, "Failed to start honeypot on port %d: %v", s.Port, err)
+					return
+				}
+				<-ctx.Done()
+				honeypot.Close()
 			case config.UDP:
 				udpserver.Start(&s)
 			}
