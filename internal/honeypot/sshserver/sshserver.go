@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -22,14 +23,16 @@ import (
 // Start launches an SSH honeypot server that logs credentials and reports
 // activity to the threatfeed. All authentication attempts are rejected. It is
 // not possible to "login" to the server.
-func Start(srv *config.Server, feed *threatfeed.DB) {
+//
+// Start returns once the honeypot is listening. Close the returned io.Closer to
+// stop accepting new connections. Open connections are left to finish.
+func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	sshConfig := &ssh.ServerConfig{}
 
 	// Load or generate a private key and add it to the SSH configuration.
 	privateKey, err := loadOrCreateKey(srv.KeyPath)
 	if err != nil {
-		console.Error(console.SSH, "Failed to start honeypot on port %d: ssh key failure: %v", srv.Port, err)
-		return
+		return nil, fmt.Errorf("ssh key failure: %w", err)
 	}
 	sshConfig.AddHostKey(privateKey)
 
@@ -44,19 +47,25 @@ func Start(srv *config.Server, feed *threatfeed.DB) {
 	addr := net.JoinHostPort("", strconv.Itoa(int(srv.Port)))
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		console.Error(console.SSH, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return
+		return nil, err
 	}
 
 	if srv.UseProxyProtocol {
 		listener = &proxyproto.Listener{Listener: listener}
 	}
-	defer listener.Close()
 	console.Info(console.SSH, "Honeypot is active and listening on port %d", srv.Port)
 
-	// Listen for and accept incoming connections.
+	go serve(listener, sshConfig, srv, feed)
+	return listener, nil
+}
+
+// serve accepts incoming connections until the listener is closed.
+func serve(listener net.Listener, sshConfig *ssh.ServerConfig, srv *config.Server, feed *threatfeed.DB) {
 	for {
 		conn, err := listener.Accept()
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
 		if err != nil {
 			// Pause briefly before trying again.
 			time.Sleep(100 * time.Millisecond)
