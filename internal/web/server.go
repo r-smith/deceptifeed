@@ -1,4 +1,4 @@
-package threatfeed
+package web
 
 import (
 	"crypto/tls"
@@ -11,6 +11,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/certutil"
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
 	"golang.org/x/net/websocket"
 )
 
@@ -18,12 +19,12 @@ import (
 // the application configuration.
 type webServer struct {
 	cfg *config.Config
-	db  *DB
+	db  *threatfeed.DB
 }
 
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
-func Start(c *config.Config, db *DB) {
+func Start(c *config.Config, db *threatfeed.DB) {
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
 	rpt := db.Start()
 	if rpt == nil {
@@ -112,7 +113,7 @@ func (s *webServer) configureTLS(srv *http.Server) error {
 
 // newHandler constructs the primary mux for the threatfeed server. It maps URL
 // patterns to their respective handlers.
-func (s *webServer) newHandler(rpt *Reporter) http.Handler {
+func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux := http.NewServeMux()
 
 	// Web UI.

@@ -1,4 +1,4 @@
-package threatfeed
+package web
 
 import (
 	"bytes"
@@ -18,11 +18,12 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/stix"
 	"github.com/r-smith/deceptifeed/internal/taxii"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
 // templateFS holds the web page templates and stylesheet.
 //
-//go:embed templates/*.html templates/css
+//go:embed templates
 var templateFS embed.FS
 
 var (
@@ -327,7 +328,7 @@ func (s *webServer) handleHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	// Set default sort if no query parameters are provided.
 	if len(r.URL.Query()) == 0 {
-		opt.SortBy = ByLastSeen
+		opt.SortBy = threatfeed.ByLastSeen
 		opt.Descending = true
 	}
 
@@ -337,13 +338,13 @@ func (s *webServer) handleHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	var m string
 	switch opt.SortBy {
-	case ByIP:
+	case threatfeed.ByIP:
 		m = "ip"
-	case ByAdded:
+	case threatfeed.ByAdded:
 		m = "added"
-	case ByLastSeen:
+	case threatfeed.ByLastSeen:
 		m = "last_seen"
-	case ByObservations:
+	case threatfeed.ByObservations:
 		m = "observations"
 	}
 
@@ -386,7 +387,7 @@ func paginate(items []stix.Object, limit int, page int) ([]stix.Object, bool) {
 // feedOptions are the options a client can set when requesting the threatfeed.
 // Limit and page are only used by TAXII.
 type feedOptions struct {
-	Options
+	threatfeed.Options
 	limit int
 	page  int
 }
@@ -402,7 +403,7 @@ func parseParams(r *http.Request) (feedOptions, error) {
 		// instead. This is because the threatfeed is dynamic and IPs may be
 		// updated. This ensures clients don't miss updates if they are only
 		// looking for new entries.
-		opt.SortBy = ByLastSeen
+		opt.SortBy = threatfeed.ByLastSeen
 
 		var err error
 		if len(r.URL.Query().Get("added_after")) > 0 {
@@ -428,13 +429,13 @@ func parseParams(r *http.Request) (feedOptions, error) {
 
 	switch r.URL.Query().Get("sort") {
 	case "ip":
-		opt.SortBy = ByIP
+		opt.SortBy = threatfeed.ByIP
 	case "last_seen":
-		opt.SortBy = ByLastSeen
+		opt.SortBy = threatfeed.ByLastSeen
 	case "added":
-		opt.SortBy = ByAdded
+		opt.SortBy = threatfeed.ByAdded
 	case "observations":
-		opt.SortBy = ByObservations
+		opt.SortBy = threatfeed.ByObservations
 	case "":
 		// No sort option specified.
 	default:

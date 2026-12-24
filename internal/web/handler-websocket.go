@@ -1,4 +1,4 @@
-package threatfeed
+package web
 
 import (
 	"errors"

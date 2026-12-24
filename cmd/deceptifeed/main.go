@@ -15,6 +15,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
+	"github.com/r-smith/deceptifeed/internal/web"
 )
 
 func main() {
@@ -152,7 +153,7 @@ func run(ctx context.Context, cfg *config.Config) {
 	go func() {
 		defer close(feedStopped)
 		if cfg.ThreatFeed.Enabled {
-			threatfeed.Start(cfg, feed)
+			web.Start(cfg, feed)
 		}
 	}()
 
