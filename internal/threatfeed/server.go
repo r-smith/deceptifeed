@@ -25,21 +25,10 @@ type webServer struct {
 // API to retrieve IP addresses observed interacting with the honeypot servers.
 func Start(c *config.Config, db *DB) {
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
-	if !db.isLoaded.Load() {
+	rpt := db.Start()
+	if rpt == nil {
 		return
 	}
-
-	// Periodically save the database and reload the exclude list, as needed.
-	const saveInterval = 20 * time.Second
-	go db.runMaintenance(saveInterval)
-
-	// Load Atom feed and start timers/tickers to gather reporting statistics.
-	rpt := newReporter(&c.ThreatFeed.Reporting, db)
-	rpt.load()
-	go rpt.startHourly()
-	go rpt.startDaily()
-	go rpt.startWeekly()
-	go rpt.startAlerts()
 
 	// Handle WebSocket clients in the web UI (/live).
 	go broadcastLogsToClients(c.Monitor.Channel)
@@ -123,7 +112,7 @@ func (s *webServer) configureTLS(srv *http.Server) error {
 
 // newHandler constructs the primary mux for the threatfeed server. It maps URL
 // patterns to their respective handlers.
-func (s *webServer) newHandler(rpt *reporter) http.Handler {
+func (s *webServer) newHandler(rpt *Reporter) http.Handler {
 	mux := http.NewServeMux()
 
 	// Web UI.
@@ -141,7 +130,7 @@ func (s *webServer) newHandler(rpt *reporter) http.Handler {
 	mux.HandleFunc("GET /csv", enforcePrivateIP(disableCache(s.handleCSV)))
 	mux.HandleFunc("GET /json", enforcePrivateIP(disableCache(s.handleJSON)))
 	mux.HandleFunc("GET /stix", enforcePrivateIP(disableCache(s.handleSTIX)))
-	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(rpt.serveReport))
+	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(rpt.ServeReport))
 	// TAXII.
 	mux.HandleFunc("GET /taxii2/", enforcePrivateIP(handleNotFound))
 	mux.HandleFunc("POST /taxii2/", enforcePrivateIP(handleNotFound))

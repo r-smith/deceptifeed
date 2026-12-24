@@ -7,9 +7,9 @@ import (
 	"github.com/r-smith/deceptifeed/internal/stix"
 )
 
-// convertToIndicators converts the threatfeed into a collection of STIX
+// ConvertToIndicators converts the threatfeed into a collection of STIX
 // Indicator objects.
-func (t threatRecords) convertToIndicators() []stix.Object {
+func (t Records) ConvertToIndicators() []stix.Object {
 	if len(t) == 0 {
 		return []stix.Object{}
 	}
@@ -60,9 +60,9 @@ func (t threatRecords) convertToIndicators() []stix.Object {
 	return result
 }
 
-// convertToSightings converts the threatfeed into a collection of STIX
+// ConvertToSightings converts the threatfeed into a collection of STIX
 // Sighting objects.
-func (t threatRecords) convertToSightings() []stix.Object {
+func (t Records) ConvertToSightings() []stix.Object {
 	if len(t) == 0 {
 		return []stix.Object{}
 	}
@@ -111,9 +111,9 @@ func (t threatRecords) convertToSightings() []stix.Object {
 	return result
 }
 
-// convertToObservables converts the threatfeed into a collection of STIX
+// ConvertToObservables converts the threatfeed into a collection of STIX
 // Cyber-observable Objects.
-func (t threatRecords) convertToObservables() []stix.Object {
+func (t Records) ConvertToObservables() []stix.Object {
 	if len(t) == 0 {
 		return []stix.Object{}
 	}

@@ -3,6 +3,7 @@ package threatfeed
 import (
 	"cmp"
 	"crypto/sha256"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,8 +20,13 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
+// atomFS holds the Atom feed templates.
+//
+//go:embed templates/atom
+var atomFS embed.FS
+
 // atomTemplates is the global cache for pre-compiled Atom feed templates.
-var atomTemplates = template.Must(template.ParseFS(templateFS, "templates/atom/*.xml"))
+var atomTemplates = template.Must(template.ParseFS(atomFS, "templates/atom/*.xml"))
 
 // stat represents a snapshot of threatfeed statistics for a specific time.
 type stat struct {
@@ -49,10 +55,10 @@ type history struct {
 	Alerts []alert `json:"alerts"`
 }
 
-// reporter manages the reporting history, tracks statistics, coordinates
+// Reporter manages the reporting history, tracks statistics, coordinates
 // alerting, and synchronizes saving to disk. It serves as the primary data
 // source for Atom feeds.
-type reporter struct {
+type Reporter struct {
 	sync.RWMutex
 	db       *DB
 	history  *history
@@ -60,10 +66,10 @@ type reporter struct {
 	diskMu   sync.Mutex
 }
 
-// newReporter initializes a new reporter instance using the provided
+// newReporter initializes a new Reporter instance using the provided
 // reporting settings and threatfeed database.
-func newReporter(cfg *config.Reporting, db *DB) *reporter {
-	return &reporter{
+func newReporter(cfg *config.Reporting, db *DB) *Reporter {
+	return &Reporter{
 		db: db,
 		history: &history{
 			Weekly: []stat{},
@@ -91,7 +97,7 @@ func (i reportInterval) IsWeekly() bool { return i == weekly }
 // run generates a report for the specified interval. It pulls the current
 // threatfeed statistics, calculates IP rankings, updates the reporting
 // history, and saves the results to disk.
-func (rpt *reporter) run(interval reportInterval) error {
+func (rpt *Reporter) run(interval reportInterval) error {
 	s, snaps := rpt.pullStats(interval)
 
 	// Calculate IP rankings (most hits / oldest active).
@@ -134,7 +140,7 @@ type ipSnapshot struct {
 
 // pullStats extracts threatfeed statistics for the specified interval and
 // resets the per-IP hit counters to prepare for the next reporting period.
-func (rpt *reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
+func (rpt *Reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 	now := time.Now()
 	var threshold time.Time
 	switch interval {
@@ -234,7 +240,7 @@ func rankIPs(s *stat, snaps []ipSnapshot) {
 // load restores saved statistics and alerts from disk during startup. It also
 // ensures a persistent Atom ID exists and creates an initial history file if
 // it's missing.
-func (rpt *reporter) load() {
+func (rpt *Reporter) load() {
 	data, err := os.ReadFile(rpt.settings.HistoryPath)
 
 	rpt.Lock()
@@ -274,7 +280,7 @@ func (rpt *reporter) load() {
 }
 
 // save records the in-memory reporting state (statistics and alerts) to disk.
-func (rpt *reporter) save() error {
+func (rpt *Reporter) save() error {
 	if rpt.settings.HistoryPath == "" {
 		return nil
 	}
@@ -322,7 +328,7 @@ func (rpt *reporter) save() error {
 
 // startHourly initializes a background ticker that records a new statistics
 // snapshot once per hour.
-func (rpt *reporter) startHourly() {
+func (rpt *Reporter) startHourly() {
 	// Sleep until the top of the next hour. This ensures we don't record
 	// partial hours.
 	nextHour := time.Now().Truncate(time.Hour).Add(time.Hour)
@@ -343,7 +349,7 @@ func (rpt *reporter) startHourly() {
 
 // startDaily initializes a background timer that records a new statistics
 // snapshot once per day.
-func (rpt *reporter) startDaily() {
+func (rpt *Reporter) startDaily() {
 	for {
 		// Target configured time.
 		timer := time.NewTimer(durationUntil(-1, rpt.settings.Daily.Hour, rpt.settings.Daily.Minute))
@@ -358,7 +364,7 @@ func (rpt *reporter) startDaily() {
 
 // startWeekly initializes a background timer that records a new statistics
 // snapshot once per week.
-func (rpt *reporter) startWeekly() {
+func (rpt *Reporter) startWeekly() {
 	for {
 		// Target configured day and time.
 		timer := time.NewTimer(durationUntil(
@@ -377,7 +383,7 @@ func (rpt *reporter) startWeekly() {
 
 // startAlerts records alerts as they arrive in the alert queue. Only the most
 // recent alerts are kept.
-func (rpt *reporter) startAlerts() {
+func (rpt *Reporter) startAlerts() {
 	for a := range rpt.db.alertQueue {
 		rpt.Lock()
 		rpt.history.Alerts = append(rpt.history.Alerts, a)
@@ -392,9 +398,9 @@ func (rpt *reporter) startAlerts() {
 	}
 }
 
-// serveReport serves reports in either Atom or JSON format. It routes requests
+// ServeReport serves reports in either Atom or JSON format. It routes requests
 // to the appropriate handler based on the requested path.
-func (rpt *reporter) serveReport(w http.ResponseWriter, r *http.Request) {
+func (rpt *Reporter) ServeReport(w http.ResponseWriter, r *http.Request) {
 	// Extract the {type} wildcard from the path.
 	path := r.PathValue("type")
 
@@ -415,7 +421,7 @@ func (rpt *reporter) serveReport(w http.ResponseWriter, r *http.Request) {
 // serveAtom generates an Atom XML feed from the reporting history (statistics
 // and alerts). It identifies the report type by path and is the endpoint used
 // by clients to subscribe to Atom feeds.
-func (rpt *reporter) serveAtom(w http.ResponseWriter, r *http.Request, path string) {
+func (rpt *Reporter) serveAtom(w http.ResponseWriter, r *http.Request, path string) {
 	var records any
 	var id string
 	var tmpl string
@@ -493,7 +499,7 @@ func (rpt *reporter) serveAtom(w http.ResponseWriter, r *http.Request, path stri
 
 // serveJSON serves report records in JSON format. The records returned depend
 // on the requested path.
-func (rpt *reporter) serveJSON(w http.ResponseWriter, path string) {
+func (rpt *Reporter) serveJSON(w http.ResponseWriter, path string) {
 	var data any
 
 	rpt.RLock()

@@ -20,9 +20,9 @@ import (
 	"github.com/r-smith/deceptifeed/internal/taxii"
 )
 
-// templateFS holds the contents of the templates directory.
+// templateFS holds the web page templates and stylesheet.
 //
-//go:embed templates
+//go:embed templates/*.html templates/css
 var templateFS embed.FS
 
 var (
@@ -43,7 +43,7 @@ func (s *webServer) handlePlain(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/plain")
-	for _, entry := range s.db.snapshot(opt) {
+	for _, entry := range s.db.Snapshot(opt.Options) {
 		_, err := fmt.Fprintln(w, entry.IP)
 		if err != nil {
 			console.Debug(console.Feed, "Failed to serve plain-text threatfeed: %v", err)
@@ -63,7 +63,7 @@ func (s *webServer) handleJSON(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := jsonv2.MarshalWrite(w, map[string]any{"threat_feed": s.db.snapshot(opt)}, jsontext.WithIndent("  ")); err != nil {
+	if err := jsonv2.MarshalWrite(w, map[string]any{"threat_feed": s.db.Snapshot(opt.Options)}, jsontext.WithIndent("  ")); err != nil {
 		console.Error(console.Feed, "Failed to serve JSON threatfeed: %v", err)
 		return
 	}
@@ -88,11 +88,11 @@ func (s *webServer) handleCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for _, entry := range s.db.snapshot(opt) {
+	for _, entry := range s.db.Snapshot(opt.Options) {
 		if err := c.Write([]string{
 			entry.IP.String(),
-			entry.Added.Format(dateFormat),
-			entry.LastSeen.Format(dateFormat),
+			entry.Added.Format(time.RFC3339Nano),
+			entry.LastSeen.Format(time.RFC3339Nano),
 			strconv.Itoa(entry.Observations),
 		}); err != nil {
 			console.Error(console.Feed, "Failed to serve CSV threatfeed: %v", err)
@@ -121,7 +121,7 @@ func (s *webServer) handleSTIX(w http.ResponseWriter, r *http.Request) {
 	result := stix.Bundle{
 		Type:    bundle,
 		ID:      stix.NewID(bundle),
-		Objects: s.db.snapshot(opt).convertToIndicators(),
+		Objects: s.db.Snapshot(opt.Options).ConvertToIndicators(),
 	}
 
 	w.Header().Set("Content-Type", stix.ContentType)
@@ -220,11 +220,11 @@ func (s *webServer) handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 	result := taxii.Envelope{}
 	switch r.PathValue("id") {
 	case taxii.IndicatorsID, taxii.IndicatorsAlias:
-		result.Objects = s.db.snapshot(opt).convertToIndicators()
+		result.Objects = s.db.Snapshot(opt.Options).ConvertToIndicators()
 	case taxii.ObservablesID, taxii.ObservablesAlias:
-		result.Objects = s.db.snapshot(opt).convertToObservables()
+		result.Objects = s.db.Snapshot(opt.Options).ConvertToObservables()
 	case taxii.SightingsID, taxii.SightingsAlias:
-		result.Objects = s.db.snapshot(opt).convertToSightings()
+		result.Objects = s.db.Snapshot(opt.Options).ConvertToSightings()
 	default:
 		handleNotFound(w, r)
 		return
@@ -327,30 +327,30 @@ func (s *webServer) handleHTML(w http.ResponseWriter, r *http.Request) {
 	}
 	// Set default sort if no query parameters are provided.
 	if len(r.URL.Query()) == 0 {
-		opt.sortBy = byLastSeen
-		opt.descending = true
+		opt.SortBy = ByLastSeen
+		opt.Descending = true
 	}
 
 	d := "asc"
-	if opt.descending {
+	if opt.Descending {
 		d = "desc"
 	}
 	var m string
-	switch opt.sortBy {
-	case byIP:
+	switch opt.SortBy {
+	case ByIP:
 		m = "ip"
-	case byAdded:
+	case ByAdded:
 		m = "added"
-	case byLastSeen:
+	case ByLastSeen:
 		m = "last_seen"
-	case byObservations:
+	case ByObservations:
 		m = "observations"
 	}
 
 	_ = parsedTemplates.ExecuteTemplate(
 		w,
 		"webfeed.html",
-		map[string]any{"Data": s.db.snapshot(opt), "SortDirection": d, "SortMethod": m, "NavData": "webfeed"},
+		map[string]any{"Data": s.db.Snapshot(opt.Options), "SortDirection": d, "SortMethod": m, "NavData": "webfeed"},
 	)
 }
 
@@ -383,6 +383,14 @@ func paginate(items []stix.Object, limit int, page int) ([]stix.Object, bool) {
 	return items[start:end], more
 }
 
+// feedOptions are the options a client can set when requesting the threatfeed.
+// Limit and page are only used by TAXII.
+type feedOptions struct {
+	Options
+	limit int
+	page  int
+}
+
 // parseParams extracts HTTP query parameters and maps them to options for
 // controlling the threatfeed output.
 func parseParams(r *http.Request) (feedOptions, error) {
@@ -394,11 +402,11 @@ func parseParams(r *http.Request) (feedOptions, error) {
 		// instead. This is because the threatfeed is dynamic and IPs may be
 		// updated. This ensures clients don't miss updates if they are only
 		// looking for new entries.
-		opt.sortBy = byLastSeen
+		opt.SortBy = ByLastSeen
 
 		var err error
 		if len(r.URL.Query().Get("added_after")) > 0 {
-			opt.after, err = time.Parse(time.RFC3339, r.URL.Query().Get("added_after"))
+			opt.After, err = time.Parse(time.RFC3339, r.URL.Query().Get("added_after"))
 			if err != nil {
 				return feedOptions{}, fmt.Errorf("invalid 'added_after' value")
 			}
@@ -420,13 +428,13 @@ func parseParams(r *http.Request) (feedOptions, error) {
 
 	switch r.URL.Query().Get("sort") {
 	case "ip":
-		opt.sortBy = byIP
+		opt.SortBy = ByIP
 	case "last_seen":
-		opt.sortBy = byLastSeen
+		opt.SortBy = ByLastSeen
 	case "added":
-		opt.sortBy = byAdded
+		opt.SortBy = ByAdded
 	case "observations":
-		opt.sortBy = byObservations
+		opt.SortBy = ByObservations
 	case "":
 		// No sort option specified.
 	default:
@@ -435,9 +443,9 @@ func parseParams(r *http.Request) (feedOptions, error) {
 
 	switch r.URL.Query().Get("direction") {
 	case "asc":
-		opt.descending = false
+		opt.Descending = false
 	case "desc":
-		opt.descending = true
+		opt.Descending = true
 	case "":
 		// No direction option specified.
 	default:
@@ -449,7 +457,7 @@ func parseParams(r *http.Request) (feedOptions, error) {
 		if err != nil {
 			return feedOptions{}, fmt.Errorf("invalid 'last_seen_hours' value")
 		}
-		opt.after = time.Now().Add(-time.Hour * time.Duration(hours))
+		opt.After = time.Now().Add(-time.Hour * time.Duration(hours))
 	}
 
 	return opt, nil

@@ -117,6 +117,30 @@ func NewDB(settings config.ThreatFeed) *DB {
 	return tdb
 }
 
+// Start begins the background tasks that maintain the threatfeed and record
+// reports. It returns the Reporter for serving the reports. It returns nil if
+// the saved database couldn't be loaded.
+func (tdb *DB) Start() *Reporter {
+	if !tdb.isLoaded.Load() {
+		return nil
+	}
+
+	// Periodically save the database and reload the exclude list, as needed.
+	const saveInterval = 20 * time.Second
+	go tdb.runMaintenance(saveInterval)
+
+	// Load saved reports and start timers/tickers to gather reporting
+	// statistics.
+	rpt := newReporter(&tdb.settings.Reporting, tdb)
+	rpt.load()
+	go rpt.startHourly()
+	go rpt.startDaily()
+	go rpt.startWeekly()
+	go rpt.startAlerts()
+
+	return rpt
+}
+
 // Update records a honeypot interaction for the given IP address. IPs that
 // don't belong in the threatfeed are ignored.
 func (tdb *DB) Update(ip netip.Addr) {
@@ -417,57 +441,47 @@ func (tdb *DB) expired(t *threat, at time.Time) bool {
 }
 
 type (
-	// threatRecord represents a threat entry formatted for client delivery.
-	threatRecord struct {
+	// Record represents a threat entry formatted for client delivery.
+	Record struct {
 		IP           netip.Addr `json:"ip"`
 		Added        time.Time  `json:"added"`
 		LastSeen     time.Time  `json:"last_seen"`
 		Observations int        `json:"observations"`
 	}
 
-	// threatRecords represents the actual threatfeed ready to serve to clients.
-	threatRecords []threatRecord
+	// Records represents the actual threatfeed ready to serve to clients.
+	Records []Record
 
-	// feedOptions define configurable options for serving the threatfeed.
-	feedOptions struct {
-		sortBy     sortMethod
-		descending bool
-		after      time.Time
-		limit      int
-		page       int
+	// Options control which entries are included in a Snapshot and how they
+	// are sorted.
+	Options struct {
+		SortBy     SortMethod
+		Descending bool
+		After      time.Time
 	}
 
-	// sortMethod represents the method used for sorting the threatfeed.
-	sortMethod int
+	// SortMethod represents the method used for sorting the threatfeed.
+	SortMethod int
 )
 
+// Available sort methods. The default is ByIP.
 const (
-	byIP sortMethod = iota
-	byAdded
-	byLastSeen
-	byObservations
+	ByIP SortMethod = iota
+	ByAdded
+	ByLastSeen
+	ByObservations
 )
 
-// snapshot filters and converts the threatfeed database into a slice to serve
+// Snapshot filters and converts the threatfeed database into a slice to serve
 // to clients.
-func (tdb *DB) snapshot(options ...feedOptions) threatRecords {
-	// Set default feed options.
-	opt := feedOptions{
-		sortBy:     byIP,
-		descending: false,
-	}
-	// Override default options if provided.
-	if len(options) > 0 {
-		opt = options[0]
-	}
-
-	// Copy entries from threatfeed database into a slice of threatRecords.
+func (tdb *DB) Snapshot(opt Options) Records {
+	// Copy entries from threatfeed database into a slice of Records.
 	asOf := time.Now()
 	tdb.Lock()
-	threats := make(threatRecords, 0, len(tdb.entries))
+	threats := make(Records, 0, len(tdb.entries))
 
 	for ip, t := range tdb.entries {
-		if tdb.expired(t, asOf) || !t.lastSeen.After(opt.after) {
+		if tdb.expired(t, asOf) || !t.lastSeen.After(opt.After) {
 			continue
 		}
 
@@ -479,7 +493,7 @@ func (tdb *DB) snapshot(options ...feedOptions) threatRecords {
 			continue
 		}
 
-		threats = append(threats, threatRecord{
+		threats = append(threats, Record{
 			IP:           ip,
 			Added:        t.added,
 			LastSeen:     t.lastSeen,
@@ -488,28 +502,28 @@ func (tdb *DB) snapshot(options ...feedOptions) threatRecords {
 	}
 	tdb.Unlock()
 
-	threats.sort(opt.sortBy, opt.descending)
+	threats.sort(opt.SortBy, opt.Descending)
 
 	return threats
 }
 
 // sort sorts threat records based on the specified sort criteria.
-func (t threatRecords) sort(method sortMethod, descending bool) {
-	slices.SortFunc(t, func(a, b threatRecord) int {
+func (t Records) sort(method SortMethod, descending bool) {
+	slices.SortFunc(t, func(a, b Record) int {
 		var t int
 		switch method {
-		case byIP:
+		case ByIP:
 			t = a.IP.Compare(b.IP)
-		case byLastSeen:
+		case ByLastSeen:
 			t = a.LastSeen.Compare(b.LastSeen)
-		case byAdded:
+		case ByAdded:
 			t = a.Added.Compare(b.Added)
-		case byObservations:
+		case ByObservations:
 			t = cmp.Compare(a.Observations, b.Observations)
 		}
 
 		// If values are equal, sort by IP.
-		if t == 0 && method != byIP {
+		if t == 0 && method != ByIP {
 			t = a.IP.Compare(b.IP)
 		}
 
