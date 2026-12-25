@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -15,11 +16,12 @@ import (
 	"golang.org/x/net/websocket"
 )
 
-// webServer provides the web page handlers with access to the threatfeed and
-// the application configuration.
+// webServer provides the web page handlers with access to the threatfeed, the
+// application configuration, and the web interface password.
 type webServer struct {
-	cfg *config.Config
-	db  *threatfeed.DB
+	cfg  *config.Config
+	db   *threatfeed.DB
+	auth *auth
 }
 
 // Start initializes and starts the threatfeed server. The server provides an
@@ -34,8 +36,14 @@ func Start(c *config.Config, db *threatfeed.DB) {
 	// Handle WebSocket clients in the web UI (/live).
 	go broadcastLogsToClients(c.Monitor.Channel)
 
+	// Load the web interface password.
+	pw, err := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))
+	if err != nil {
+		console.Error(console.Feed, "Failed to load the web interface password: %v", err)
+	}
+
 	// Setup HTTP configuration and start the server.
-	web := &webServer{cfg: c, db: db}
+	web := &webServer{cfg: c, db: db, auth: pw}
 	srv := &http.Server{
 		Addr:         net.JoinHostPort("", strconv.Itoa(int(c.ThreatFeed.Port))),
 		Handler:      web.newHandler(rpt),
@@ -124,6 +132,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /config", enforcePrivateIP(s.handleConfig))
 	mux.HandleFunc("GET /live", enforcePrivateIP(handleLiveIndex))
 	mux.Handle("GET /live-ws", websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin})
+	mux.HandleFunc("GET /setup", enforcePrivateIP(s.handleSetup))
+	mux.HandleFunc("POST /setup", enforcePrivateIP(s.handleSetupSubmit))
 	// Threatfeed.
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(s.handleHTML)))
 	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(s.handlePlain)))
@@ -146,5 +156,6 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.handleLogs))
 	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.handleLogs))
 
-	return mux
+	// Reject forms submitted from other websites.
+	return http.NewCrossOriginProtection().Handler(mux)
 }

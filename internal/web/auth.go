@@ -1,0 +1,111 @@
+package web
+
+import (
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"sync"
+)
+
+const (
+	// authFileName is the name of the file that stores the password hash. It's
+	// kept in the same folder as the configuration file.
+	authFileName = "deceptifeed-auth.json"
+
+	// minPasswordLength is the fewest characters allowed in a password.
+	minPasswordLength = 12
+
+	// hashIterations sets how much work it takes to hash a password. Existing
+	// passwords keep the value they were saved with.
+	hashIterations = 600_000
+)
+
+// passwordHash is the saved form of a password. The password itself is never
+// stored.
+type passwordHash struct {
+	Iterations int    `json:"iterations"`
+	Salt       []byte `json:"salt"`
+	Hash       []byte `json:"hash"`
+}
+
+// newPasswordHash hashes a password using PBKDF2 with a random salt.
+func newPasswordHash(password string) (passwordHash, error) {
+	salt := make([]byte, 16)
+	rand.Read(salt)
+
+	hash, err := pbkdf2.Key(sha256.New, password, salt, hashIterations, sha256.Size)
+	if err != nil {
+		return passwordHash{}, err
+	}
+	return passwordHash{Iterations: hashIterations, Salt: salt, Hash: hash}, nil
+}
+
+// auth manages the password for the web interface.
+type auth struct {
+	path string
+
+	mu         sync.Mutex
+	password   passwordHash
+	needsSetup bool // True until the first password is set.
+}
+
+// newAuth loads the saved password from path. If there isn't one yet, the first
+// password can be set using the setup page.
+func newAuth(path string) (*auth, error) {
+	a := &auth{path: path}
+
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		a.needsSetup = true
+		return a, nil
+	}
+	if err != nil {
+		return a, err
+	}
+
+	if err := json.Unmarshal(data, &a.password); err != nil {
+		return a, fmt.Errorf("'%s' is damaged: %w", path, err)
+	}
+	if len(a.password.Hash) == 0 {
+		return a, fmt.Errorf("'%s' is damaged: no password found", path)
+	}
+	return a, nil
+}
+
+// canSetup reports whether the first password still needs to be set.
+func (a *auth) canSetup() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.needsSetup
+}
+
+// setup saves the first password. It only works once.
+func (a *auth) setup(password string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if !a.needsSetup {
+		return errors.New("a password is already set")
+	}
+
+	hash, err := newPasswordHash(password)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(hash, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(a.path, data, 0600); err != nil {
+		return err
+	}
+
+	a.password = hash
+	a.needsSetup = false
+	return nil
+}

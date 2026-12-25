@@ -321,6 +321,94 @@ thead th a:active {
     text-transform: uppercase;
 }
 
+/* ===== */
+/* Forms */
+/* ===== */
+main.form-page {
+    max-width: 30rem;
+    padding-top: 9vh;
+}
+
+.form-logo {
+    margin: 0 auto 2.5rem auto;
+    width: 240px;
+}
+
+.form-page article {
+    padding: 2.5rem 3rem 2.75rem 3rem;
+}
+
+.form-page h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 0.6rem;
+}
+
+.form-page h2+p {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    margin-top: 0;
+}
+
+label {
+    color: #ccd;
+    display: block;
+    margin: 1.75rem 0 0.5rem 0;
+}
+
+input {
+    background-color: #050507;
+    border: 1px solid #556;
+    border-radius: 6px;
+    box-sizing: border-box;
+    color: #f8f8f8;
+    font-family: inherit;
+    font-size: 1.05rem;
+    padding: 0.65rem 0.8rem;
+    width: 100%;
+}
+
+input:focus {
+    border-color: #a6f;
+    outline: 1px solid #a6f;
+}
+
+button {
+    background-color: #1b1430;
+    border: 1px solid #a6f;
+    border-radius: 6px;
+    color: #f8f8f8;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1rem;
+    margin-top: 2.25rem;
+    padding: 0.65rem 1rem;
+    width: 100%;
+}
+
+button:hover,
+button:focus-visible {
+    background-color: #2a1f4a;
+    border-color: #fb0;
+}
+
+p.form-hint {
+    color: #99a;
+    font-size: 0.95rem;
+    line-height: 1.4rem;
+    margin: 0.5rem 0 0 0;
+}
+
+p.form-error {
+    border: 1px solid #d34;
+    border-radius: 6px;
+    color: #f8f8f8;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    margin: 1.5rem 0 0 0;
+    padding: 0.65rem 0.9rem;
+}
+
 /* ==== */
 /* Code */
 /* ==== */

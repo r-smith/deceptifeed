@@ -1,0 +1,26 @@
+{{ template "head" . }}
+<body>
+  <main class="form-page">
+    <div class="form-logo">
+      {{- template "logo" }}
+    </div>
+    <article>
+      <h2>Set a password</h2>
+      <p>This password protects the web interface.</p>
+      {{- if .Error }}
+      <p class="form-error" role="alert">{{ .Error }}</p>
+      {{- end }}
+      <form method="post" action="/setup">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" minlength="{{ .MinLength }}" autocomplete="new-password" aria-describedby="password-hint" required autofocus>
+        <p id="password-hint" class="form-hint">At least {{ .MinLength }} characters.</p>
+
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+
+        <button type="submit">Save password</button>
+      </form>
+    </article>
+  </main>
+</body>
+</html>
