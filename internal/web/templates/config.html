@@ -12,7 +12,7 @@
           <tr><th>Deceptifeed Version</th></tr>
           <tr><td class="yellow">{{ .Version }}</td></tr>
           <tr><th>Configuration File</th></tr>
-          <tr><td>{{ if .C.FilePath }}<span class="gray">{{ .C.FilePath }}{{ else }}<span class="red">(not set){{ end }}</span></td></tr>
+          <tr><td><span class="gray">{{ .C.FilePath }}</span></td></tr>
         </tbody>
       </table>
 
@@ -20,9 +20,7 @@
         <thead>
           <tr>
             <th class="cyan" colspan="2">
-              {{- if .C.FilePath }}
               <a class="edit" href="/config/threatfeed">Edit</a>
-              {{- end }}
               Threat Feed
             </th>
           </tr>
@@ -50,9 +48,7 @@
         <thead>
           <tr>
             <th class="cyan" colspan="2">
-              {{- if $.C.FilePath }}
               <a class="edit" href="/config/honeypot/{{ .Port }}">Edit</a>
-              {{- end }}
               <span class="uppercase">{{ .Type }}</span> Honeypot
             </th>
           </tr>
@@ -140,7 +136,6 @@
         </tbody>
       </table>
       {{- end }}
-      {{- if .C.FilePath }}
 
       <form class="add-honeypot" method="get" action="/config/honeypot/new">
         <label for="type">Add a honeypot</label>
@@ -153,7 +148,6 @@
         </select>
         <button type="submit">Add</button>
       </form>
-      {{- end }}
     </article>
   </main>
 </body>

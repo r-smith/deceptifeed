@@ -14,23 +14,12 @@ import (
 )
 
 const (
-	DefaultEnableHTTP           = true
-	DefaultEnableHTTPS          = true
-	DefaultEnableSSH            = true
-	DefaultEnableThreatFeed     = true
-	DefaultPortHTTP             = 8080
-	DefaultPortHTTPS            = 8443
-	DefaultPortSSH              = 2222
-	DefaultPortThreatFeed       = 9000
-	DefaultThreatExpiryHours    = 336
-	DefaultThreatIncludePrivate = true
-	DefaultHTTPErrorCode        = 404
-	DefaultHomePagePath         = ""
-	DefaultBannerSSH            = "SSH-2.0-OpenSSH_9.9"
-	DefaultSessionTimeout       = 30
-	DefaultSessionTimeoutHTTP   = 5
-	DefaultReportDay            = time.Monday
-	DefaultReportHour           = 9
+	DefaultHTTPErrorCode      = 404
+	DefaultBannerSSH          = "SSH-2.0-OpenSSH_9.9"
+	DefaultSessionTimeout     = 30
+	DefaultSessionTimeoutHTTP = 5
+	DefaultReportDay          = time.Monday
+	DefaultReportHour         = 9
 )
 
 // These are the files used when a path isn't set. They're in the same folder as

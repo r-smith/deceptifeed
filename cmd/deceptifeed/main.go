@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,31 +19,8 @@ import (
 )
 
 func main() {
-	// Initialize config structs for parsing command-line flags.
-	cfg := config.Config{}
-	http := config.Server{Type: config.HTTP}
-	https := config.Server{Type: config.HTTPS}
-	ssh := config.Server{Type: config.SSH}
-	var httpPort, httpsPort, sshPort, threatPort uint
-
 	// Parse command line flags.
-	configPath := flag.String("config", "", "Path to optional XML configuration file")
-	flag.BoolVar(&http.Enabled, "enable-http", config.DefaultEnableHTTP, "Enable HTTP server")
-	flag.BoolVar(&https.Enabled, "enable-https", config.DefaultEnableHTTPS, "Enable HTTPS server")
-	flag.BoolVar(&ssh.Enabled, "enable-ssh", config.DefaultEnableSSH, "Enable SSH server")
-	flag.BoolVar(&cfg.ThreatFeed.Enabled, "enable-threatfeed", config.DefaultEnableThreatFeed, "Enable threatfeed server")
-	flag.StringVar(&cfg.LogPath, "log", config.DefaultLogPath, "Path to log file")
-	flag.StringVar(&cfg.ThreatFeed.DatabasePath, "threat-database", config.DefaultThreatDatabasePath, "Path to threatfeed database file")
-	flag.IntVar(&cfg.ThreatFeed.ExpiryHours, "threat-expiry-hours", config.DefaultThreatExpiryHours, "Remove inactive IPs from threatfeed after specified hours")
-	flag.BoolVar(&cfg.ThreatFeed.IsPrivateIncluded, "threat-include-private", config.DefaultThreatIncludePrivate, "Include private IPs in threatfeed")
-	flag.StringVar(&http.HomePagePath, "html", config.DefaultHomePagePath, "Path to optional HTML file to serve")
-	flag.UintVar(&httpPort, "port-http", config.DefaultPortHTTP, "Port number to listen on for HTTP server")
-	flag.UintVar(&httpsPort, "port-https", config.DefaultPortHTTPS, "Port number to listen on for HTTPS server")
-	flag.UintVar(&sshPort, "port-ssh", config.DefaultPortSSH, "Port number to listen on for SSH server")
-	flag.UintVar(&threatPort, "port-threatfeed", config.DefaultPortThreatFeed, "Port number to listen on for threatfeed server")
-	flag.StringVar(&https.CertPath, "https-cert", config.DefaultCertPathHTTPS, "Path to optional TLS public certificate")
-	flag.StringVar(&https.KeyPath, "https-key", config.DefaultKeyPathHTTPS, "Path to optional TLS private key")
-	flag.StringVar(&ssh.KeyPath, "ssh-key", config.DefaultKeyPathSSH, "Path to optional SSH private key")
+	configPath := flag.String("config", "config.xml", "Path to the configuration file. It's created if it doesn't exist")
 	ver := flag.Bool("version", false, "Output the version number and exit")
 	flag.Parse()
 
@@ -51,57 +30,28 @@ func main() {
 		return
 	}
 
-	// Assign 'port' flags to config structs.
-	http.Port = uint16(httpPort)
-	https.Port = uint16(httpsPort)
-	ssh.Port = uint16(sshPort)
-	cfg.ThreatFeed.Port = uint16(threatPort)
-
 	version := ""
 	if config.Version != "undefined" {
 		version = " v" + config.Version
 	}
 	console.Info(console.Main, "Initializing Deceptifeed%s", version)
 
-	// If the `-config` flag is not provided, try using "config.xml" from the
-	// current directory.
-	if *configPath == "" {
-		if _, err := os.Stat("config.xml"); err == nil {
-			*configPath = "config.xml"
-		}
-	}
-
-	// If a config file is specified (via the `-config` flag or "config.xml"),
-	// load it. Otherwise, configure the app using the command line flags and
-	// default settings.
-	if *configPath != "" {
-		console.Info(console.Main, "Reading configuration file '%v'", *configPath)
-		cfgFromFile, err := config.Load(*configPath)
-		if err != nil {
-			console.Errors(console.Cfg, "Config error → ", err)
-			console.Info(console.Main, "Shutting down...")
+	// Create the configuration file, if needed.
+	if _, err := os.Stat(*configPath); errors.Is(err, fs.ErrNotExist) {
+		if err := config.Create(*configPath); err != nil {
+			console.Error(console.Cfg, "Failed to create the configuration file: %v", err)
 			return
 		}
-		cfg = *cfgFromFile
-	} else {
-		https.HomePagePath = http.HomePagePath
-		cfg.Servers = append(cfg.Servers, http, https, ssh)
-		// Set defaults.
-		for i := range cfg.Servers {
-			s := &cfg.Servers[i]
-			s.LogPath = cfg.LogPath
-			s.LogInteractions = true
-			s.ReportInteractions = true
-			switch s.Type {
-			case config.HTTP:
-				s.SessionTimeout = config.DefaultSessionTimeoutHTTP
-			case config.SSH:
-				s.Banner = config.DefaultBannerSSH
-				s.SessionTimeout = config.DefaultSessionTimeout
-			default:
-				s.SessionTimeout = config.DefaultSessionTimeout
-			}
-		}
+		console.Info(console.Main, "Created configuration file '%v'", *configPath)
+	}
+
+	// Load the configuration.
+	console.Info(console.Main, "Reading configuration file '%v'", *configPath)
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		console.Errors(console.Cfg, "Config error → ", err)
+		console.Info(console.Main, "Shutting down...")
+		return
 	}
 
 	// Resolve paths and create missing directories.
@@ -119,7 +69,7 @@ func main() {
 	defer stop()
 
 	// Start the threatfeed and honeypots.
-	run(ctx, &cfg)
+	run(ctx, cfg)
 }
 
 // run spawns the threatfeed and configured honeypot servers, and blocks until
