@@ -167,3 +167,49 @@ func TestChangePrompts(t *testing.T) {
 		t.Error(`line breaks aren't shown as \n`)
 	}
 }
+
+// TestAddAndDeleteHoneypot verifies a honeypot can be added and deleted.
+func TestAddAndDeleteHoneypot(t *testing.T) {
+	s := newConfigServer(t)
+	send := func(handler http.HandlerFunc, target string, port string, form url.Values) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.SetPathValue("port", port)
+		w := httptest.NewRecorder()
+		handler(w, r)
+		return w
+	}
+
+	// Problems are shown in the form and nothing is added.
+	for target, want := range map[string]int{
+		"/config/honeypot/new?type=ssh":  http.StatusBadRequest,
+		"/config/honeypot/new?type=nope": http.StatusNotFound,
+	} {
+		if w := send(s.handleNewHoneypotSubmit, target, "", url.Values{"port": {"2323"}}); w.Code != want {
+			t.Errorf("%s: got status %d, want %d", target, w.Code, want)
+		}
+	}
+	if got := len(s.cfg.Load().Servers); got != 2 {
+		t.Fatalf("got %d honeypots, want 2", got)
+	}
+
+	if w := send(s.handleNewHoneypotSubmit, "/config/honeypot/new?type=ssh", "", url.Values{"port": {"2222"}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d after adding, want %d", w.Code, http.StatusSeeOther)
+	}
+	if srv, err := findHoneypot(s.cfg.Load(), "2222"); err != nil || srv.Type != config.SSH {
+		t.Error("the honeypot wasn't added")
+	}
+
+	if w := send(s.handleDeleteHoneypot, "/config/honeypot/2222/delete", "2222", nil); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d after deleting, want %d", w.Code, http.StatusSeeOther)
+	}
+	if _, err := findHoneypot(s.cfg.Load(), "2222"); err == nil {
+		t.Error("the honeypot wasn't deleted")
+	}
+	if got := len(s.cfg.Load().Servers); got != 2 {
+		t.Errorf("got %d honeypots after deleting, want 2", got)
+	}
+	if w := send(s.handleDeleteHoneypot, "/config/honeypot/2222/delete", "2222", nil); w.Code != http.StatusNotFound {
+		t.Errorf("got status %d after deleting again, want %d", w.Code, http.StatusNotFound)
+	}
+}

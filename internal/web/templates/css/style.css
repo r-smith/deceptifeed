@@ -551,6 +551,29 @@ label.check {
     width: auto;
 }
 
+.form-actions button.delete {
+    border-color: var(--error);
+    margin-left: auto;
+}
+
+.add-honeypot {
+    align-items: center;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 1rem;
+    padding-top: 1.75rem;
+}
+
+.add-honeypot label,
+.add-honeypot button {
+    margin: 0;
+}
+
+.add-honeypot select,
+.add-honeypot button {
+    width: auto;
+}
+
 /* ==== */
 /* Code */
 /* ==== */

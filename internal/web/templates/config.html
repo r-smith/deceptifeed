@@ -133,6 +133,20 @@
         </tbody>
       </table>
       {{- end }}
+      {{- if .C.FilePath }}
+
+      <form class="add-honeypot" method="get" action="/config/honeypot/new">
+        <label for="type">Add a honeypot</label>
+        <select id="type" name="type">
+          <option value="ssh">SSH</option>
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+        </select>
+        <button type="submit">Add</button>
+      </form>
+      {{- end }}
     </article>
   </main>
 </body>

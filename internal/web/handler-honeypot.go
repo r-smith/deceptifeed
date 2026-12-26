@@ -18,9 +18,10 @@ type honeypotPage struct {
 	NavData string
 	Error   string
 
-	// Port identifies the honeypot being changed. It's the port number before
-	// any changes.
-	Port string
+	// URL is where the form is submitted. For an existing honeypot, it has the
+	// port number before any changes.
+	URL   string
+	IsNew bool
 
 	// S holds the settings shown in the form.
 	S config.Server
@@ -91,13 +92,70 @@ func (s *webServer) handleHoneypot(w http.ResponseWriter, r *http.Request) {
 	s.showHoneypot(w, r, *srv, nil)
 }
 
-// handleHoneypotSubmit saves a honeypot's settings and applies them. It returns
-// to the Config page, or shows the form again with an error.
+// handleHoneypotSubmit handles the submitted form for changing a honeypot.
 func (s *webServer) handleHoneypotSubmit(w http.ResponseWriter, r *http.Request) {
-	var submitted config.Server
+	s.saveHoneypot(w, r, func(cfg *config.Config) (*config.Server, error) {
+		return findHoneypot(cfg, r.PathValue("port"))
+	})
+}
+
+// handleNewHoneypot serves the page for adding a honeypot.
+func (s *webServer) handleNewHoneypot(w http.ResponseWriter, r *http.Request) {
+	serverType, err := config.ParseServerType(r.URL.Query().Get("type"))
+	if err != nil {
+		handleNotFound(w, r)
+		return
+	}
+	s.showHoneypot(w, r, config.NewServer(serverType), nil)
+}
+
+// handleNewHoneypotSubmit handles the submitted form for adding a honeypot.
+func (s *webServer) handleNewHoneypotSubmit(w http.ResponseWriter, r *http.Request) {
+	serverType, err := config.ParseServerType(r.URL.Query().Get("type"))
+	if err != nil {
+		handleNotFound(w, r)
+		return
+	}
+	s.saveHoneypot(w, r, func(cfg *config.Config) (*config.Server, error) {
+		cfg.Servers = append(cfg.Servers, config.NewServer(serverType))
+		return &cfg.Servers[len(cfg.Servers)-1], nil
+	})
+}
+
+// handleDeleteHoneypot deletes a honeypot and returns to the Config page.
+func (s *webServer) handleDeleteHoneypot(w http.ResponseWriter, r *http.Request) {
+	var deleted config.Server
 
 	err := s.changeConfig(func(cfg *config.Config) error {
 		srv, err := findHoneypot(cfg, r.PathValue("port"))
+		if err != nil {
+			return err
+		}
+		deleted = *srv
+		cfg.Servers = slices.DeleteFunc(cfg.Servers, func(other config.Server) bool {
+			return other.Port == deleted.Port
+		})
+		return nil
+	})
+	if errors.Is(err, errHoneypotNotFound) {
+		handleNotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.showHoneypot(w, r, deleted, err)
+		return
+	}
+	http.Redirect(w, r, "/config", http.StatusSeeOther)
+}
+
+// saveHoneypot saves the submitted form to the honeypot returned by find and
+// applies the changes. It returns to the Config page, or shows the form again
+// with an error.
+func (s *webServer) saveHoneypot(w http.ResponseWriter, r *http.Request, find func(*config.Config) (*config.Server, error)) {
+	var submitted config.Server
+
+	err := s.changeConfig(func(cfg *config.Config) error {
+		srv, err := find(cfg)
 		if err != nil {
 			return err
 		}
@@ -124,12 +182,16 @@ func (s *webServer) handleHoneypotSubmit(w http.ResponseWriter, r *http.Request)
 func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv config.Server, formErr error) {
 	d := honeypotPage{
 		NavData:          "config",
-		Port:             r.PathValue("port"),
+		URL:              "/config/honeypot/" + r.PathValue("port"),
 		S:                srv,
 		DefaultLogPath:   s.cfg.Load().LogPath,
 		DefaultBanner:    config.DefaultBannerSSH,
 		DefaultTimeout:   config.DefaultSessionTimeout,
 		DefaultErrorCode: config.DefaultHTTPErrorCode,
+	}
+	if r.PathValue("port") == "" {
+		d.URL = "/config/honeypot/new?type=" + srv.Type.String()
+		d.IsNew = true
 	}
 	if srv.Type == config.HTTP || srv.Type == config.HTTPS {
 		d.DefaultTimeout = config.DefaultSessionTimeoutHTTP

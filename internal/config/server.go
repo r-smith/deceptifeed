@@ -60,6 +60,31 @@ type Prompt struct {
 	Log string `xml:"log,attr,omitempty"`
 }
 
+// NewServer returns the starting settings for a new honeypot. Its port still
+// needs to be set.
+func NewServer(t ServerType) Server {
+	s := Server{
+		Type:               t,
+		Enabled:            true,
+		LogInteractions:    true,
+		ReportInteractions: t != UDP,
+		SessionTimeout:     -1, // Indicates "not set".
+	}
+
+	// Don't report clients that only do what a typical visitor would.
+	if t == HTTP || t == HTTPS {
+		s.Rules.Include = []Rule{
+			{Target: "path", Negate: true, Pattern: `(?i)^(/|/index\.html|/favicon\.ico|/robots\.txt|/sitemap\.xml|/\.well-known/\w+\.txt)$`},
+			{Target: "query", Pattern: `(?i)(action|conf|dns|file|form|http|id=|json|login|php|q=|url|user|\.\.)`},
+			{Target: "authorization", Pattern: `.*`},
+			{Target: "method", Negate: true, Pattern: `(?i)^(GET|HEAD|OPTIONS)$`},
+			{Target: "user-agent", Pattern: `(?i)(curl|go-http-client|httpclient|java|libwww|nikto|nmap|php|python|wget)`},
+			{Target: "user-agent", Pattern: `^$`},
+		}
+	}
+	return s
+}
+
 // UnmarshalXML is a custom unmarshaler for the Server struct. It provides
 // backwards compatibility for deprecated XML tags.
 func (s *Server) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
@@ -205,21 +230,23 @@ func (t ServerType) String() string {
 // Example XML snippet:
 // <server type="http"><enabled>true</enabled></server>
 func (t *ServerType) UnmarshalXMLAttr(attr xml.Attr) error {
-	switch attr.Value {
-	case "http":
-		*t = HTTP
-	case "https":
-		*t = HTTPS
-	case "ssh":
-		*t = SSH
-	case "tcp":
-		*t = TCP
-	case "udp":
-		*t = UDP
-	default:
-		return fmt.Errorf("invalid server type: %s", attr.Value)
+	parsed, err := ParseServerType(attr.Value)
+	if err != nil {
+		return err
 	}
+	*t = parsed
 	return nil
+}
+
+// ParseServerType converts the name of a honeypot type, such as "ssh", into a
+// ServerType.
+func ParseServerType(name string) (ServerType, error) {
+	for _, t := range []ServerType{HTTP, HTTPS, SSH, TCP, UDP} {
+		if t.String() == name {
+			return t, nil
+		}
+	}
+	return 0, fmt.Errorf("invalid server type: %s", name)
 }
 
 // MarshalXMLAttr marshals a ServerType into the XML 'type' attribute.

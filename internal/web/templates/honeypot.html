@@ -7,15 +7,15 @@
     <article>
       {{- $type := .S.Type.String }}
       {{- $isHTTP := or (eq $type "http") (eq $type "https") }}
-      <h2><span class="uppercase">{{ $type }}</span> Honeypot</h2>
+      <h2>{{ if .IsNew }}New {{ end }}<span class="uppercase">{{ $type }}</span> Honeypot</h2>
       {{- if .Error }}
       <p class="form-error" role="alert">{{ .Error }}</p>
       {{- end }}
-      <form class="settings" method="post" action="/config/honeypot/{{ .Port }}">
+      <form class="settings" method="post" action="{{ .URL }}">
         <label class="check"><input name="enabled" type="checkbox" {{- if .S.Enabled }} checked{{ end }}> Enabled</label>
 
         <label for="port">Port</label>
-        <input id="port" name="port" type="number" min="1" max="65535" value="{{ .S.Port }}" required>
+        <input id="port" name="port" type="number" min="1" max="65535" {{- if .S.Port }} value="{{ .S.Port }}"{{ end }} required>
 
         {{- if ne $type "udp" }}
 
@@ -103,24 +103,31 @@
         {{- if eq $type "https" }}
 
         <label for="certPath">Certificate file</label>
-        <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}">
+        <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="certPath-hint">
+        <p id="certPath-hint" class="form-hint">If blank, a new certificate is created each time the honeypot starts.</p>
         {{- end }}
         {{- if or (eq $type "https") (eq $type "ssh") }}
 
         <label for="keyPath">Private key file</label>
-        <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}">
+        <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" {{- if eq $type "ssh" }} aria-describedby="keyPath-hint"{{ end }}>
+        {{- if eq $type "ssh" }}
+        <p id="keyPath-hint" class="form-hint">If blank, a new key is created each time the honeypot starts.</p>
+        {{- end }}
         {{- end }}
         {{- end }}
 
         <div class="form-actions">
           <button type="submit">Save</button>
           <a href="/config">Cancel</a>
+          {{- if not .IsNew }}
+          <button type="submit" class="delete" formaction="{{ .URL }}/delete" formnovalidate>Delete</button>
+          {{- end }}
         </div>
       </form>
     </article>
   </main>
   <script>
-    // Add and remove rows in lists, such as rules and prompts.
+    // Add and remove rows in lists, and confirm before deleting the honeypot.
     document.querySelector('form.settings').addEventListener('click', (event) => {
       if (event.target.matches('.add-row')) {
         const template = event.target.parentElement.querySelector('template');
@@ -128,6 +135,8 @@
         template.previousElementSibling.querySelector('input').focus();
       } else if (event.target.matches('.remove-row')) {
         event.target.closest('.row').remove();
+      } else if (event.target.matches('.delete') && !confirm('Delete this honeypot?')) {
+        event.preventDefault();
       }
     });
   </script>
