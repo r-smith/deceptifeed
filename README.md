@@ -1,8 +1,8 @@
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
-    <img alt="Deceptifeed logo" src="assets/logo-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-tagline-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/wordmark-tagline-light.svg">
+    <img alt="Deceptifeed logo" src="assets/wordmark-tagline-light.svg">
   </picture>
 </p>
 
