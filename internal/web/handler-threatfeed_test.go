@@ -20,6 +20,7 @@ func submitThreatFeed(s *webServer, changes map[string]string) *httptest.Respons
 		"dailyTime":    {"06:30"},
 		"weeklyDay":    {"Friday"},
 		"weeklyTime":   {"07:45"},
+		"port":         {"9000"},
 		"databasePath": {filepath.Join(filepath.Dir(s.cfg.Load().FilePath), "new", "feed.csv")},
 	}
 	for name, value := range changes {
@@ -80,6 +81,10 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		{"no file", map[string]string{"databasePath": ""}},
 		{"existing file", map[string]string{"databasePath": path}},
 		{"not an exclude list", map[string]string{"excludeListPath": path}},
+		{"no port", map[string]string{"port": ""}},
+		{"honeypot port", map[string]string{"port": "8080"}},
+		{"no private key", map[string]string{"enableTLS": "on", "certPath": path + ".crt"}},
+		{"not a certificate", map[string]string{"enableTLS": "on", "certPath": path, "keyPath": path + ".key"}},
 		{"same file", map[string]string{"databasePath": path + ".new", "historyPath": path + ".new"}},
 	}
 	for _, tt := range tests {

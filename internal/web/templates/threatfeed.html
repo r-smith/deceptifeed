@@ -46,6 +46,20 @@
         <input id="logPath" name="logPath" type="text" value="{{ .LogPath }}" aria-describedby="logPath-hint">
         <p id="logPath-hint" class="form-hint">Used by honeypots that don't have their own log file.</p>
 
+        <h3>Web Server</h3>
+        <label for="port">Port</label>
+        <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required aria-describedby="port-hint">
+        <p id="port-hint" class="form-hint">Used by the threat feed and these pages. In Docker, also publish the new port.</p>
+
+        <label class="check"><input name="enableTLS" type="checkbox" {{- if .EnableTLS }} checked{{ end }}> Use HTTPS</label>
+
+        <label for="certPath">Certificate file</label>
+        <input id="certPath" name="certPath" type="text" value="{{ .CertPath }}" aria-describedby="certPath-hint">
+        <p id="certPath-hint" class="form-hint">If the files don't exist, a certificate is created. If blank, a new one is created each time Deceptifeed starts.</p>
+
+        <label for="keyPath">Private key file</label>
+        <input id="keyPath" name="keyPath" type="text" value="{{ .KeyPath }}">
+
         <div class="form-actions">
           <button type="submit">Save</button>
           <a href="/config">Cancel</a>

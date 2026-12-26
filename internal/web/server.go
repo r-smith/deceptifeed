@@ -1,17 +1,11 @@
 package web
 
 import (
-	"crypto/tls"
-	"errors"
-	"net"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"sync/atomic"
-	"time"
 
-	"github.com/r-smith/deceptifeed/internal/certutil"
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
@@ -32,10 +26,23 @@ type webServer struct {
 
 	// saveMu allows only one change to the settings at a time.
 	saveMu sync.Mutex
+
+	// handler serves the web pages.
+	handler http.Handler
+
+	// listenMu allows only one change to the listener at a time.
+	listenMu sync.Mutex
+
+	// current is the listener that's in use.
+	current *listener
+
+	// failed is closed if the server stops because of an error.
+	failed chan struct{}
 }
 
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
+// It blocks while the server is running.
 func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, honeypots *honeypot.Manager) {
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
 	rpt := db.Start()
@@ -52,82 +59,17 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 		console.Error(console.Feed, "Failed to load the web interface password: %v", pw.loadErr)
 	}
 
-	// Setup HTTP configuration and start the server.
-	web := &webServer{db: db, auth: pw, honeypots: honeypots}
+	web := &webServer{db: db, auth: pw, honeypots: honeypots, failed: make(chan struct{})}
 	web.cfg.Store(c)
-	srv := &http.Server{
-		Addr:         net.JoinHostPort("", strconv.Itoa(int(c.ThreatFeed.Port))),
-		Handler:      web.newHandler(rpt),
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  0,
-	}
-	web.startServer(srv, c.ThreatFeed.EnableTLS)
-}
+	web.handler = web.newHandler(rpt)
 
-// startServer initializes the network listener and begins serving clients.
-func (s *webServer) startServer(srv *http.Server, useTLS bool) {
-	// Start the listener.
-	l, err := net.Listen("tcp", srv.Addr)
+	l, err := web.listen(c.ThreatFeed)
 	if err != nil {
-		console.Error(console.Feed, "Failed to start threatfeed on port %d: %v", s.cfg.Load().ThreatFeed.Port, err)
+		console.Error(console.Feed, "Failed to start threatfeed on port %d: %v", c.ThreatFeed.Port, err)
 		return
 	}
-
-	// Determine protocol and setup certificates if using HTTPS.
-	protocol := "http"
-	if useTLS {
-		protocol = "https"
-		if err := s.configureTLS(srv); err != nil {
-			console.Error(console.Feed, "Failed to start threatfeed on port %d: Cert initialization failed: %v", s.cfg.Load().ThreatFeed.Port, err)
-			return
-		}
-	}
-
-	console.Info(
-		console.Feed,
-		"Threatfeed is active and listening on port %d (%s://%s:%d)",
-		s.cfg.Load().ThreatFeed.Port, protocol, config.GetHostIP(), s.cfg.Load().ThreatFeed.Port,
-	)
-
-	// Start the server.
-	var serveErr error
-	if useTLS {
-		serveErr = srv.ServeTLS(l, "", "")
-	} else {
-		serveErr = srv.Serve(l)
-	}
-
-	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-		console.Error(console.Feed, "Threatfeed stopped on port %d: %v", s.cfg.Load().ThreatFeed.Port, serveErr)
-	}
-}
-
-// configureTLS prepares the server's TLS configuration. It attempts to load
-// existing certificates from the paths in the threatfeed configuration. If
-// missing, self-signed certificates are generated.
-func (s *webServer) configureTLS(srv *http.Server) error {
-	// Load existing certificate and key. Generate self-signed cert if missing.
-	cert, status, err := certutil.GetCertificate(s.cfg.Load().ThreatFeed.CertPath, s.cfg.Load().ThreatFeed.KeyPath)
-
-	if status == certutil.Generated {
-		console.Info(console.Feed, "Generated self-signed TLS certificate")
-	}
-
-	if err != nil {
-		if _, ok := errors.AsType[*certutil.SaveError](err); ok {
-			// If failed to save, print a warning and continue.
-			console.Warning(console.Feed, "Failed to save certificate to disk; generated cert will not persist: %v", err)
-		} else {
-			return err
-		}
-	} else if status == certutil.Generated && s.cfg.Load().ThreatFeed.CertPath != "" && s.cfg.Load().ThreatFeed.KeyPath != "" {
-		console.Info(console.Feed, "Certificate saved to '%s'", s.cfg.Load().ThreatFeed.CertPath)
-		console.Info(console.Feed, "Private key saved to '%s'", s.cfg.Load().ThreatFeed.KeyPath)
-	}
-
-	srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
-	return nil
+	web.serve(l)
+	<-web.failed
 }
 
 // newHandler constructs the primary mux for the threatfeed server. It maps URL

@@ -7,8 +7,12 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
-// sessionCookie is the name of the cookie that holds the login session ID.
-const sessionCookie = "deceptifeed_session"
+// These are the names of the cookies that hold the login session ID. HTTPS has
+// its own, since browsers don't let HTTP replace a cookie set over HTTPS.
+const (
+	sessionCookie      = "deceptifeed_session"
+	sessionCookieHTTPS = "deceptifeed_session_https"
+)
 
 // loginPage holds the data for the login page template.
 type loginPage struct {
@@ -44,10 +48,12 @@ func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 
 // handleLogout logs out the browser.
 func (s *webServer) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		s.auth.endSession(c.Value)
+	for _, name := range []string{sessionCookie, sessionCookieHTTPS} {
+		if c, err := r.Cookie(name); err == nil {
+			s.auth.endSession(c.Value)
+			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1})
+		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1})
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
@@ -65,8 +71,12 @@ func (s *webServer) showLogin(w http.ResponseWriter, errMsg string) {
 
 // startSession logs in the browser by giving it a session cookie.
 func (s *webServer) startSession(w http.ResponseWriter, r *http.Request) {
+	name := sessionCookie
+	if r.TLS != nil {
+		name = sessionCookieHTTPS
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
+		Name:     name,
 		Value:    s.auth.newSession(),
 		Path:     "/",
 		MaxAge:   int(sessionLength.Seconds()),
@@ -78,6 +88,10 @@ func (s *webServer) startSession(w http.ResponseWriter, r *http.Request) {
 
 // isLoggedIn reports whether the request comes from a logged-in browser.
 func (s *webServer) isLoggedIn(r *http.Request) bool {
-	c, err := r.Cookie(sessionCookie)
-	return err == nil && s.auth.validSession(c.Value)
+	for _, name := range []string{sessionCookie, sessionCookieHTTPS} {
+		if c, err := r.Cookie(name); err == nil && s.auth.validSession(c.Value) {
+			return true
+		}
+	}
+	return false
 }

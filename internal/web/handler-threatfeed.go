@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -29,6 +31,10 @@ type threatFeedPage struct {
 	DatabasePath      string
 	ExcludeListPath   string
 	HistoryPath       string
+	Port              string
+	EnableTLS         bool
+	CertPath          string
+	KeyPath           string
 
 	Weekdays []string
 }
@@ -56,11 +62,16 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		DatabasePath:      feed.DatabasePath,
 		ExcludeListPath:   feed.ExcludeListPath,
 		HistoryPath:       feed.Reporting.HistoryPath,
+		Port:              strconv.Itoa(int(feed.Port)),
+		EnableTLS:         feed.EnableTLS,
+		CertPath:          feed.CertPath,
+		KeyPath:           feed.KeyPath,
 	}, nil)
 }
 
 // handleThreatFeedSubmit saves the threat feed settings and applies them. It
-// returns to the Config page, or shows the form again with an error.
+// returns to the Config page, or shows the form again with an error. The Config
+// page is at a new address if the port or HTTPS was changed.
 func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Request) {
 	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
 	p := threatFeedPage{
@@ -73,7 +84,16 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		DatabasePath:      text("databasePath"),
 		ExcludeListPath:   text("excludeListPath"),
 		HistoryPath:       text("historyPath"),
+		Port:              text("port"),
+		EnableTLS:         r.PostFormValue("enableTLS") != "",
+		CertPath:          text("certPath"),
+		KeyPath:           text("keyPath"),
 	}
+
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+	var newListener *listener
+	address := "/config"
 
 	err := s.changeConfig(func(cfg *config.Config) error {
 		feed := &cfg.ThreatFeed
@@ -114,13 +134,95 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		feed.Reporting.Weekly.Time = p.WeeklyTime
 		feed.Reporting.HistoryPath = p.HistoryPath
 		cfg.LogPath = p.LogPath
+
+		// Open the new port before saving, in case it can't be used.
+		old := *feed
+		if err := parseListenSettings(p, cfg); err != nil {
+			return err
+		}
+		if feed.Port == old.Port && feed.EnableTLS == old.EnableTLS && feed.CertPath == old.CertPath && feed.KeyPath == old.KeyPath {
+			return nil
+		}
+		newListener, err = s.listen(*feed)
+		if err != nil {
+			return formError(fmt.Sprintf("Can't use the new web server settings: %v", err))
+		}
+		address = configAddress(r, old, *feed)
 		return nil
 	})
 	if err != nil {
+		if newListener != nil && newListener.TCPListener != s.current.TCPListener {
+			_ = newListener.TCPListener.Close()
+		}
 		showThreatFeed(w, p, err)
 		return
 	}
-	http.Redirect(w, r, "/config", http.StatusSeeOther)
+	if newListener != nil {
+		s.serve(newListener)
+	}
+	http.Redirect(w, r, address, http.StatusSeeOther)
+}
+
+// parseListenSettings updates the port and HTTPS settings with the submitted
+// form.
+func parseListenSettings(p threatFeedPage, cfg *config.Config) error {
+	port, err := parseNumber(p.Port, 1, 65535, 0)
+	if err != nil || port == 0 {
+		return formError("The port must be between 1 and 65535.")
+	}
+	for _, srv := range cfg.Servers {
+		if int(srv.Port) == port {
+			return formError(fmt.Sprintf("Port %d is used by a honeypot.", port))
+		}
+	}
+
+	if p.EnableTLS {
+		if (p.CertPath == "") != (p.KeyPath == "") {
+			return formError("Enter both a certificate file and a private key file, or leave both blank.")
+		}
+		if p.CertPath != "" && p.CertPath == p.KeyPath {
+			return formError("The certificate and private key need different files.")
+		}
+
+		// A new certificate is created if the files don't exist.
+		for _, path := range []string{p.CertPath, p.KeyPath} {
+			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+				if err := checkNewFile("", path); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	cfg.ThreatFeed.Port = uint16(port)
+	cfg.ThreatFeed.EnableTLS = p.EnableTLS
+	cfg.ThreatFeed.CertPath = p.CertPath
+	cfg.ThreatFeed.KeyPath = p.KeyPath
+	return nil
+}
+
+// configAddress returns the address of the Config page after the port or HTTPS
+// is changed.
+func configAddress(r *http.Request, old config.ThreatFeed, feed config.ThreatFeed) string {
+	host, port, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		// Browsers leave out the port if it's the default.
+		host = strings.Trim(r.Host, "[]")
+		port = "80"
+		if r.TLS != nil {
+			port = "443"
+		}
+	}
+	if feed.Port != old.Port {
+		port = strconv.Itoa(int(feed.Port))
+	}
+
+	scheme := "http"
+	if feed.EnableTLS {
+		scheme = "https"
+	}
+	address := url.URL{Scheme: scheme, Host: net.JoinHostPort(host, port), Path: "/config"}
+	return address.String()
 }
 
 // showThreatFeed displays the form. If formErr is set, it's shown above the
