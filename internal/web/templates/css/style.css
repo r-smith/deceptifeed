@@ -399,7 +399,7 @@ p.form-hint {
     margin: 0.5rem 0 0 0;
 }
 
-p.form-error {
+.form-page p.form-error {
     border: 1px solid #d34;
     border-radius: 6px;
     color: #f8f8f8;

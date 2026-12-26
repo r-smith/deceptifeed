@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 )
@@ -79,8 +81,8 @@ func TestSetup(t *testing.T) {
 	}
 }
 
-// TestDamagedPassword verifies a damaged password file doesn't allow a new
-// password to be set.
+// TestDamagedPassword verifies a damaged password file doesn't allow logging in
+// or setting a new password.
 func TestDamagedPassword(t *testing.T) {
 	for _, data := range []string{"", "{}", "not json"} {
 		path := filepath.Join(t.TempDir(), authFileName)
@@ -94,5 +96,83 @@ func TestDamagedPassword(t *testing.T) {
 		if a.canSetup() {
 			t.Errorf("%q: setup is available", data)
 		}
+		if a.checkPassword("") {
+			t.Errorf("%q: an empty password was accepted", data)
+		}
 	}
+}
+
+// submitLogin sends the login form and returns the response.
+func submitLogin(s *webServer, password string) *httptest.ResponseRecorder {
+	form := url.Values{"password": {password}}
+	r := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	s.handleLoginSubmit(w, r)
+	return w
+}
+
+// TestLogin verifies only the correct password logs in.
+func TestLogin(t *testing.T) {
+	a, err := newAuth(filepath.Join(t.TempDir(), authFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &webServer{cfg: &config.Config{}, auth: a}
+	const password = "correct horse battery"
+
+	// Nobody can log in before a password is set.
+	if w := submitLogin(s, ""); w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
+		t.Error("logged in before a password was set")
+	}
+
+	if err := a.setup(password); err != nil {
+		t.Fatal(err)
+	}
+	for _, wrong := range []string{"", "wrong", password + " ", strings.ToUpper(password)} {
+		if w := submitLogin(s, wrong); w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
+			t.Errorf("logged in with the wrong password %q", wrong)
+		}
+	}
+
+	// The correct password returns a cookie that identifies the browser.
+	w := submitLogin(s, password)
+	cookies := w.Result().Cookies()
+	if w.Code != http.StatusSeeOther || len(cookies) != 1 {
+		t.Fatalf("got status %d and %d cookies, want %d and 1", w.Code, len(cookies), http.StatusSeeOther)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	if s.isLoggedIn(r) {
+		t.Error("logged in without a cookie")
+	}
+	r.AddCookie(cookies[0])
+	if !s.isLoggedIn(r) {
+		t.Error("not logged in with the cookie")
+	}
+}
+
+// TestSessionExpires verifies login sessions end after sessionLength.
+func TestSessionExpires(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a, err := newAuth(filepath.Join(t.TempDir(), authFileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := a.newSession()
+
+		time.Sleep(sessionLength - time.Second)
+		if !a.validSession(id) {
+			t.Error("session expired early")
+		}
+		time.Sleep(time.Second)
+		if a.validSession(id) {
+			t.Error("session didn't expire")
+		}
+
+		// Expired sessions are removed when a new one starts.
+		a.newSession()
+		if len(a.sessions) != 1 {
+			t.Errorf("got %d sessions, want 1", len(a.sessions))
+		}
+	})
 }

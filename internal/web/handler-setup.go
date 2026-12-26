@@ -24,8 +24,8 @@ func (s *webServer) handleSetup(w http.ResponseWriter, r *http.Request) {
 	s.showSetup(w, "")
 }
 
-// handleSetupSubmit handles the submitted setup form. It saves the password or
-// shows the form again with an error.
+// handleSetupSubmit handles the submitted setup form. It saves the password and
+// logs in, or shows the form again with an error.
 func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.canSetup() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -50,6 +50,7 @@ func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	console.Info(console.Feed, "Web interface password saved to '%s'", s.auth.path)
+	s.startSession(w, r)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

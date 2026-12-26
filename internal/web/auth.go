@@ -4,12 +4,15 @@ import (
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"sync"
+	"time"
 )
 
 const (
@@ -23,6 +26,9 @@ const (
 	// hashIterations sets how much work it takes to hash a password. Existing
 	// passwords keep the value they were saved with.
 	hashIterations = 600_000
+
+	// sessionLength is how long a browser stays logged in.
+	sessionLength = 7 * 24 * time.Hour
 )
 
 // passwordHash is the saved form of a password. The password itself is never
@@ -45,19 +51,26 @@ func newPasswordHash(password string) (passwordHash, error) {
 	return passwordHash{Iterations: hashIterations, Salt: salt, Hash: hash}, nil
 }
 
-// auth manages the password for the web interface.
+// matches reports whether the password is the one that was hashed.
+func (p passwordHash) matches(password string) bool {
+	hash, err := pbkdf2.Key(sha256.New, password, p.Salt, p.Iterations, sha256.Size)
+	return err == nil && subtle.ConstantTimeCompare(hash, p.Hash) == 1
+}
+
+// auth manages the password and login sessions for the web interface.
 type auth struct {
 	path string
 
 	mu         sync.Mutex
 	password   passwordHash
-	needsSetup bool // True until the first password is set.
+	needsSetup bool                 // True until the first password is set.
+	sessions   map[string]time.Time // When each login session expires, by ID.
 }
 
 // newAuth loads the saved password from path. If there isn't one yet, the first
 // password can be set using the setup page.
 func newAuth(path string) (*auth, error) {
-	a := &auth{path: path}
+	a := &auth{path: path, sessions: make(map[string]time.Time)}
 
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -108,4 +121,36 @@ func (a *auth) setup(password string) error {
 	a.password = hash
 	a.needsSetup = false
 	return nil
+}
+
+// checkPassword reports whether the password is correct.
+func (a *auth) checkPassword(password string) bool {
+	a.mu.Lock()
+	saved := a.password
+	a.mu.Unlock()
+
+	return saved.matches(password)
+}
+
+// newSession starts a login session and returns its ID.
+func (a *auth) newSession() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	// Remove expired sessions.
+	now := time.Now()
+	maps.DeleteFunc(a.sessions, func(_ string, expires time.Time) bool {
+		return !now.Before(expires)
+	})
+
+	id := rand.Text()
+	a.sessions[id] = now.Add(sessionLength)
+	return id
+}
+
+// validSession reports whether a login session exists and hasn't expired.
+func (a *auth) validSession(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return time.Now().Before(a.sessions[id])
 }

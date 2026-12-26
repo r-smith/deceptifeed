@@ -1,0 +1,21 @@
+{{ template "head" . }}
+<body>
+  <main class="form-page">
+    <div class="form-logo">
+      {{- template "logo" }}
+    </div>
+    <article>
+      <h2>Log in</h2>
+      {{- if .Error }}
+      <p class="form-error" role="alert">{{ .Error }}</p>
+      {{- end }}
+      <form method="post" action="/login">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+
+        <button type="submit">Log in</button>
+      </form>
+    </article>
+  </main>
+</body>
+</html>

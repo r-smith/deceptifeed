@@ -134,6 +134,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.Handle("GET /live-ws", websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin})
 	mux.HandleFunc("GET /setup", enforcePrivateIP(s.handleSetup))
 	mux.HandleFunc("POST /setup", enforcePrivateIP(s.handleSetupSubmit))
+	mux.HandleFunc("GET /login", enforcePrivateIP(s.handleLogin))
+	mux.HandleFunc("POST /login", enforcePrivateIP(s.handleLoginSubmit))
 	// Threatfeed.
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(s.handleHTML)))
 	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(s.handlePlain)))
