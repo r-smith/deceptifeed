@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-
-	"github.com/r-smith/deceptifeed/internal/logrotate"
 )
 
 // Server defines the settings for honeypot servers.
@@ -34,7 +32,6 @@ type Server struct {
 	Prompts            []Prompt          `xml:"prompts>prompt"`
 	Rules              Rules             `xml:"rules"`
 	Banner             string            `xml:"banner,omitempty"`
-	LogFile            *logrotate.File   `xml:"-"`
 	Logger             *slog.Logger      `xml:"-"`
 }
 

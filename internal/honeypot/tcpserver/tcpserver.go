@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,8 +41,10 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	console.Info(console.TCP, "Honeypot is active and listening on port %d", srv.Port)
 
 	// Replace occurrences of "\n" with "\r\n". The configuration file uses
-	// "\n", but CRLF is expected for TCP protocols.
+	// "\n", but CRLF is expected for TCP protocols. The prompts are copied so the
+	// original settings don't change.
 	srv.Banner = strings.ReplaceAll(srv.Banner, "\\n", "\r\n")
+	srv.Prompts = slices.Clone(srv.Prompts)
 	for i := range srv.Prompts {
 		srv.Prompts[i].Text = strings.ReplaceAll(srv.Prompts[i].Text, "\\n", "\r\n")
 	}

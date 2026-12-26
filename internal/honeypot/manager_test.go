@@ -2,11 +2,15 @@ package honeypot
 
 import (
 	"fmt"
-	"log/slog"
+	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -22,9 +26,32 @@ func newTestServer(t *testing.T, serverType config.ServerType) config.Server {
 
 	return config.Server{
 		Type:           serverType,
+		Enabled:        true,
 		Port:           uint16(l.Addr().(*net.TCPAddr).Port),
 		SessionTimeout: 5,
-		Logger:         slog.New(slog.DiscardHandler),
+	}
+}
+
+// newTestManager returns a Manager that stops its honeypots when the test ends.
+func newTestManager(t *testing.T) *Manager {
+	t.Helper()
+
+	m := NewManager(threatfeed.NewDB(config.ThreatFeed{}), logmonitor.New())
+	t.Cleanup(m.StopAll)
+	return m
+}
+
+// apply applies the given settings and checks which honeypots are listening.
+func apply(t *testing.T, m *Manager, servers []config.Server) {
+	t.Helper()
+
+	if err := m.Apply(servers); err != nil {
+		t.Fatal(err)
+	}
+	for _, srv := range servers {
+		if got := isListening(srv); got != srv.Enabled {
+			t.Errorf("%s: listening = %v, want %v", srv.Type, got, srv.Enabled)
+		}
 	}
 }
 
@@ -48,69 +75,108 @@ func isListening(srv config.Server) bool {
 	return false
 }
 
-func TestManager(t *testing.T) {
-	m := NewManager(threatfeed.NewDB(config.ThreatFeed{}))
-	defer m.StopAll()
-
-	// Start one honeypot of each type.
-	servers := []config.Server{}
+// TestApply verifies honeypots can be started, disabled, moved to another port,
+// and removed.
+func TestApply(t *testing.T) {
 	for _, serverType := range []config.ServerType{config.HTTP, config.HTTPS, config.SSH, config.TCP, config.UDP} {
-		srv := newTestServer(t, serverType)
-		if err := m.Start(srv); err != nil {
-			t.Fatalf("%s: %v", serverType, err)
-		}
-		if !isListening(srv) {
-			t.Errorf("%s: honeypot is not listening after Start", serverType)
-		}
-		servers = append(servers, srv)
-	}
+		t.Run(serverType.String(), func(t *testing.T) {
+			m := newTestManager(t)
+			srv := newTestServer(t, serverType)
+			apply(t, m, []config.Server{srv})
 
-	// Stop and restart each one. The others must keep running.
-	for i, srv := range servers {
-		if err := m.Stop(srv.Port); err != nil {
-			t.Errorf("%s: %v", srv.Type, err)
-		}
-		for j, other := range servers {
-			if want := i != j; isListening(other) != want {
-				t.Errorf("%s: listening = %v after stopping %s", other.Type, !want, srv.Type)
+			srv.Enabled = false
+			apply(t, m, []config.Server{srv})
+
+			srv.Enabled = true
+			apply(t, m, []config.Server{srv})
+
+			moved := srv
+			moved.Port = newTestServer(t, serverType).Port
+			apply(t, m, []config.Server{moved})
+			if isListening(srv) {
+				t.Error("still listening on the old port")
 			}
-		}
-		if err := m.Start(srv); err != nil {
-			t.Errorf("%s: %v", srv.Type, err)
-		}
-	}
 
-	m.StopAll()
-	for _, srv := range servers {
-		if isListening(srv) {
-			t.Errorf("%s: honeypot is still listening after StopAll", srv.Type)
-		}
+			apply(t, m, nil)
+			if isListening(moved) {
+				t.Error("still listening after it was removed")
+			}
+		})
 	}
 }
 
-func TestManagerErrors(t *testing.T) {
-	m := NewManager(threatfeed.NewDB(config.ThreatFeed{}))
-	defer m.StopAll()
+// TestApplyKeepsUnchanged verifies that only honeypots with new settings are
+// restarted.
+func TestApplyKeepsUnchanged(t *testing.T) {
+	m := newTestManager(t)
+	changed := newTestServer(t, config.TCP)
+	unchanged := newTestServer(t, config.TCP)
+	unchanged.Prompts = []config.Prompt{{Text: "\\nlogin: "}}
+	apply(t, m, []config.Server{changed, unchanged})
+	before := [...]io.Closer{m.running[changed.Port].Closer, m.running[unchanged.Port].Closer}
 
-	srv := newTestServer(t, config.TCP)
-	if err := m.Stop(srv.Port); err == nil {
-		t.Error("stopped a honeypot that isn't running")
+	changed.Banner = "hello"
+	apply(t, m, []config.Server{changed, unchanged})
+	if m.running[changed.Port].Closer == before[0] {
+		t.Error("the changed honeypot wasn't restarted")
 	}
-	if err := m.Start(srv); err != nil {
+	if m.running[unchanged.Port].Closer != before[1] {
+		t.Error("the unchanged honeypot was restarted")
+	}
+}
+
+// TestApplyError verifies that a honeypot that can't start doesn't affect the
+// others.
+func TestApplyError(t *testing.T) {
+	m := newTestManager(t)
+	good := newTestServer(t, config.TCP)
+	bad := newTestServer(t, config.TCP)
+
+	// Use the port so the honeypot can't.
+	l, err := net.Listen("tcp", fmt.Sprintf(":%d", bad.Port))
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer l.Close()
 
-	// A second honeypot must not replace the first, even if it's a different
-	// type.
-	srv.Type = config.UDP
-	if err := m.Start(srv); err == nil {
-		t.Error("started two honeypots on the same port")
+	if err := m.Apply([]config.Server{bad, good}); err == nil {
+		t.Error("got no error for a port that's in use")
 	}
-	srv.Type = config.TCP
-	if err := m.Stop(srv.Port); err != nil {
-		t.Error(err)
+	if !isListening(good) || m.Count() != 1 {
+		t.Errorf("got %d running honeypots, want 1", m.Count())
 	}
-	if isListening(srv) {
-		t.Error("the first honeypot is still listening")
+
+	// It starts the next time, once the port is free.
+	l.Close()
+	apply(t, m, []config.Server{bad, good})
+}
+
+// TestApplyLogPath verifies a honeypot logs to its new file after the log path
+// changes.
+func TestApplyLogPath(t *testing.T) {
+	m := newTestManager(t)
+	srv := newTestServer(t, config.TCP)
+	srv.LogConnections = true
+
+	for _, name := range []string{"first.log", "second.log"} {
+		srv.LogPath = filepath.Join(t.TempDir(), name)
+		apply(t, m, []config.Server{srv})
+		data, err := os.ReadFile(srv.LogPath)
+		for range 100 {
+			if len(data) > 0 {
+				break
+			}
+			conn, dialErr := net.Dial("tcp", fmt.Sprintf("localhost:%d", srv.Port))
+			if dialErr != nil {
+				t.Fatal(dialErr)
+			}
+			conn.Close()
+			time.Sleep(10 * time.Millisecond)
+			data, err = os.ReadFile(srv.LogPath)
+		}
+		if err != nil || len(data) == 0 {
+			t.Errorf("nothing was logged to %s", name)
+		}
 	}
+	m.StopAll()
 }

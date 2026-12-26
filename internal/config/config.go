@@ -4,16 +4,11 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/r-smith/deceptifeed/internal/logmonitor"
-	"github.com/r-smith/deceptifeed/internal/logrotate"
 )
 
 const (
@@ -54,14 +49,13 @@ var (
 	Hostname string
 )
 
-// Config stores the application's settings. It includes honeypot configuration,
-// threatfeed configuration, and loggers.
+// Config stores the application's settings. It includes honeypot and threatfeed
+// configuration.
 type Config struct {
-	LogPath    string              `xml:"defaultLogPath,omitempty"`
-	ThreatFeed ThreatFeed          `xml:"threatFeed"`
-	Servers    []Server            `xml:"honeypotServers>server"`
-	FilePath   string              `xml:"-"`
-	Monitor    *logmonitor.Monitor `xml:"-"`
+	LogPath    string     `xml:"defaultLogPath,omitempty"`
+	ThreatFeed ThreatFeed `xml:"threatFeed"`
+	Servers    []Server   `xml:"honeypotServers>server"`
+	FilePath   string     `xml:"-"`
 }
 
 // Load reads an XML configuration file, applies defaults, and validates the
@@ -191,81 +185,6 @@ func (c *Config) Prepare() error {
 	}
 
 	return errors.Join(errs...)
-}
-
-// InitLoggers creates structured loggers for each server. It opens log files
-// using the server's specified log path, defaulting to the global log path if
-// none is provided.
-func (c *Config) InitLoggers() error {
-	const maxSize = 50
-	c.Monitor = logmonitor.New()
-	openedLogFiles := make(map[string]*slog.Logger)
-
-	for i := range c.Servers {
-		if !c.Servers[i].Enabled {
-			continue
-		}
-
-		logPath := c.Servers[i].LogPath
-
-		// If no log path is specified or logging is disabled, write to a log
-		// monitor for live monitoring. No log data is written to disk.
-		if logPath == "" || (!c.Servers[i].LogInteractions && !c.Servers[i].LogConnections) {
-			c.Servers[i].Logger = slog.New(slog.NewJSONHandler(c.Monitor, nil))
-			continue
-		}
-
-		// Reuse the logger if this log path has already been opened.
-		if logger, exists := openedLogFiles[logPath]; exists {
-			c.Servers[i].Logger = logger
-			continue
-		}
-
-		// Open the specified log file.
-		file, err := logrotate.OpenFile(logPath, maxSize)
-		if err != nil {
-			return err
-		}
-
-		// Create a JSON logger with two writers: one writes to disk using file
-		// rotation, the other writes to a channel for live monitoring.
-		logger := slog.New(
-			slog.NewJSONHandler(
-				io.MultiWriter(file, c.Monitor),
-				&slog.HandlerOptions{
-					ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
-						switch a.Key {
-						case slog.MessageKey:
-							// Rename the default 'msg' field to 'event_type'.
-							return slog.String("event_type", a.Value.String())
-						case slog.LevelKey:
-							// Remove the default 'level' field.
-							return slog.Attr{}
-						}
-						return a
-					},
-				},
-			),
-		)
-
-		c.Servers[i].Logger = logger
-		c.Servers[i].LogFile = file
-
-		// Store the logger for reuse.
-		openedLogFiles[logPath] = logger
-	}
-
-	return nil
-}
-
-// CloseLogs closes all open log file handles. This function should be called
-// when the application is shutting down.
-func (c *Config) CloseLogs() {
-	for i := range c.Servers {
-		if c.Servers[i].LogFile != nil {
-			_ = c.Servers[i].LogFile.Close()
-		}
-	}
 }
 
 // ResolvePaths updates all config paths with the cleaned and absolute

@@ -1,8 +1,11 @@
 package honeypot
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"reflect"
 	"sync"
 
 	"github.com/r-smith/deceptifeed/internal/config"
@@ -11,6 +14,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/honeypot/sshserver"
 	"github.com/r-smith/deceptifeed/internal/honeypot/tcpserver"
 	"github.com/r-smith/deceptifeed/internal/honeypot/udpserver"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -19,76 +23,101 @@ type Manager struct {
 	// feed is the threatfeed that honeypots report to.
 	feed *threatfeed.DB
 
-	// mu protects access to running.
-	mu sync.Mutex
+	// mu protects access to logs and running.
+	mu   sync.Mutex
+	logs logs
 
-	// running stores the running honeypots by port number. Closing a honeypot
-	// stops it.
-	running map[uint16]io.Closer
+	// running stores the running honeypots by port number.
+	running map[uint16]runningHoneypot
+}
+
+// runningHoneypot is a honeypot that was started with the given settings.
+// Closing it stops the honeypot.
+type runningHoneypot struct {
+	io.Closer
+	settings config.Server
 }
 
 // NewManager returns a Manager for honeypots that report to the given
-// threatfeed.
-func NewManager(feed *threatfeed.DB) *Manager {
+// threatfeed. Everything the honeypots log is also sent to the monitor.
+func NewManager(feed *threatfeed.DB, monitor *logmonitor.Monitor) *Manager {
 	return &Manager{
 		feed:    feed,
-		running: make(map[uint16]io.Closer),
+		logs:    logs{monitor: monitor, loggers: make(map[string]*slog.Logger)},
+		running: make(map[uint16]runningHoneypot),
 	}
 }
 
-// Start starts a honeypot. It logs and returns an error if the honeypot can't
-// start. It also returns an error if another honeypot is running on the same
-// port.
-func (m *Manager) Start(srv config.Server) error {
+// Apply makes the running honeypots match the given settings. Honeypots that
+// were removed, disabled, or changed are stopped. Then, all enabled honeypots
+// that aren't running are started. Honeypots that haven't changed keep running.
+//
+// Apply returns an error if any honeypot can't start. The others still start.
+func (m *Manager) Apply(servers []config.Server) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if _, ok := m.running[srv.Port]; ok {
-		return fmt.Errorf("another honeypot is running on port %d", srv.Port)
+	enabled := make(map[uint16]config.Server)
+	for _, srv := range servers {
+		if srv.Enabled {
+			enabled[srv.Port] = srv
+		}
 	}
 
-	var h io.Closer
-	var err error
-	var component console.Component
+	for port, h := range m.running {
+		if srv, ok := enabled[port]; !ok || !reflect.DeepEqual(srv, h.settings) {
+			_ = h.Close()
+			delete(m.running, port)
+			console.Info(component(h.settings.Type), "Honeypot stopped on port %d", port)
+		}
+	}
+
+	var errs []error
+	for _, srv := range servers {
+		if _, ok := m.running[srv.Port]; ok || !srv.Enabled {
+			continue
+		}
+		h, err := m.start(srv)
+		if err != nil {
+			console.Error(component(srv.Type), "Failed to start honeypot on port %d: %v", srv.Port, err)
+			errs = append(errs, fmt.Errorf("couldn't start honeypot on port %d: %w", srv.Port, err))
+			continue
+		}
+		m.running[srv.Port] = runningHoneypot{Closer: h, settings: srv}
+	}
+	return errors.Join(errs...)
+}
+
+// start starts a honeypot and returns a Closer that stops it.
+func (m *Manager) start(srv config.Server) (io.Closer, error) {
+	logger, err := m.logs.logger(srv)
+	if err != nil {
+		return nil, err
+	}
+	srv.Logger = logger
+
 	switch srv.Type {
 	case config.HTTP, config.HTTPS:
-		component = console.HTTP
-		h, err = httpserver.Start(&srv, m.feed)
+		return httpserver.Start(&srv, m.feed)
 	case config.SSH:
-		component = console.SSH
-		h, err = sshserver.Start(&srv, m.feed)
+		return sshserver.Start(&srv, m.feed)
 	case config.TCP:
-		component = console.TCP
-		h, err = tcpserver.Start(&srv, m.feed)
+		return tcpserver.Start(&srv, m.feed)
 	case config.UDP:
-		component = console.UDP
-		h, err = udpserver.Start(&srv)
+		return udpserver.Start(&srv)
+	default:
+		return nil, fmt.Errorf("unknown honeypot type: %d", srv.Type)
 	}
-	if err != nil {
-		console.Error(component, "Failed to start honeypot on port %d: %v", srv.Port, err)
-		return err
-	}
-
-	m.running[srv.Port] = h
-	return nil
 }
 
-// Stop stops the honeypot running on the given port. It returns an error if
-// there isn't one.
-func (m *Manager) Stop(port uint16) error {
+// Count returns the number of running honeypots.
+func (m *Manager) Count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-
-	h, ok := m.running[port]
-	if !ok {
-		return fmt.Errorf("no honeypot is running on port %d", port)
-	}
-
-	delete(m.running, port)
-	return h.Close()
+	return len(m.running)
 }
 
-// StopAll stops all running honeypots.
+// StopAll stops all running honeypots and closes their log files.
 func (m *Manager) StopAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -96,5 +125,20 @@ func (m *Manager) StopAll() {
 	for port, h := range m.running {
 		_ = h.Close()
 		delete(m.running, port)
+	}
+	m.logs.close()
+}
+
+// component returns the console label for a honeypot type.
+func component(t config.ServerType) console.Component {
+	switch t {
+	case config.SSH:
+		return console.SSH
+	case config.TCP:
+		return console.TCP
+	case config.UDP:
+		return console.UDP
+	default:
+		return console.HTTP
 	}
 }

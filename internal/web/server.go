@@ -12,6 +12,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/certutil"
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 	"golang.org/x/net/websocket"
 )
@@ -26,7 +27,7 @@ type webServer struct {
 
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
-func Start(c *config.Config, db *threatfeed.DB) {
+func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor) {
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
 	rpt := db.Start()
 	if rpt == nil {
@@ -34,7 +35,7 @@ func Start(c *config.Config, db *threatfeed.DB) {
 	}
 
 	// Handle WebSocket clients in the web UI (/live).
-	go broadcastLogsToClients(c.Monitor.Channel)
+	go broadcastLogsToClients(monitor.Channel)
 
 	// Load the web interface password.
 	pw := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))

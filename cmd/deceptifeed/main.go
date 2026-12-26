@@ -14,6 +14,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 	"github.com/r-smith/deceptifeed/internal/web"
 )
@@ -118,13 +119,6 @@ func main() {
 		return
 	}
 
-	// Initialize loggers.
-	if err := cfg.InitLoggers(); err != nil {
-		console.Error(console.Main, "Failed to initialize logging: %v", err)
-		return
-	}
-	defer cfg.CloseLogs()
-
 	// Sort servers by port number for consistent order when viewing config.
 	slices.SortFunc(cfg.Servers, func(a, b config.Server) int {
 		return cmp.Compare(a.Port, b.Port)
@@ -148,30 +142,25 @@ func run(ctx context.Context, cfg *config.Config) {
 	// Load the threatfeed before starting the honeypots that report to it.
 	feed := threatfeed.NewDB(cfg.ThreatFeed)
 
+	// Everything the honeypots log is also shown live in the web interface.
+	monitor := logmonitor.New()
+
 	// Start the threatfeed.
 	feedStopped := make(chan struct{})
 	go func() {
 		defer close(feedStopped)
 		if cfg.ThreatFeed.Enabled {
-			web.Start(cfg, feed)
+			web.Start(cfg, feed, monitor)
 		}
 	}()
 
-	// Start the honeypots.
-	honeypots := honeypot.NewManager(feed)
-	started := 0
-	for _, srv := range cfg.Servers {
-		if !srv.Enabled {
-			continue
-		}
-		if err := honeypots.Start(srv); err == nil {
-			started++
-		}
-	}
+	// Start the honeypots. Errors are logged by the manager.
+	honeypots := honeypot.NewManager(feed, monitor)
+	_ = honeypots.Apply(cfg.Servers)
 
 	// Block until an interrupt signal is received. If no honeypots are running,
 	// also stop when the threatfeed does.
-	if started == 0 {
+	if honeypots.Count() == 0 {
 		select {
 		case <-feedStopped:
 		case <-ctx.Done():
