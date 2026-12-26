@@ -10,27 +10,27 @@ import (
 type ThreatFeed struct {
 	Enabled           bool      `xml:"enabled"`
 	Port              uint16    `xml:"port"`
-	DatabasePath      string    `xml:"databasePath"`
-	ExcludeListPath   string    `xml:"excludeListPath"`
+	DatabasePath      string    `xml:"databasePath,omitempty"`
+	ExcludeListPath   string    `xml:"excludeListPath,omitempty"`
 	ExpiryHours       int       `xml:"threatExpiryHours"`
 	IsPrivateIncluded bool      `xml:"includePrivateIPs"`
 	EnableTLS         bool      `xml:"enableTLS"`
-	CertPath          string    `xml:"certPath"`
-	KeyPath           string    `xml:"keyPath"`
+	CertPath          string    `xml:"certPath,omitempty"`
+	KeyPath           string    `xml:"keyPath,omitempty"`
 	Reporting         Reporting `xml:"reporting"`
 }
 
 // Reporting defines the settings for the threatfeed Reporting and alerting
 // system.
 type Reporting struct {
-	HistoryPath string         `xml:"historyPath"`
+	HistoryPath string         `xml:"historyPath,omitempty"`
 	Daily       dailySchedule  `xml:"daily"`
 	Weekly      weeklySchedule `xml:"weekly"`
 }
 
 // dailySchedule stores the configuration for a recurring daily event.
 type dailySchedule struct {
-	Time   string `xml:"time"`
+	Time   string `xml:"time,omitempty"`
 	Hour   int    `xml:"-"`
 	Minute int    `xml:"-"`
 }
@@ -39,7 +39,7 @@ type dailySchedule struct {
 // extends dailySchedule to include a day of the week.
 type weeklySchedule struct {
 	dailySchedule
-	Day     string       `xml:"day"`
+	Day     string       `xml:"day,omitempty"`
 	Weekday time.Weekday `xml:"-"`
 }
 

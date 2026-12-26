@@ -57,16 +57,33 @@ var (
 // Config stores the application's settings. It includes honeypot configuration,
 // threatfeed configuration, and loggers.
 type Config struct {
-	LogPath    string              `xml:"defaultLogPath"`
-	Servers    []Server            `xml:"honeypotServers>server"`
+	LogPath    string              `xml:"defaultLogPath,omitempty"`
 	ThreatFeed ThreatFeed          `xml:"threatFeed"`
+	Servers    []Server            `xml:"honeypotServers>server"`
 	FilePath   string              `xml:"-"`
 	Monitor    *logmonitor.Monitor `xml:"-"`
 }
 
-// Load reads an XML configuration file, decodes it into a Config struct, and
-// applies server defaults.
+// Load reads an XML configuration file, applies defaults, and validates the
+// settings.
 func Load(filename string) (*Config, error) {
+	cfg, err := Read(filename)
+	if err != nil {
+		return nil, err
+	}
+
+	// Finalize the configuration.
+	if err := cfg.Prepare(); err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
+}
+
+// Read reads an XML configuration file exactly as written, without applying
+// defaults or validating the settings. Use Read to change settings and Save
+// them. Use Load to run Deceptifeed with them.
+func Read(filename string) (*Config, error) {
 	file, err := os.Open(filename)
 	if err != nil {
 		return nil, err
@@ -85,11 +102,6 @@ func Load(filename string) (*Config, error) {
 	// Decode the XML.
 	decoder := xml.NewDecoder(file)
 	if err := decoder.Decode(&cfg); err != nil {
-		return nil, err
-	}
-
-	// Finalize the configuration.
-	if err := cfg.Prepare(); err != nil {
 		return nil, err
 	}
 

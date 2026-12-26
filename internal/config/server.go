@@ -16,39 +16,39 @@ type Server struct {
 	Type               ServerType        `xml:"type,attr"`
 	Enabled            bool              `xml:"enabled"`
 	Port               uint16            `xml:"port"`
-	LogPath            string            `xml:"logPath"`
+	LogPath            string            `xml:"logPath,omitempty"`
 	LogConnections     bool              `xml:"logConnections"`
 	LogInteractions    bool              `xml:"logInteractions"`
 	ReportConnections  bool              `xml:"reportConnections"`
 	ReportInteractions bool              `xml:"reportInteractions"`
 	SessionTimeout     int               `xml:"sessionTimeout"`
 	UseProxyProtocol   bool              `xml:"useProxyProtocol"`
-	SourceIPHeader     string            `xml:"sourceIpHeader"`
-	CertPath           string            `xml:"certPath"`
-	KeyPath            string            `xml:"keyPath"`
-	HomePagePath       string            `xml:"homePagePath"`
-	ErrorPagePath      string            `xml:"errorPagePath"`
-	ErrorCode          int               `xml:"errorCode"`
+	SourceIPHeader     string            `xml:"sourceIpHeader,omitempty"`
+	CertPath           string            `xml:"certPath,omitempty"`
+	KeyPath            string            `xml:"keyPath,omitempty"`
+	HomePagePath       string            `xml:"homePagePath,omitempty"`
+	ErrorPagePath      string            `xml:"errorPagePath,omitempty"`
+	ErrorCode          int               `xml:"errorCode,omitempty"`
 	Headers            []string          `xml:"headers>header"`
 	CustomHeaders      map[string]string `xml:"-"`
 	Prompts            []Prompt          `xml:"prompts>prompt"`
 	Rules              Rules             `xml:"rules"`
-	Banner             string            `xml:"banner"`
+	Banner             string            `xml:"banner,omitempty"`
 	LogFile            *logrotate.File   `xml:"-"`
 	Logger             *slog.Logger      `xml:"-"`
 }
 
 // Rules define the criteria for reporting client IPs to the threatfeed.
 type Rules struct {
-	Include []Rule `xml:"include"`
-	Exclude []Rule `xml:"exclude"`
+	Include []Rule `xml:"include,omitempty"`
+	Exclude []Rule `xml:"exclude,omitempty"`
 }
 
 // Rule represents a regex pattern.
 type Rule struct {
 	Target  string         `xml:"target,attr"`
 	Pattern string         `xml:",chardata"`
-	Negate  bool           `xml:"negate,attr"`
+	Negate  bool           `xml:"negate,attr,omitempty"`
 	Re      *regexp.Regexp `xml:"-"`
 }
 
@@ -60,7 +60,7 @@ type Prompt struct {
 
 	// Log is an optional label used when logging the client's response. When
 	// set to "none", the response is not logged.
-	Log string `xml:"log,attr"`
+	Log string `xml:"log,attr,omitempty"`
 }
 
 // UnmarshalXML is a custom unmarshaler for the Server struct. It provides
@@ -96,6 +96,41 @@ func (s *Server) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	}
 
 	return nil
+}
+
+// MarshalXML is a custom marshaler for the Server struct. It leaves out the
+// session timeout and any lists that aren't set.
+func (s Server) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	type alias Server
+	type headers struct {
+		Header []string `xml:"header"`
+	}
+	type prompts struct {
+		Prompt []Prompt `xml:"prompt"`
+	}
+
+	aux := struct {
+		alias
+		Timeout *int     `xml:"sessionTimeout"`
+		Headers *headers `xml:"headers"`
+		Prompts *prompts `xml:"prompts"`
+		Rules   *Rules   `xml:"rules"`
+	}{alias: alias(s)}
+
+	if s.SessionTimeout >= 0 {
+		aux.Timeout = &s.SessionTimeout
+	}
+	if len(s.Headers) > 0 {
+		aux.Headers = &headers{s.Headers}
+	}
+	if len(s.Prompts) > 0 {
+		aux.Prompts = &prompts{s.Prompts}
+	}
+	if len(s.Rules.Include) > 0 || len(s.Rules.Exclude) > 0 {
+		aux.Rules = &s.Rules
+	}
+
+	return e.EncodeElement(aux, start)
 }
 
 // compileRules pre-compiles and stores Include and Exclude rules that may
@@ -188,4 +223,9 @@ func (t *ServerType) UnmarshalXMLAttr(attr xml.Attr) error {
 		return fmt.Errorf("invalid server type: %s", attr.Value)
 	}
 	return nil
+}
+
+// MarshalXMLAttr marshals a ServerType into the XML 'type' attribute.
+func (t ServerType) MarshalXMLAttr(name xml.Name) (xml.Attr, error) {
+	return xml.Attr{Name: name, Value: t.String()}, nil
 }
