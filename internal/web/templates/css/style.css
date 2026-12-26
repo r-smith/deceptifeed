@@ -1,16 +1,48 @@
 /* ====== */
+/* Colors */
+/* ====== */
+:root {
+    /* Backgrounds */
+    --bg: black;
+    --bg-page: #0a0b0d;
+    --bg-inset: #050507;
+
+    /* Lines */
+    --border: #334;
+    --border-strong: #556;
+
+    /* Text */
+    --text: #f8f8f8;
+    --text-bright: #fff;
+    --text-soft: #ccd;
+    --text-muted: #99a;
+    --text-dim: #889;
+
+    /* Accents */
+    --heading: #b6b;
+    --accent: #a6f;
+    --highlight: #fb0;
+    --error: #d34;
+
+    /* Links and data */
+    --light-blue: #9cf;
+    --aqua: #5dd;
+    --yellow: #ed6;
+}
+
+/* ====== */
 /* Layout */
 /* ====== */
 body {
-    background-color: #0a0b0d;
-    color: #f8f8f8;
+    background-color: var(--bg-page);
+    color: var(--text);
     font-family: 'Segoe UI', 'Roboto', 'Ubuntu', 'Cantarell', 'Droid Sans', 'Helvetica Neue', sans-serif;
     margin: 0 0 2rem 0;
     padding: 0;
 }
 
 body.full-width {
-    background-color: black;
+    background-color: var(--bg);
 }
 
 header {
@@ -19,8 +51,8 @@ header {
 }
 
 nav {
-    background-color: black;
-    border-bottom: 1px solid #334;
+    background-color: var(--bg);
+    border-bottom: 1px solid var(--border);
 }
 
 main {
@@ -36,8 +68,8 @@ main.full-width {
 }
 
 article {
-    background-color: black;
-    border: 1px solid #334;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 8px;
     margin-bottom: 2rem;
     padding: 2.5rem 3.5rem 3rem 3.5rem;
@@ -85,7 +117,7 @@ a.logo svg {
 }
 
 a.logo::after {
-    background-color: #556;
+    background-color: var(--border-strong);
     bottom: 8px;
     content: '';
     height: 1px;
@@ -119,7 +151,7 @@ nav a,
 nav button {
     align-items: center;
     border-radius: 7px;
-    color: #889;
+    color: var(--text-dim);
     display: inline-flex;
     justify-content: center;
     margin: 0.6rem 0.5rem 0.35rem 0.5rem;
@@ -145,13 +177,13 @@ nav button:hover {
 }
 
 nav li.selected a {
-    color: #fff;
+    color: var(--text-bright);
 }
 
 nav a:hover,
 nav button:hover,
 nav li.selected a:hover {
-    color: #fb0;
+    color: var(--highlight);
 }
 
 nav a:active,
@@ -173,7 +205,7 @@ nav a:hover .icon,
 nav a:active .icon,
 nav button:hover .icon,
 nav button:active .icon {
-    color: #fff;
+    color: var(--text-bright);
 }
 
 .visually-hidden { 
@@ -194,14 +226,14 @@ nav button:active .icon {
 /* Headings */
 /* ======== */
 h1.error {
-    color: #d34;
+    color: var(--error);
     font-size: 1.5rem;
     font-weight: 600;
     margin: 0 0 1.25rem 0;
 }
 
 h2 {
-    color: #b6b;
+    color: var(--heading);
     font-size: 1.5rem;
     font-weight: 600;
     margin: 0 0 1.25rem 0;
@@ -223,7 +255,7 @@ p {
 }
 
 p.no-results {
-    color: #fb0;
+    color: var(--highlight);
     font-size: 1.2rem;
     text-align: center;
 }
@@ -251,7 +283,7 @@ main p+ul {
 }
 
 main ul li::marker {
-    color: #ed6;
+    color: var(--yellow);
     font-size: 0.9rem;
 }
 
@@ -272,7 +304,7 @@ ul.log-list {
 /* Anchors */
 /* ======= */
 main a {
-    color: #9cf;
+    color: var(--light-blue);
     text-decoration: underline;
     text-underline-offset: 0.275rem;
 }
@@ -284,12 +316,12 @@ main a.endpoint {
 }
 
 main a:hover {
-    color: #fb0;
+    color: var(--highlight);
     text-decoration: none;
 }
 
 main a:active {
-    background: #fb0;
+    background: var(--highlight);
     color: black;
     text-decoration: none;
 }
@@ -300,20 +332,20 @@ thead th a {
 }
 
 thead th a:hover {
-    color: #fb0;
+    color: var(--highlight);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: .25rem;
 }
 
 thead th a:active {
-    background: #fb0;
+    background: var(--highlight);
     color: black;
     text-decoration: none;
 }
 
 .log-list a {
-    color: #9cf;
+    color: var(--light-blue);
     text-decoration: none;
     text-underline-offset: 0.3rem;
     padding: 0.3rem 0;
@@ -372,17 +404,17 @@ main.form-page {
 }
 
 label {
-    color: #ccd;
+    color: var(--text-soft);
     display: block;
     margin: 1.75rem 0 0.5rem 0;
 }
 
 input {
-    background-color: #050507;
-    border: 1px solid #556;
+    background-color: var(--bg-inset);
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
     box-sizing: border-box;
-    color: #f8f8f8;
+    color: var(--text);
     font-family: inherit;
     font-size: 1.05rem;
     padding: 0.65rem 0.8rem;
@@ -390,15 +422,15 @@ input {
 }
 
 input:focus {
-    border-color: #a6f;
-    outline: 1px solid #a6f;
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
 }
 
 button {
     background-color: #1b1430;
-    border: 1px solid #a6f;
+    border: 1px solid var(--accent);
     border-radius: 6px;
-    color: #f8f8f8;
+    color: var(--text);
     cursor: pointer;
     font-family: inherit;
     font-size: 1rem;
@@ -410,20 +442,20 @@ button {
 button:hover,
 button:focus-visible {
     background-color: #2a1f4a;
-    border-color: #fb0;
+    border-color: var(--highlight);
 }
 
 p.form-hint {
-    color: #99a;
+    color: var(--text-muted);
     font-size: 0.95rem;
     line-height: 1.4rem;
     margin: 0.5rem 0 0 0;
 }
 
 .form-page p.form-error {
-    border: 1px solid #d34;
+    border: 1px solid var(--error);
     border-radius: 6px;
-    color: #f8f8f8;
+    color: var(--text);
     font-size: 1rem;
     line-height: 1.5rem;
     margin: 1.5rem 0 0 0;
@@ -434,10 +466,10 @@ p.form-hint {
 /* Code */
 /* ==== */
 pre {
-    background-color: #050507;
-    border: 1px solid #334;
+    background-color: var(--bg-inset);
+    border: 1px solid var(--border);
     border-radius: 6px;
-    color: #ed6;
+    color: var(--yellow);
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
     font-size: 0.875rem;
     margin-bottom: 0;
@@ -472,9 +504,9 @@ figcaption {
     padding: 0;
 }
 
-/* ====== */
-/* Colors */
-/* ====== */
+/* =========== */
+/* Text Colors */
+/* =========== */
 .green {
     color: #5c5;
 }
@@ -492,7 +524,7 @@ figcaption {
 }
 
 .yellow {
-    color: #ed6;
+    color: var(--yellow);
 }
 
 .orange {
@@ -548,8 +580,8 @@ table.docs-table {
 
 table.webfeed,
 table.logs {
-    background: black;
-    border-bottom: 1px solid #334;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
     border-collapse: separate;
     border-spacing: 0;
     margin: 0 auto;
@@ -558,8 +590,8 @@ table.logs {
 
 .webfeed thead,
 .logs thead {
-    background: black;
-    color: #99a;
+    background: var(--bg);
+    color: var(--text-muted);
     font-size: 0.95rem;
     position: sticky;
     text-align: left;
@@ -569,7 +601,7 @@ table.logs {
 
 .webfeed th,
 .logs th {
-    border-bottom: 1px solid #334;
+    border-bottom: 1px solid var(--border);
     font-weight: 600;
     padding: 0.6rem 1.25rem;
 }
@@ -593,7 +625,7 @@ table.logs {
 
 table.server-info {
     border-spacing: 0;
-    border-top: 1px solid #334;
+    border-top: 1px solid var(--border);
     color: #eee;
     padding: 1.5rem 0;
     width: 100%;
@@ -621,7 +653,7 @@ table.server-info {
 }
 
 .server-info tbody th {
-    color: #99a;
+    color: var(--text-muted);
     padding-right: 1rem;
     white-space: nowrap;
     width: 13rem;
@@ -647,12 +679,12 @@ table.config-info tbody tr:not(:last-child) td {
 }
 
 .asc::after {
-    color: #a6f;
+    color: var(--accent);
     content: '▲';
 }
 
 .desc::after {
-    color: #a6f;
+    color: var(--accent);
     content: '▼';
 }
 
@@ -706,16 +738,16 @@ table.live-logs {
 }
 
 .live-logs .timestamp {
-    color: #889;
+    color: var(--text-dim);
     white-space: nowrap;
 }
 
 .live-logs .source-ip {
-    color: #5dd;
+    color: var(--aqua);
 }
 
 .live-logs .event-details {
-    color: #ed6;
+    color: var(--yellow);
     overflow-wrap: anywhere;
 }
 
@@ -754,23 +786,23 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ======== */
 /* IP */
 .webfeed tbody td:nth-child(1) {
-    color: #5dd;
+    color: var(--aqua);
     overflow-wrap: anywhere;
 }
 
 /* Added */
 .webfeed tbody td:nth-child(2) {
-    color: #889;
+    color: var(--text-dim);
 }
 
 /* Last Seen */
 .webfeed tbody td:nth-child(3) {
-    color: #ccd;
+    color: var(--text-soft);
 }
 
 /* Threat Score */
 .webfeed tbody td:nth-child(4) {
-    color: #ed6;
+    color: var(--yellow);
     text-align: right;
 }
 
@@ -779,13 +811,13 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ===== */
 /* Count */
 .logs-stats tbody td:nth-child(1) {
-    color: #ed6;
+    color: var(--yellow);
     text-align: right;
 }
 
 /* Value */
 .logs-stats tbody td:nth-child(2) {
-    color: #5dd;
+    color: var(--aqua);
     overflow-wrap: anywhere;
 }
 
@@ -794,24 +826,24 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ======== */
 /* Time */
 .logs-ssh tbody td:nth-child(1) {
-    color: #889;
+    color: var(--text-dim);
     white-space: nowrap;
 }
 
 /* Source IP */
 .logs-ssh tbody td:nth-child(2) {
-    color: #5dd;
+    color: var(--aqua);
 }
 
 /* Username */
 .logs-ssh tbody td:nth-child(3) {
-    color: #ed6;
+    color: var(--yellow);
     overflow-wrap: anywhere;
 }
 
 /* Password */
 .logs-ssh tbody td:nth-child(4) {
-    color: #9cf;
+    color: var(--light-blue);
     overflow-wrap: anywhere;
 }
 
@@ -820,23 +852,23 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ========= */
 /* Time */
 .logs-http tbody td:nth-child(1) {
-    color: #889;
+    color: var(--text-dim);
     white-space: nowrap;
 }
 
 /* Source IP */
 .logs-http tbody td:nth-child(2) {
-    color: #5dd;
+    color: var(--aqua);
 }
 
 /* Method */
 .logs-http tbody td:nth-child(3) {
-    color: #9cf;
+    color: var(--light-blue);
 }
 
 /* Path */
 .logs-http tbody td:nth-child(4) {
-    color: #ed6;
+    color: var(--yellow);
     overflow-wrap: anywhere;
 }
 
@@ -877,12 +909,12 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 
 @media (max-width: 820px) {
     body {
-        background-color: black;
+        background-color: var(--bg);
         margin: 0;
     }
 
     header {
-        background: black;
+        background: var(--bg);
         padding-bottom: 0;
     }
 
