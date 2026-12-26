@@ -65,7 +65,14 @@
       );
       const finalDelay = delay + (Math.random() * delay * 0.2);
 
-      setTimeout(() => {
+      setTimeout(async () => {
+        // Go to the login page if no longer logged in.
+        const response = await fetch('/live', { method: 'HEAD', redirect: 'manual' }).catch(() => null);
+        if (response?.type === 'opaqueredirect') {
+          location.reload();
+          return;
+        }
+
         reconnectAttempts++;
         wsStatus.textContent = 'Connecting... ';
         wsStatus.classList.add('gray', 'connecting');

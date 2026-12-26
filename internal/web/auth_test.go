@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
 // submitSetup sends the setup form and returns the response.
@@ -27,10 +28,7 @@ func submitSetup(s *webServer, password string, confirm string) *httptest.Respon
 // TestSetup verifies the first password can only be set once.
 func TestSetup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), authFileName)
-	a, err := newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := newAuth(path)
 	s := &webServer{cfg: &config.Config{}, auth: a}
 	const password = "correct horse battery"
 
@@ -72,10 +70,7 @@ func TestSetup(t *testing.T) {
 	}
 
 	// After a restart, the password is loaded and setup is still unavailable.
-	a, err = newAuth(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a = newAuth(path)
 	if a.canSetup() {
 		t.Error("setup is still available after a restart")
 	}
@@ -89,8 +84,8 @@ func TestDamagedPassword(t *testing.T) {
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		a, err := newAuth(path)
-		if err == nil {
+		a := newAuth(path)
+		if a.loadErr == nil {
 			t.Errorf("%q: got no error", data)
 		}
 		if a.canSetup() {
@@ -114,10 +109,7 @@ func submitLogin(s *webServer, password string) *httptest.ResponseRecorder {
 
 // TestLogin verifies only the correct password logs in.
 func TestLogin(t *testing.T) {
-	a, err := newAuth(filepath.Join(t.TempDir(), authFileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := newAuth(filepath.Join(t.TempDir(), authFileName))
 	s := &webServer{cfg: &config.Config{}, auth: a}
 	const password = "correct horse battery"
 
@@ -154,10 +146,7 @@ func TestLogin(t *testing.T) {
 // TestSessionExpires verifies login sessions end after sessionLength.
 func TestSessionExpires(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a, err := newAuth(filepath.Join(t.TempDir(), authFileName))
-		if err != nil {
-			t.Fatal(err)
-		}
+		a := newAuth(filepath.Join(t.TempDir(), authFileName))
 		id := a.newSession()
 
 		time.Sleep(sessionLength - time.Second)
@@ -175,4 +164,52 @@ func TestSessionExpires(t *testing.T) {
 			t.Errorf("got %d sessions, want 1", len(a.sessions))
 		}
 	})
+}
+
+// TestRequireLogin verifies the web interface needs a login and the feeds don't.
+func TestRequireLogin(t *testing.T) {
+	s := &webServer{
+		cfg:  &config.Config{},
+		db:   threatfeed.NewDB(config.ThreatFeed{}),
+		auth: newAuth(filepath.Join(t.TempDir(), authFileName)),
+	}
+	handler := s.newHandler(nil)
+	session := &http.Cookie{Name: sessionCookie, Value: s.auth.newSession()}
+
+	// get requests a page and returns the status code and redirect location.
+	get := func(path string, cookie *http.Cookie) (int, string) {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.RemoteAddr = "127.0.0.1:50000"
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code, w.Header().Get("Location")
+	}
+
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config"} {
+		if code, location := get(path, nil); code != http.StatusSeeOther || location != "/login" {
+			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
+		}
+	}
+	for _, path := range []string{"/", "/webfeed", "/logs", "/live", "/docs", "/config"} {
+		if code, _ := get(path, session); code != http.StatusOK {
+			t.Errorf("%s: got status %d when logged in, want %d", path, code, http.StatusOK)
+		}
+	}
+	for _, path := range []string{"/plain", "/text", "/csv", "/json", "/stix", "/taxii2/", "/css/style.css"} {
+		if code, location := get(path, nil); location != "" {
+			t.Errorf("%s: got status %d and a redirect to %s, want no login", path, code, location)
+		}
+	}
+
+	// Logging out ends the session.
+	r := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	r.RemoteAddr = "127.0.0.1:50000"
+	r.AddCookie(session)
+	handler.ServeHTTP(httptest.NewRecorder(), r)
+	if code, _ := get("/", session); code != http.StatusSeeOther {
+		t.Errorf("got status %d after logging out, want %d", code, http.StatusSeeOther)
+	}
 }

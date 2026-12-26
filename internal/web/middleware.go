@@ -27,6 +27,18 @@ func enforcePrivateIP(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// requireLogin sends browsers that aren't logged in to the login page.
+func (s *webServer) requireLogin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.isLoggedIn(r) {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
 // disableCache is a middleware that sets HTTP response headers to prevent
 // clients from caching the threatfeed.
 func disableCache(next http.HandlerFunc) http.HandlerFunc {

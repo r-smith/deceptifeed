@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/r-smith/deceptifeed/internal/console"
@@ -25,7 +26,7 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{})
+	s.showLogin(w, "")
 }
 
 // handleLoginSubmit handles the submitted login form. It logs in or shows the
@@ -33,13 +34,33 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.checkPassword(r.PostFormValue("password")) {
 		console.Warning(console.Feed, "Wrong web interface password entered from %s", r.RemoteAddr)
-		w.WriteHeader(http.StatusForbidden)
-		_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{Error: "The password is incorrect."})
+		s.showLogin(w, "The password is incorrect.")
 		return
 	}
 
 	s.startSession(w, r)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// handleLogout logs out the browser.
+func (s *webServer) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		s.auth.endSession(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1})
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+// showLogin displays the login form. If errMsg is set, it's shown above the
+// form.
+func (s *webServer) showLogin(w http.ResponseWriter, errMsg string) {
+	if err := s.auth.loadErr; err != nil {
+		errMsg = fmt.Sprintf("The saved password couldn't be loaded: %v. To set a new password, delete the file and restart Deceptifeed.", err)
+	}
+	if errMsg != "" {
+		w.WriteHeader(http.StatusForbidden)
+	}
+	_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{Error: errMsg})
 }
 
 // startSession logs in the browser by giving it a session cookie.

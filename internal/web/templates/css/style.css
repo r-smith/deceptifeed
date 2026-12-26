@@ -115,7 +115,8 @@ nav li:last-child .icon {
     margin-right: 0;
 }
 
-nav a {
+nav a,
+nav button {
     align-items: center;
     border-radius: 7px;
     color: #889;
@@ -128,16 +129,33 @@ nav a {
     text-decoration: none;
 }
 
+nav form {
+    display: inline;
+}
+
+nav button {
+    background-color: transparent;
+    border: none;
+    font-size: inherit;
+    width: auto;
+}
+
+nav button:hover {
+    background-color: transparent;
+}
+
 nav li.selected a {
     color: #fff;
 }
 
 nav a:hover,
+nav button:hover,
 nav li.selected a:hover {
     color: #fb0;
 }
 
 nav a:active,
+nav button:active,
 nav li.selected a:active {
     background-color: #112;
 }
@@ -147,12 +165,14 @@ nav li.selected a.logo:active {
     background-color: transparent;
 }
 
-nav li.selected .icon {
+nav .selected a .icon {
     color: #eee;
 }
 
 nav a:hover .icon,
-nav a:active .icon {
+nav a:active .icon,
+nav button:hover .icon,
+nav button:active .icon {
     color: #fff;
 }
 
@@ -906,7 +926,8 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
         padding: 0 1rem;
     }
 
-    nav a {
+    nav a,
+    nav button {
         border-radius: 5px;
         margin: 0.325rem 0;
         padding: 0.3rem 0.5rem;
@@ -1030,7 +1051,12 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
         float: none;
     }
 
-    nav a {
+    nav form {
+        display: block;
+    }
+
+    nav a,
+    nav button {
         display: inline-flex;
     }
 

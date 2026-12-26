@@ -59,7 +59,8 @@ func (p passwordHash) matches(password string) bool {
 
 // auth manages the password and login sessions for the web interface.
 type auth struct {
-	path string
+	path    string
+	loadErr error // Set if the saved password couldn't be loaded.
 
 	mu         sync.Mutex
 	password   passwordHash
@@ -69,25 +70,25 @@ type auth struct {
 
 // newAuth loads the saved password from path. If there isn't one yet, the first
 // password can be set using the setup page.
-func newAuth(path string) (*auth, error) {
+func newAuth(path string) *auth {
 	a := &auth{path: path, sessions: make(map[string]time.Time)}
 
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		a.needsSetup = true
-		return a, nil
+		return a
 	}
 	if err != nil {
-		return a, err
+		a.loadErr = err
+		return a
 	}
 
 	if err := json.Unmarshal(data, &a.password); err != nil {
-		return a, fmt.Errorf("'%s' is damaged: %w", path, err)
+		a.loadErr = fmt.Errorf("'%s' is damaged: %w", path, err)
+	} else if len(a.password.Hash) == 0 {
+		a.loadErr = fmt.Errorf("'%s' is damaged: no password found", path)
 	}
-	if len(a.password.Hash) == 0 {
-		return a, fmt.Errorf("'%s' is damaged: no password found", path)
-	}
-	return a, nil
+	return a
 }
 
 // canSetup reports whether the first password still needs to be set.
@@ -153,4 +154,11 @@ func (a *auth) validSession(id string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return time.Now().Before(a.sessions[id])
+}
+
+// endSession ends a login session.
+func (a *auth) endSession(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.sessions, id)
 }

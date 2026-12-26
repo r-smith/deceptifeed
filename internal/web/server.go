@@ -37,9 +37,9 @@ func Start(c *config.Config, db *threatfeed.DB) {
 	go broadcastLogsToClients(c.Monitor.Channel)
 
 	// Load the web interface password.
-	pw, err := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))
-	if err != nil {
-		console.Error(console.Feed, "Failed to load the web interface password: %v", err)
+	pw := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))
+	if pw.loadErr != nil {
+		console.Error(console.Feed, "Failed to load the web interface password: %v", pw.loadErr)
 	}
 
 	// Setup HTTP configuration and start the server.
@@ -124,20 +124,25 @@ func (s *webServer) configureTLS(srv *http.Server) error {
 func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux := http.NewServeMux()
 
-	// Web UI.
+	// Pages that don't need a login.
 	mux.HandleFunc("GET /", enforcePrivateIP(handleNotFound))
-	mux.HandleFunc("GET /{$}", enforcePrivateIP(handleHome))
 	mux.HandleFunc("GET /css/style.css", enforcePrivateIP(handleCSS))
-	mux.HandleFunc("GET /docs", enforcePrivateIP(handleDocs))
-	mux.HandleFunc("GET /config", enforcePrivateIP(s.handleConfig))
-	mux.HandleFunc("GET /live", enforcePrivateIP(handleLiveIndex))
-	mux.Handle("GET /live-ws", websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin})
 	mux.HandleFunc("GET /setup", enforcePrivateIP(s.handleSetup))
 	mux.HandleFunc("POST /setup", enforcePrivateIP(s.handleSetupSubmit))
 	mux.HandleFunc("GET /login", enforcePrivateIP(s.handleLogin))
 	mux.HandleFunc("POST /login", enforcePrivateIP(s.handleLoginSubmit))
+	mux.HandleFunc("POST /logout", enforcePrivateIP(s.handleLogout))
+	// Web UI.
+	mux.HandleFunc("GET /{$}", enforcePrivateIP(s.requireLogin(handleHome)))
+	mux.HandleFunc("GET /docs", enforcePrivateIP(s.requireLogin(handleDocs)))
+	mux.HandleFunc("GET /config", enforcePrivateIP(s.requireLogin(s.handleConfig)))
+	mux.HandleFunc("GET /live", enforcePrivateIP(s.requireLogin(handleLiveIndex)))
+	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
+	mux.HandleFunc("GET /webfeed", enforcePrivateIP(s.requireLogin(disableCache(s.handleHTML))))
+	mux.HandleFunc("GET /logs", enforcePrivateIP(s.requireLogin(handleLogsMain)))
+	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
+	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	// Threatfeed.
-	mux.HandleFunc("GET /webfeed", enforcePrivateIP(disableCache(s.handleHTML)))
 	mux.HandleFunc("GET /plain", enforcePrivateIP(disableCache(s.handlePlain)))
 	mux.HandleFunc("GET /text", enforcePrivateIP(disableCache(s.handlePlain)))
 	mux.HandleFunc("GET /csv", enforcePrivateIP(disableCache(s.handleCSV)))
@@ -153,10 +158,6 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /taxii2/api/collections/{$}", enforcePrivateIP(handleTAXIICollections))
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/{$}", enforcePrivateIP(handleTAXIICollections))
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/objects/{$}", enforcePrivateIP(disableCache(s.handleTAXIIObjects)))
-	// Web UI (Logs).
-	mux.HandleFunc("GET /logs", enforcePrivateIP(handleLogsMain))
-	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.handleLogs))
-	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.handleLogs))
 
 	// Reject forms submitted from other websites.
 	return http.NewCrossOriginProtection().Handler(mux)
