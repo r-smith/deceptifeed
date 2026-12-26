@@ -1,25 +1,30 @@
 {{ template "head" . }}
 <body>
   <header>
-    {{- template "nav" .NavData }}
+    {{- template "nav" "logs" }}
   </header>
 
   <main>
     <div class="title"><h1>{{ .Header }}</h1></div>
-    {{- if .Data }}
-    <table id="stats" class="data">
-      <thead>
-        <tr><th class="number">Count<th>Value
-      </thead>
-      <tbody>
-        {{- range .Data }}
-        <tr><td class="count">{{ .Count }}<td class="extra">{{ .Field }}
+    <div class="with-menu">
+      {{- template "logs-menu" .Page }}
+      <div>
+        {{- if .Data }}
+        <table id="stats" class="data">
+          <thead>
+            <tr><th class="number">Count<th>Value
+          </thead>
+          <tbody>
+            {{- range .Data }}
+            <tr><td class="count">{{ .Count }}<td class="extra">{{ .Field }}
+            {{- end }}
+          </tbody>
+        </table>
+        {{- else }}
+        <p class="empty">Nothing has been logged yet.</p>
         {{- end }}
-      </tbody>
-    </table>
-    {{- else }}
-    <p class="empty">Nothing has been logged yet.</p>
-    {{- end }}
+      </div>
+    </div>
   </main>
 
   <script>

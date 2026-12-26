@@ -1,0 +1,26 @@
+{{ define "logs-menu" }}
+      <nav class="menu" aria-label="Logs">
+        <div>
+          <h2>SSH</h2>
+          <ul>
+            <li><a href="/logs/ssh" {{- if eq . "/logs/ssh" }} aria-current="page"{{ end }}>Attempts</a></li>
+            <li><a href="/logs/ssh/ip" {{- if eq . "/logs/ssh/ip" }} aria-current="page"{{ end }}>Source IPs</a></li>
+            <li><a href="/logs/ssh/username" {{- if eq . "/logs/ssh/username" }} aria-current="page"{{ end }}>Usernames</a></li>
+            <li><a href="/logs/ssh/password" {{- if eq . "/logs/ssh/password" }} aria-current="page"{{ end }}>Passwords</a></li>
+            <li><a href="/logs/ssh/client" {{- if eq . "/logs/ssh/client" }} aria-current="page"{{ end }}>Clients</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>HTTP</h2>
+          <ul>
+            <li><a href="/logs/http" {{- if eq . "/logs/http" }} aria-current="page"{{ end }}>Requests</a></li>
+            <li><a href="/logs/http/ip" {{- if eq . "/logs/http/ip" }} aria-current="page"{{ end }}>Source IPs</a></li>
+            <li><a href="/logs/http/useragent" {{- if eq . "/logs/http/useragent" }} aria-current="page"{{ end }}>User agents</a></li>
+            <li><a href="/logs/http/path" {{- if eq . "/logs/http/path" }} aria-current="page"{{ end }}>Paths</a></li>
+            <li><a href="/logs/http/query" {{- if eq . "/logs/http/query" }} aria-current="page"{{ end }}>Queries</a></li>
+            <li><a href="/logs/http/method" {{- if eq . "/logs/http/method" }} aria-current="page"{{ end }}>Methods</a></li>
+            <li><a href="/logs/http/host" {{- if eq . "/logs/http/host" }} aria-current="page"{{ end }}>Hosts</a></li>
+          </ul>
+        </div>
+      </nav>
+{{- end }}

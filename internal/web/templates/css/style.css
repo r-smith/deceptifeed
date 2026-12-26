@@ -53,7 +53,7 @@ body {
 }
 
 main,
-nav ul {
+header ul {
     margin: 0 auto;
     max-width: 70rem;
     padding: 0 2rem;
@@ -81,47 +81,47 @@ main {
 /* ========== */
 /* Navigation */
 /* ========== */
-nav {
+header {
     background: var(--bg);
     border-bottom: 1px solid var(--line);
 }
 
-nav ul {
+header ul {
     display: flex;
     gap: 0.25rem;
     list-style: none;
 }
 
-nav .logo {
+header .logo {
     align-items: center;
     display: flex;
     margin-right: 1.75rem;
 }
 
-nav .logo svg {
+header .logo svg {
     display: block;
     margin-top: 6px;
     width: 176px;
 }
 
-nav .logo a {
+header .logo a {
     transition: opacity 0.2s;
 }
 
-nav .logo a:hover {
+header .logo a:hover {
     opacity: 0.8;
 }
 
-nav .end {
+header .end {
     margin-left: auto;
 }
 
-nav form {
+header form {
     display: contents;
 }
 
-nav li:not(.logo) a,
-nav button {
+header li:not(.logo) a,
+header button {
     align-items: center;
     background: none;
     border: 0;
@@ -138,29 +138,29 @@ nav button {
     text-decoration: none;
 }
 
-nav li.selected a {
+header li.selected a {
     border-bottom-color: var(--accent);
     color: var(--text);
 }
 
-nav li:not(.logo) a:hover,
-nav button:hover {
+header li:not(.logo) a:hover,
+header button:hover {
     background: none;
     color: var(--highlight);
 }
 
-nav a:hover svg,
-nav button:hover svg {
+header a:hover svg,
+header button:hover svg {
     color: var(--text);
 }
 
-nav li:not(.logo) a:active,
-nav button:active {
+header li:not(.logo) a:active,
+header button:active {
     background: var(--bg-hover);
 }
 
-nav a:focus-visible,
-nav button:focus-visible {
+header a:focus-visible,
+header button:focus-visible {
     outline-offset: -4px;
 }
 
@@ -377,7 +377,7 @@ main th a:hover {
     padding-top: 0.08rem;
 }
 
-.data tbody tr:first-child td {
+.data tr:first-child td {
     padding-top: 0.5rem;
 }
 
@@ -507,6 +507,47 @@ main th a:hover {
 
 .state.failed::before {
     background: var(--red);
+}
+
+/* ==== */
+/* Logs */
+/* ==== */
+.with-menu {
+    display: grid;
+    gap: 2.5rem;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+}
+
+.with-menu .empty {
+    border-top: 0;
+}
+
+.menu h2 {
+    font-size: 0.9375rem;
+    margin: 0 0 0.35rem 0.8rem;
+}
+
+.menu ul {
+    list-style: none;
+    margin: 0 0 1.5rem 0;
+    padding: 0;
+}
+
+.menu a {
+    border-left: 3px solid var(--line);
+    color: var(--text-soft);
+    display: block;
+    padding: 0.22rem 0.7rem;
+    text-decoration: none;
+}
+
+.menu a:hover {
+    color: var(--highlight);
+}
+
+.menu a[aria-current] {
+    border-left-color: var(--accent);
+    color: var(--text);
 }
 
 /* ===== */
@@ -784,9 +825,54 @@ main.login {
 /* ============= */
 /* Small screens */
 /* ============= */
+@media (max-width: 1000px) {
+    /* The menu goes above the log, with one row for each type. */
+    .with-menu {
+        display: block;
+    }
+
+    .menu {
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 1rem;
+    }
+
+    .with-menu .empty {
+        padding-top: 0;
+    }
+
+    .menu div {
+        border-top: 1px solid var(--line);
+        display: flex;
+        padding: 0.35rem 0;
+    }
+
+    .menu h2 {
+        flex: none;
+        line-height: 1.6;
+        margin: 0;
+        padding: 0.2rem 0;
+        width: 3.25rem;
+    }
+
+    .menu ul {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 0;
+    }
+
+    .menu a {
+        border: 0;
+        padding: 0.2rem 0.6rem;
+    }
+
+    .menu a[aria-current] {
+        box-shadow: inset 0 -2px var(--accent);
+    }
+}
+
 @media (max-width: 860px) {
     main,
-    nav ul {
+    header ul {
         padding-left: 1.1rem;
         padding-right: 1.1rem;
     }
@@ -796,36 +882,36 @@ main.login {
     }
 
     /* The logo and Log out are on the first row, and the links on the second. */
-    nav ul {
+    header ul {
         display: grid;
         gap: 0;
         grid-template-columns: repeat(5, auto);
         justify-content: space-between;
     }
 
-    nav .logo {
+    header .logo {
         grid-column: 1 / 5;
         height: 3.25rem;
         margin: 0;
     }
 
-    nav .logout {
+    header .logout {
         grid-column: 5;
         grid-row: 1;
         justify-self: end;
     }
 
-    nav .end {
+    header .end {
         margin: 0;
     }
 
-    nav li:not(.logo) a,
-    nav button {
+    header li:not(.logo) a,
+    header button {
         height: 2.75rem;
         padding: 0 0.25rem;
     }
 
-    nav li:not(.logo, .logout) svg {
+    header li:not(.logo, .logout) svg {
         display: none;
     }
 
@@ -910,6 +996,16 @@ main.login {
         flex: 1 1 40%;
         padding: 0.05rem 0.25rem;
         width: auto;
+    }
+
+    .logs tr:first-child {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    .logs tr:first-child td,
+    .live tr:first-child td {
+        padding-top: 0.05rem;
     }
 
     .logs td.time,

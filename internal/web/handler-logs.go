@@ -22,7 +22,7 @@ const maxLogLine = 16 * 1024 * 1024
 // handleLogsMain serves a static page listing honeypot logs available for
 // viewing.
 func handleLogsMain(w http.ResponseWriter, r *http.Request) {
-	_ = parsedTemplates.ExecuteTemplate(w, "logs.html", "logs")
+	_ = parsedTemplates.ExecuteTemplate(w, "logs.html", nil)
 }
 
 // handleLogs directs the request to the appropriate log parser based on the
@@ -34,17 +34,17 @@ func (s *webServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 		case "":
 			s.handleLogHTTP(w)
 		case "ip":
-			s.displayStats(w, httpIPStats{})
+			s.displayStats(w, r.URL.Path, httpIPStats{})
 		case "useragent":
-			s.displayStats(w, httpUserAgentStats{})
+			s.displayStats(w, r.URL.Path, httpUserAgentStats{})
 		case "path":
-			s.displayStats(w, httpPathStats{})
+			s.displayStats(w, r.URL.Path, httpPathStats{})
 		case "query":
-			s.displayStats(w, httpQueryStats{})
+			s.displayStats(w, r.URL.Path, httpQueryStats{})
 		case "method":
-			s.displayStats(w, httpMethodStats{})
+			s.displayStats(w, r.URL.Path, httpMethodStats{})
 		case "host":
-			s.displayStats(w, httpHostStats{})
+			s.displayStats(w, r.URL.Path, httpHostStats{})
 		default:
 			handleNotFound(w, r)
 		}
@@ -53,13 +53,13 @@ func (s *webServer) handleLogs(w http.ResponseWriter, r *http.Request) {
 		case "":
 			s.handleLogSSH(w)
 		case "ip":
-			s.displayStats(w, sshIPStats{})
+			s.displayStats(w, r.URL.Path, sshIPStats{})
 		case "client":
-			s.displayStats(w, sshClientStats{})
+			s.displayStats(w, r.URL.Path, sshClientStats{})
 		case "username":
-			s.displayStats(w, sshUsernameStats{})
+			s.displayStats(w, r.URL.Path, sshUsernameStats{})
 		case "password":
-			s.displayStats(w, sshPasswordStats{})
+			s.displayStats(w, r.URL.Path, sshPasswordStats{})
 		default:
 			handleNotFound(w, r)
 		}
@@ -100,7 +100,7 @@ func (s *webServer) handleLogSSH(w http.ResponseWriter) {
 	const maxResults = 25_000
 	data := fetchEntries(reader, "ssh", func(e Log) string { return e.EventType }, maxResults)
 
-	_ = parsedTemplates.ExecuteTemplate(w, "logs-ssh.html", map[string]any{"Data": data, "NavData": "logs"})
+	_ = parsedTemplates.ExecuteTemplate(w, "logs-ssh.html", map[string]any{"Data": data, "Page": "/logs/ssh"})
 }
 
 // handleLogHTTP serves the HTTP honeypot logs as a web page. It opens the
@@ -128,7 +128,7 @@ func (s *webServer) handleLogHTTP(w http.ResponseWriter) {
 	const maxResults = 25_000
 	data := fetchEntries(reader, "http", func(e Log) string { return e.EventType }, maxResults)
 
-	_ = parsedTemplates.ExecuteTemplate(w, "logs-http.html", map[string]any{"Data": data, "NavData": "logs"})
+	_ = parsedTemplates.ExecuteTemplate(w, "logs-http.html", map[string]any{"Data": data, "Page": "/logs/http"})
 }
 
 // fetchEntries decodes the last N entries of a specific log type from r.
@@ -157,8 +157,8 @@ func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limi
 
 // displayStats handles the processing and rendering of statistics for a given
 // field. It reads honeypot log data, counts the occurrences of `field` and
-// displays the results.
-func (s *webServer) displayStats(w http.ResponseWriter, fc fieldCounter) {
+// displays the results. page is the path of the page, for the logs menu.
+func (s *webServer) displayStats(w http.ResponseWriter, page string, fc fieldCounter) {
 	l := logFiles{servers: s.cfg.Load().Servers}
 	reader, err := l.open()
 	if err != nil {
@@ -184,9 +184,9 @@ func (s *webServer) displayStats(w http.ResponseWriter, fc fieldCounter) {
 		w,
 		"logs-stats.html",
 		map[string]any{
-			"Data":    results,
-			"Header":  fc.title(),
-			"NavData": "logs",
+			"Data":   results,
+			"Header": fc.title(),
+			"Page":   page,
 		},
 	)
 }
@@ -248,7 +248,7 @@ type sshIPStats struct {
 }
 
 func (s sshIPStats) eventType() string { return s.EventType }
-func (sshIPStats) title() string       { return "Source IP" }
+func (sshIPStats) title() string       { return "SSH source IPs" }
 func (sshIPStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshIPStats) string { return e.SourceIP })
 }
@@ -262,7 +262,7 @@ type sshClientStats struct {
 }
 
 func (s sshClientStats) eventType() string { return s.EventType }
-func (sshClientStats) title() string       { return "SSH Client" }
+func (sshClientStats) title() string       { return "SSH clients" }
 func (sshClientStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshClientStats) string { return e.Details.Client })
 }
@@ -276,7 +276,7 @@ type sshUsernameStats struct {
 }
 
 func (s sshUsernameStats) eventType() string { return s.EventType }
-func (sshUsernameStats) title() string       { return "Username" }
+func (sshUsernameStats) title() string       { return "SSH usernames" }
 func (sshUsernameStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshUsernameStats) string { return e.Details.Username })
 }
@@ -290,7 +290,7 @@ type sshPasswordStats struct {
 }
 
 func (s sshPasswordStats) eventType() string { return s.EventType }
-func (sshPasswordStats) title() string       { return "Password" }
+func (sshPasswordStats) title() string       { return "SSH passwords" }
 func (sshPasswordStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshPasswordStats) string { return e.Details.Password })
 }
@@ -302,7 +302,7 @@ type httpIPStats struct {
 }
 
 func (h httpIPStats) eventType() string { return h.EventType }
-func (httpIPStats) title() string       { return "Source IP" }
+func (httpIPStats) title() string       { return "HTTP source IPs" }
 func (httpIPStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpIPStats) string { return e.SourceIP })
 }
@@ -316,7 +316,7 @@ type httpUserAgentStats struct {
 }
 
 func (h httpUserAgentStats) eventType() string { return h.EventType }
-func (httpUserAgentStats) title() string       { return "User-Agent" }
+func (httpUserAgentStats) title() string       { return "HTTP user agents" }
 func (httpUserAgentStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpUserAgentStats) string { return e.Details.UserAgent })
 }
@@ -330,7 +330,7 @@ type httpPathStats struct {
 }
 
 func (h httpPathStats) eventType() string { return h.EventType }
-func (httpPathStats) title() string       { return "Path" }
+func (httpPathStats) title() string       { return "HTTP paths" }
 func (httpPathStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpPathStats) string { return e.Details.Path })
 }
@@ -344,7 +344,7 @@ type httpQueryStats struct {
 }
 
 func (h httpQueryStats) eventType() string { return h.EventType }
-func (httpQueryStats) title() string       { return "Query String" }
+func (httpQueryStats) title() string       { return "HTTP queries" }
 func (httpQueryStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpQueryStats) string { return e.Details.Query })
 }
@@ -358,7 +358,7 @@ type httpMethodStats struct {
 }
 
 func (h httpMethodStats) eventType() string { return h.EventType }
-func (httpMethodStats) title() string       { return "HTTP Method" }
+func (httpMethodStats) title() string       { return "HTTP methods" }
 func (httpMethodStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpMethodStats) string { return e.Details.Method })
 }
@@ -372,7 +372,7 @@ type httpHostStats struct {
 }
 
 func (h httpHostStats) eventType() string { return h.EventType }
-func (httpHostStats) title() string       { return "Host Header" }
+func (httpHostStats) title() string       { return "HTTP hosts" }
 func (httpHostStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpHostStats) string { return e.Details.Host })
 }
