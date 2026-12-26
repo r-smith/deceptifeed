@@ -41,11 +41,18 @@
 
       <table class="server-info">
         <thead>
-          <tr><th class="cyan" colspan="2"><span style="text-transform: uppercase;">{{ .Type }}</span> Honeypot</th></tr>
+          <tr>
+            <th class="cyan" colspan="2">
+              {{- if $.C.FilePath }}
+              <a class="edit" href="/config/honeypot/{{ .Port }}">Edit</a>
+              {{- end }}
+              <span class="uppercase">{{ .Type }}</span> Honeypot
+            </th>
+          </tr>
           <tr><th class="gray" colspan="2">Port: <span class="orange">{{ .Port }}</span></th></tr>
         </thead>
         <tbody>
-          <tr><th>State</th><td>{{ if .Enabled }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
+          <tr><th>State</th><td>{{ if index $.Failed .Port }}<span class="red">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if .Enabled }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
 
           {{- if ne .Type.String "udp" }}
           <tr><th>Report Connections</th><td>{{ if .ReportConnections }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>

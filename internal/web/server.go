@@ -7,27 +7,36 @@ import (
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/certutil"
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
+	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/logmonitor"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 	"golang.org/x/net/websocket"
 )
 
 // webServer provides the web page handlers with access to the threatfeed, the
-// application configuration, and the web interface password.
+// honeypots, the application configuration, and the web interface password.
 type webServer struct {
-	cfg  *config.Config
-	db   *threatfeed.DB
-	auth *auth
+	db        *threatfeed.DB
+	auth      *auth
+	honeypots *honeypot.Manager
+
+	// cfg holds the current settings. It's replaced when settings are changed.
+	cfg atomic.Pointer[config.Config]
+
+	// saveMu allows only one change to the settings at a time.
+	saveMu sync.Mutex
 }
 
 // Start initializes and starts the threatfeed server. The server provides an
 // API to retrieve IP addresses observed interacting with the honeypot servers.
-func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor) {
+func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, honeypots *honeypot.Manager) {
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
 	rpt := db.Start()
 	if rpt == nil {
@@ -44,7 +53,8 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor) {
 	}
 
 	// Setup HTTP configuration and start the server.
-	web := &webServer{cfg: c, db: db, auth: pw}
+	web := &webServer{db: db, auth: pw, honeypots: honeypots}
+	web.cfg.Store(c)
 	srv := &http.Server{
 		Addr:         net.JoinHostPort("", strconv.Itoa(int(c.ThreatFeed.Port))),
 		Handler:      web.newHandler(rpt),
@@ -60,7 +70,7 @@ func (s *webServer) startServer(srv *http.Server, useTLS bool) {
 	// Start the listener.
 	l, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
-		console.Error(console.Feed, "Failed to start threatfeed on port %d: %v", s.cfg.ThreatFeed.Port, err)
+		console.Error(console.Feed, "Failed to start threatfeed on port %d: %v", s.cfg.Load().ThreatFeed.Port, err)
 		return
 	}
 
@@ -69,7 +79,7 @@ func (s *webServer) startServer(srv *http.Server, useTLS bool) {
 	if useTLS {
 		protocol = "https"
 		if err := s.configureTLS(srv); err != nil {
-			console.Error(console.Feed, "Failed to start threatfeed on port %d: Cert initialization failed: %v", s.cfg.ThreatFeed.Port, err)
+			console.Error(console.Feed, "Failed to start threatfeed on port %d: Cert initialization failed: %v", s.cfg.Load().ThreatFeed.Port, err)
 			return
 		}
 	}
@@ -77,7 +87,7 @@ func (s *webServer) startServer(srv *http.Server, useTLS bool) {
 	console.Info(
 		console.Feed,
 		"Threatfeed is active and listening on port %d (%s://%s:%d)",
-		s.cfg.ThreatFeed.Port, protocol, config.GetHostIP(), s.cfg.ThreatFeed.Port,
+		s.cfg.Load().ThreatFeed.Port, protocol, config.GetHostIP(), s.cfg.Load().ThreatFeed.Port,
 	)
 
 	// Start the server.
@@ -89,7 +99,7 @@ func (s *webServer) startServer(srv *http.Server, useTLS bool) {
 	}
 
 	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-		console.Error(console.Feed, "Threatfeed stopped on port %d: %v", s.cfg.ThreatFeed.Port, serveErr)
+		console.Error(console.Feed, "Threatfeed stopped on port %d: %v", s.cfg.Load().ThreatFeed.Port, serveErr)
 	}
 }
 
@@ -98,7 +108,7 @@ func (s *webServer) startServer(srv *http.Server, useTLS bool) {
 // missing, self-signed certificates are generated.
 func (s *webServer) configureTLS(srv *http.Server) error {
 	// Load existing certificate and key. Generate self-signed cert if missing.
-	cert, status, err := certutil.GetCertificate(s.cfg.ThreatFeed.CertPath, s.cfg.ThreatFeed.KeyPath)
+	cert, status, err := certutil.GetCertificate(s.cfg.Load().ThreatFeed.CertPath, s.cfg.Load().ThreatFeed.KeyPath)
 
 	if status == certutil.Generated {
 		console.Info(console.Feed, "Generated self-signed TLS certificate")
@@ -111,9 +121,9 @@ func (s *webServer) configureTLS(srv *http.Server) error {
 		} else {
 			return err
 		}
-	} else if status == certutil.Generated && s.cfg.ThreatFeed.CertPath != "" && s.cfg.ThreatFeed.KeyPath != "" {
-		console.Info(console.Feed, "Certificate saved to '%s'", s.cfg.ThreatFeed.CertPath)
-		console.Info(console.Feed, "Private key saved to '%s'", s.cfg.ThreatFeed.KeyPath)
+	} else if status == certutil.Generated && s.cfg.Load().ThreatFeed.CertPath != "" && s.cfg.Load().ThreatFeed.KeyPath != "" {
+		console.Info(console.Feed, "Certificate saved to '%s'", s.cfg.Load().ThreatFeed.CertPath)
+		console.Info(console.Feed, "Private key saved to '%s'", s.cfg.Load().ThreatFeed.KeyPath)
 	}
 
 	srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}}
@@ -137,6 +147,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /{$}", enforcePrivateIP(s.requireLogin(handleHome)))
 	mux.HandleFunc("GET /docs", enforcePrivateIP(s.requireLogin(handleDocs)))
 	mux.HandleFunc("GET /config", enforcePrivateIP(s.requireLogin(s.handleConfig)))
+	mux.HandleFunc("GET /config/honeypot/{port}", enforcePrivateIP(s.requireLogin(s.handleHoneypot)))
+	mux.HandleFunc("POST /config/honeypot/{port}", enforcePrivateIP(s.requireLogin(s.handleHoneypotSubmit)))
 	mux.HandleFunc("GET /live", enforcePrivateIP(s.requireLogin(handleLiveIndex)))
 	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(s.requireLogin(disableCache(s.handleHTML))))

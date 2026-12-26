@@ -1,14 +1,11 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"slices"
 	"syscall"
 
 	"github.com/r-smith/deceptifeed/internal/config"
@@ -107,22 +104,11 @@ func main() {
 		}
 	}
 
-	// Update config paths with the cleaned and absolute path representations.
-	if err := cfg.ResolvePaths(); err != nil {
-		console.Error(console.Main, "Failed to resolve paths: %v", err)
+	// Resolve paths and create missing directories.
+	if err := cfg.Init(); err != nil {
+		console.Error(console.Main, "Failed to initialize: %v", err)
 		return
 	}
-
-	// Ensure directories exist and create directory structure if missing.
-	if err := ensureDirs(&cfg); err != nil {
-		console.Error(console.Main, "Directory setup failed: %v", err)
-		return
-	}
-
-	// Sort servers by port number for consistent order when viewing config.
-	slices.SortFunc(cfg.Servers, func(a, b config.Server) int {
-		return cmp.Compare(a.Port, b.Port)
-	})
 
 	// Resolve the system's hostname for identification in logs.
 	config.InitHostname()
@@ -145,17 +131,18 @@ func run(ctx context.Context, cfg *config.Config) {
 	// Everything the honeypots log is also shown live in the web interface.
 	monitor := logmonitor.New()
 
+	honeypots := honeypot.NewManager(feed, monitor)
+
 	// Start the threatfeed.
 	feedStopped := make(chan struct{})
 	go func() {
 		defer close(feedStopped)
 		if cfg.ThreatFeed.Enabled {
-			web.Start(cfg, feed, monitor)
+			web.Start(cfg, feed, monitor, honeypots)
 		}
 	}()
 
 	// Start the honeypots. Errors are logged by the manager.
-	honeypots := honeypot.NewManager(feed, monitor)
 	_ = honeypots.Apply(cfg.Servers)
 
 	// Block until an interrupt signal is received. If no honeypots are running,
@@ -175,27 +162,4 @@ func run(ctx context.Context, cfg *config.Config) {
 
 	// Save any changes made since the last periodic save.
 	feed.Save()
-}
-
-// ensureDirs ensures the filesystem is ready by creating parent directories
-// for file paths defined in the configuration. It skips empty paths and
-// returns an error if a directory can't be created.
-func ensureDirs(cfg *config.Config) error {
-	for _, p := range cfg.ActivePaths() {
-		if *p == "" {
-			continue
-		}
-		dir := filepath.Dir(*p)
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("couldn't create '%v': %w", dir, err)
-		}
-		info, err := os.Stat(dir)
-		if err != nil {
-			return fmt.Errorf("couldn't access '%v': %w", dir, err)
-		}
-		if !info.IsDir() {
-			return fmt.Errorf("path '%v' is not a directory", dir)
-		}
-	}
-	return nil
 }

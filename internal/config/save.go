@@ -8,42 +8,49 @@ import (
 	"os"
 )
 
-// Save writes the settings to the configuration file. The settings are
-// validated first, and nothing is written if they're invalid. The first time a
-// file is saved, the original is kept with a .bak extension.
+// Save writes the settings to the configuration file and returns a Config
+// that's ready to use. The settings are validated first, and nothing is written
+// if they're invalid. The first time a file is saved, the original is kept with
+// a .bak extension.
 //
 // Save is meant for a Config returned by Read. A Config returned by Load
 // includes defaults that would be written to the file.
-func (c *Config) Save() error {
+func (c *Config) Save() (*Config, error) {
 	data, err := c.encode()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	// Validate a copy, since Prepare changes the settings.
-	var check Config
-	if err := xml.Unmarshal(data, &check); err != nil {
-		return err
+	// Validate a copy, since Prepare and Init change the settings.
+	ready := &Config{FilePath: c.FilePath}
+	if err := xml.Unmarshal(data, ready); err != nil {
+		return nil, err
 	}
-	if err := check.Prepare(); err != nil {
-		return err
+	if err := ready.Prepare(); err != nil {
+		return nil, err
+	}
+	if err := ready.Init(); err != nil {
+		return nil, err
 	}
 
 	info, err := os.Stat(c.FilePath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := backup(c.FilePath, info.Mode()); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Write to a temporary file, then replace the original.
 	tmpFile := c.FilePath + ".tmp"
 	defer os.Remove(tmpFile)
 	if err := os.WriteFile(tmpFile, data, info.Mode()); err != nil {
-		return err
+		return nil, err
 	}
-	return os.Rename(tmpFile, c.FilePath)
+	if err := os.Rename(tmpFile, c.FilePath); err != nil {
+		return nil, err
+	}
+	return ready, nil
 }
 
 // encode returns the settings as XML.

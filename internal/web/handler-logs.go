@@ -79,7 +79,7 @@ func displayLogErrorPage(w http.ResponseWriter, err error) {
 // honeypot log files, parses the data to JSON, and passes the result to an
 // HTML template for rendering.
 func (s *webServer) handleLogSSH(w http.ResponseWriter) {
-	l := logFiles{servers: s.cfg.Servers}
+	l := logFiles{servers: s.cfg.Load().Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)
@@ -107,7 +107,7 @@ func (s *webServer) handleLogSSH(w http.ResponseWriter) {
 // honeypot log files, parses the data to JSON, and passes the result to an
 // HTML template for rendering.
 func (s *webServer) handleLogHTTP(w http.ResponseWriter) {
-	l := logFiles{servers: s.cfg.Servers}
+	l := logFiles{servers: s.cfg.Load().Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)
@@ -159,7 +159,7 @@ func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limi
 // field. It reads honeypot log data, counts the occurrences of `field` and
 // displays the results.
 func (s *webServer) displayStats(w http.ResponseWriter, fc fieldCounter) {
-	l := logFiles{servers: s.cfg.Servers}
+	l := logFiles{servers: s.cfg.Load().Servers}
 	reader, err := l.open()
 	if err != nil {
 		displayLogErrorPage(w, err)

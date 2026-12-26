@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,7 +17,7 @@ func saveTestFile(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cfg.Save(); err != nil {
+	if _, err := cfg.Save(); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -34,7 +35,10 @@ func TestSaveIncludedConfigs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		path := filepath.Join(t.TempDir(), "config.xml")
+		// Use a temporary directory, since saving creates missing directories.
+		dir := t.TempDir()
+		original = bytes.ReplaceAll(original, []byte("/opt/deceptifeed"), []byte(filepath.ToSlash(dir)))
+		path := filepath.Join(dir, "config.xml")
 		if err := os.WriteFile(path, original, 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +120,7 @@ func TestSaveInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Servers[0].Port = cfg.ThreatFeed.Port
-	if err := cfg.Save(); err == nil {
+	if _, err := cfg.Save(); err == nil {
 		t.Error("got no error for a duplicate port")
 	}
 	if after, _ := os.ReadFile(loaded.FilePath); string(after) != string(original) {

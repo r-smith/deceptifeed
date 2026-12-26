@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -29,7 +30,7 @@ func submitSetup(s *webServer, password string, confirm string) *httptest.Respon
 func TestSetup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), authFileName)
 	a := newAuth(path)
-	s := &webServer{cfg: &config.Config{}, auth: a}
+	s := &webServer{auth: a}
 	const password = "correct horse battery"
 
 	rejected := []struct {
@@ -118,7 +119,7 @@ func TestLogin(t *testing.T) {
 
 func testLogin(t *testing.T) {
 	a := newAuth(filepath.Join(t.TempDir(), authFileName))
-	s := &webServer{cfg: &config.Config{}, auth: a}
+	s := &webServer{auth: a}
 	const password = "correct horse battery"
 
 	// Nobody can log in before a password is set.
@@ -200,10 +201,11 @@ func TestSessionExpires(t *testing.T) {
 // TestRequireLogin verifies the web interface needs a login and the feeds don't.
 func TestRequireLogin(t *testing.T) {
 	s := &webServer{
-		cfg:  &config.Config{},
-		db:   threatfeed.NewDB(config.ThreatFeed{}),
-		auth: newAuth(filepath.Join(t.TempDir(), authFileName)),
+		db:        threatfeed.NewDB(config.ThreatFeed{}),
+		auth:      newAuth(filepath.Join(t.TempDir(), authFileName)),
+		honeypots: honeypot.NewManager(nil, nil),
 	}
+	s.cfg.Store(&config.Config{})
 	handler := s.newHandler(nil)
 	session := &http.Cookie{Name: sessionCookie, Value: s.auth.newSession()}
 
@@ -219,7 +221,7 @@ func TestRequireLogin(t *testing.T) {
 		return w.Code, w.Header().Get("Location")
 	}
 
-	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config"} {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config", "/config/honeypot/22"} {
 		if code, location := get(path, nil); code != http.StatusSeeOther || location != "/login" {
 			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
 		}

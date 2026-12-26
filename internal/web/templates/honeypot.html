@@ -1,0 +1,96 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" .NavData }}
+  </header>
+  <main>
+    <article>
+      {{- $type := .S.Type.String }}
+      {{- $isHTTP := or (eq $type "http") (eq $type "https") }}
+      <h2><span class="uppercase">{{ $type }}</span> Honeypot</h2>
+      {{- if .Error }}
+      <p class="form-error" role="alert">{{ .Error }}</p>
+      {{- end }}
+      <form class="settings" method="post" action="/config/honeypot/{{ .Port }}">
+        <label class="check"><input name="enabled" type="checkbox" {{- if .S.Enabled }} checked{{ end }}> Enabled</label>
+
+        <label for="port">Port</label>
+        <input id="port" name="port" type="number" min="1" max="65535" value="{{ .S.Port }}" required>
+
+        {{- if ne $type "udp" }}
+
+        <h3>Threat Feed</h3>
+        <p class="form-hint">Add an IP address to the threat feed when it:</p>
+        <label class="check"><input name="reportConnections" type="checkbox" {{- if .S.ReportConnections }} checked{{ end }}> Connects to this honeypot</label>
+        <label class="check"><input name="reportInteractions" type="checkbox" {{- if .S.ReportInteractions }} checked{{ end }}> Interacts with this honeypot</label>
+        {{- end }}
+
+        <h3>Logging</h3>
+        {{- if ne $type "udp" }}
+        <label class="check"><input name="logConnections" type="checkbox" {{- if .S.LogConnections }} checked{{ end }}> Log connections</label>
+        {{- end }}
+        <label class="check"><input name="logInteractions" type="checkbox" {{- if .S.LogInteractions }} checked{{ end }}> Log interactions</label>
+
+        <label for="logPath">Log file</label>
+        <input id="logPath" name="logPath" type="text" value="{{ .S.LogPath }}" placeholder="{{ .DefaultLogPath }}">
+
+        {{- if ne $type "udp" }}
+
+        <h3>Connections</h3>
+        <label for="sessionTimeout">Session timeout, in seconds</label>
+        <input id="sessionTimeout" name="sessionTimeout" type="number" min="{{ if eq $type "tcp" }}0{{ else }}1{{ end }}" max="60" {{- if ge .S.SessionTimeout 0 }} value="{{ .S.SessionTimeout }}"{{ end }} placeholder="{{ .DefaultTimeout }}">
+
+        <label class="check"><input name="useProxyProtocol" type="checkbox" {{- if .S.UseProxyProtocol }} checked{{ end }}> Use Proxy Protocol</label>
+        {{- if $isHTTP }}
+
+        <label for="sourceIpHeader">Source IP header</label>
+        <input id="sourceIpHeader" name="sourceIpHeader" type="text" value="{{ .S.SourceIPHeader }}" aria-describedby="sourceIpHeader-hint">
+        <p id="sourceIpHeader-hint" class="form-hint">Only for honeypots behind a proxy. Example: X-Forwarded-For</p>
+        {{- end }}
+
+        <h3>Responses</h3>
+        {{- if or (eq $type "ssh") (eq $type "tcp") }}
+        <label for="banner">Banner</label>
+        <input id="banner" name="banner" type="text" value="{{ .S.Banner }}" {{- if eq $type "ssh" }} placeholder="{{ .DefaultBanner }}"{{ else }} aria-describedby="banner-hint"{{ end }}>
+        {{- if eq $type "tcp" }}
+        <p id="banner-hint" class="form-hint">Use \n for a new line.</p>
+        {{- end }}
+        {{- end }}
+        {{- if $isHTTP }}
+        <label for="homePagePath">Home page</label>
+        <input id="homePagePath" name="homePagePath" type="text" value="{{ .S.HomePagePath }}" aria-describedby="homePagePath-hint">
+        <p id="homePagePath-hint" class="form-hint">Path to an HTML file or a folder.</p>
+
+        <label for="errorPagePath">Error page</label>
+        <input id="errorPagePath" name="errorPagePath" type="text" value="{{ .S.ErrorPagePath }}" aria-describedby="errorPagePath-hint">
+        <p id="errorPagePath-hint" class="form-hint">Path to an HTML file.</p>
+
+        <label for="errorCode">Error code</label>
+        <input id="errorCode" name="errorCode" type="number" min="200" max="599" {{- if .S.ErrorCode }} value="{{ .S.ErrorCode }}"{{ end }} placeholder="{{ .DefaultErrorCode }}">
+
+        <label for="headers">Headers</label>
+        <textarea id="headers" name="headers" rows="4" placeholder="Server: nginx" aria-describedby="headers-hint">{{ range .S.Headers }}{{ . }}
+{{ end }}</textarea>
+        <p id="headers-hint" class="form-hint">One per line.</p>
+        {{- end }}
+        {{- if eq $type "https" }}
+
+        <label for="certPath">Certificate file</label>
+        <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}">
+        {{- end }}
+        {{- if or (eq $type "https") (eq $type "ssh") }}
+
+        <label for="keyPath">Private key file</label>
+        <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}">
+        {{- end }}
+        {{- end }}
+
+        <div class="form-actions">
+          <button type="submit">Save</button>
+          <a href="/config">Cancel</a>
+        </div>
+      </form>
+    </article>
+  </main>
+</body>
+</html>

@@ -312,10 +312,11 @@ func handleCSS(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
 		C       *config.Config
+		Failed  map[uint16]error
 		Version string
 		NavData string
 	}
-	d := templateData{C: s.cfg, Version: config.Version, NavData: "config"}
+	d := templateData{C: s.cfg.Load(), Failed: s.honeypots.Failed(), Version: config.Version, NavData: "config"}
 	_ = parsedTemplates.ExecuteTemplate(w, "config.html", d)
 }
 

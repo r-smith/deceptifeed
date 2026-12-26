@@ -409,7 +409,8 @@ label {
     margin: 1.75rem 0 0.5rem 0;
 }
 
-input {
+input,
+textarea {
     background-color: var(--bg-inset);
     border: 1px solid var(--border-strong);
     border-radius: 6px;
@@ -421,7 +422,8 @@ input {
     width: 100%;
 }
 
-input:focus {
+input:focus,
+textarea:focus {
     border-color: var(--accent);
     outline: 1px solid var(--accent);
 }
@@ -452,7 +454,7 @@ p.form-hint {
     margin: 0.5rem 0 0 0;
 }
 
-.form-page p.form-error {
+main p.form-error {
     border: 1px solid var(--error);
     border-radius: 6px;
     color: var(--text);
@@ -460,6 +462,64 @@ p.form-hint {
     line-height: 1.5rem;
     margin: 1.5rem 0 0 0;
     padding: 0.65rem 0.9rem;
+}
+
+/* Settings forms */
+.settings h3 {
+    border-top: 1px solid var(--border);
+    margin: 2.5rem 0 0 0;
+    padding-top: 1.75rem;
+}
+
+.settings input:not([type="checkbox"]),
+.settings textarea {
+    max-width: 32rem;
+}
+
+.settings input[type="number"] {
+    max-width: 8rem;
+}
+
+.settings textarea {
+    display: block;
+    line-height: 1.5rem;
+    resize: vertical;
+}
+
+::placeholder {
+    color: var(--text-dim);
+}
+
+label.check {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    gap: 0.6rem;
+    margin: 1.1rem 0 0 0;
+    width: fit-content;
+}
+
+.check input {
+    accent-color: var(--accent);
+    flex: none;
+    height: 1.1rem;
+    margin: 0;
+    width: 1.1rem;
+}
+
+.form-actions {
+    align-items: center;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 2.5rem;
+    padding-top: 1.75rem;
+}
+
+.form-actions button {
+    margin-top: 0;
+    padding: 0.65rem 2.25rem;
+    width: auto;
 }
 
 /* ==== */
@@ -507,6 +567,10 @@ figcaption {
 /* =========== */
 /* Text Colors */
 /* =========== */
+.uppercase {
+    text-transform: uppercase;
+}
+
 .green {
     color: #5c5;
 }
@@ -657,6 +721,13 @@ table.server-info {
     padding-right: 1rem;
     white-space: nowrap;
     width: 13rem;
+}
+
+.server-info a.edit {
+    color: var(--light-blue);
+    float: right;
+    font-size: 1rem;
+    font-weight: normal;
 }
 
 table.config-info {

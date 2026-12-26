@@ -1,0 +1,135 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/honeypot"
+	"github.com/r-smith/deceptifeed/internal/logmonitor"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
+)
+
+// newConfigServer returns a webServer that uses a configuration file with two
+// disabled honeypots.
+func newConfigServer(t *testing.T) *webServer {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "config.xml")
+	const text = `<config>
+  <threatFeed><port>9000</port></threatFeed>
+  <honeypotServers>
+    <server type="http"><port>8080</port><rules><include target="path">^/admin</include></rules></server>
+    <server type="tcp"><port>2323</port><prompts><prompt log="user">login: </prompt></prompts></server>
+  </honeypotServers>
+</config>`
+	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := &webServer{honeypots: honeypot.NewManager(threatfeed.NewDB(cfg.ThreatFeed), logmonitor.New())}
+	t.Cleanup(s.honeypots.StopAll)
+	s.cfg.Store(cfg)
+	return s
+}
+
+// submitHoneypot sends the form for the honeypot on the given port.
+func submitHoneypot(s *webServer, port string, form url.Values) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, "/config/honeypot/"+port, strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.SetPathValue("port", port)
+	w := httptest.NewRecorder()
+	s.handleHoneypotSubmit(w, r)
+	return w
+}
+
+// TestChangeHoneypot verifies that submitted settings are saved, and that
+// settings that aren't in the form are kept.
+func TestChangeHoneypot(t *testing.T) {
+	s := newConfigServer(t)
+	w := submitHoneypot(s, "8080", url.Values{
+		"port":            {"8081"},
+		"logInteractions": {"on"},
+		"sessionTimeout":  {""},
+		"errorCode":       {"403"},
+		"headers":         {"Server: nginx\r\n\r\nX-Test: a: b\r\n"},
+	})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+
+	saved, err := config.Load(s.cfg.Load().FilePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, cfg := range map[string]*config.Config{"saved": saved, "current": s.cfg.Load()} {
+		srv, err := findHoneypot(cfg, "8081")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !srv.LogInteractions || srv.LogConnections || srv.ErrorCode != 403 {
+			t.Errorf("%s: wrong settings: %+v", name, srv)
+		}
+		if srv.SessionTimeout != config.DefaultSessionTimeoutHTTP {
+			t.Errorf("%s: got timeout %d, want the default", name, srv.SessionTimeout)
+		}
+		if len(srv.Headers) != 2 || srv.CustomHeaders["X-Test"] != "a: b" {
+			t.Errorf("%s: wrong headers: %q", name, srv.Headers)
+		}
+		if len(srv.Rules.Include) != 1 {
+			t.Errorf("%s: the rules weren't kept", name)
+		}
+		if other, err := findHoneypot(cfg, "2323"); err != nil || len(other.Prompts) != 1 {
+			t.Errorf("%s: the other honeypot changed", name)
+		}
+	}
+}
+
+// TestChangeHoneypotErrors verifies that problems are shown in the form and
+// nothing is saved.
+func TestChangeHoneypotErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		port string
+		form url.Values
+		want string
+	}{
+		{"no port", "8080", url.Values{}, "between 1 and 65535"},
+		{"port too high", "8080", url.Values{"port": {"65536"}}, "between 1 and 65535"},
+		{"threat feed port", "8080", url.Values{"port": {"9000"}}, "used by the threat feed"},
+		{"another honeypot's port", "8080", url.Values{"port": {"2323"}}, "used by another honeypot"},
+		{"timeout too high", "8080", url.Values{"port": {"8080"}, "sessionTimeout": {"61"}}, "between 1 and 60"},
+		{"negative timeout", "2323", url.Values{"port": {"2323"}, "sessionTimeout": {"-1"}}, "between 0 and 60"},
+		{"error code", "8080", url.Values{"port": {"8080"}, "errorCode": {"99"}}, "between 200 and 599"},
+		{"header", "8080", url.Values{"port": {"8080"}, "headers": {"nginx"}}, "must be a name and a value"},
+		{"two proxy settings", "8080", url.Values{"port": {"8080"}, "useProxyProtocol": {"on"}, "sourceIpHeader": {"X-Real-IP"}}, "not both"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newConfigServer(t)
+			path := s.cfg.Load().FilePath
+			before, _ := os.ReadFile(path)
+
+			w := submitHoneypot(s, tt.port, tt.form)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), tt.want) {
+				t.Errorf("got status %d without %q", w.Code, tt.want)
+			}
+			if after, _ := os.ReadFile(path); string(after) != string(before) {
+				t.Error("the file was changed")
+			}
+		})
+	}
+
+	if w := submitHoneypot(newConfigServer(t), "1234", url.Values{"port": {"1234"}}); w.Code != http.StatusNotFound {
+		t.Errorf("got status %d for a honeypot that doesn't exist, want %d", w.Code, http.StatusNotFound)
+	}
+}

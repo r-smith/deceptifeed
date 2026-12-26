@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -187,6 +189,21 @@ func (c *Config) Prepare() error {
 	return errors.Join(errs...)
 }
 
+// Init gets the settings ready to use. It resolves paths, creates missing
+// directories, and sorts the honeypots by port number.
+func (c *Config) Init() error {
+	if err := c.ResolvePaths(); err != nil {
+		return err
+	}
+	if err := c.ensureDirs(); err != nil {
+		return err
+	}
+	slices.SortFunc(c.Servers, func(a, b Server) int {
+		return cmp.Compare(a.Port, b.Port)
+	})
+	return nil
+}
+
 // ResolvePaths updates all config paths with the cleaned and absolute
 // representation of the path. Disabled components and empty paths are skipped.
 func (c *Config) ResolvePaths() error {
@@ -204,6 +221,29 @@ func (c *Config) ResolvePaths() error {
 		*p = abs
 	}
 
+	return nil
+}
+
+// ensureDirs ensures the filesystem is ready by creating parent directories
+// for file paths defined in the configuration. It skips empty paths and
+// returns an error if a directory can't be created.
+func (c *Config) ensureDirs() error {
+	for _, p := range c.ActivePaths() {
+		if *p == "" {
+			continue
+		}
+		dir := filepath.Dir(*p)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return fmt.Errorf("couldn't create '%v': %w", dir, err)
+		}
+		info, err := os.Stat(dir)
+		if err != nil {
+			return fmt.Errorf("couldn't access '%v': %w", dir, err)
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("path '%v' is not a directory", dir)
+		}
+	}
 	return nil
 }
 

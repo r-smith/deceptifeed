@@ -1,0 +1,245 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/console"
+)
+
+// honeypotPage holds the data for the honeypot settings template.
+type honeypotPage struct {
+	NavData string
+	Error   string
+
+	// Port identifies the honeypot being changed. It's the port number before
+	// any changes.
+	Port string
+
+	// S holds the settings shown in the form.
+	S config.Server
+
+	// These are shown for settings that aren't set.
+	DefaultLogPath   string
+	DefaultBanner    string
+	DefaultTimeout   int
+	DefaultErrorCode int
+}
+
+// formError is a problem with a submitted form that the user needs to fix.
+type formError string
+
+func (e formError) Error() string { return string(e) }
+
+// errHoneypotNotFound is returned when there's no honeypot on the given port.
+var errHoneypotNotFound = errors.New("honeypot not found")
+
+// findHoneypot returns the honeypot with the given port number.
+func findHoneypot(cfg *config.Config, port string) (*config.Server, error) {
+	i := slices.IndexFunc(cfg.Servers, func(srv config.Server) bool {
+		return strconv.Itoa(int(srv.Port)) == port
+	})
+	if i < 0 {
+		return nil, errHoneypotNotFound
+	}
+	return &cfg.Servers[i], nil
+}
+
+// handleHoneypot serves the page for changing a honeypot's settings.
+func (s *webServer) handleHoneypot(w http.ResponseWriter, r *http.Request) {
+	cfg, err := config.Read(s.cfg.Load().FilePath)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Couldn't read the configuration file: %v", err), http.StatusInternalServerError)
+		return
+	}
+	srv, err := findHoneypot(cfg, r.PathValue("port"))
+	if err != nil {
+		handleNotFound(w, r)
+		return
+	}
+	s.showHoneypot(w, r, *srv, nil)
+}
+
+// handleHoneypotSubmit saves a honeypot's settings and applies them. It returns
+// to the Config page, or shows the form again with an error.
+func (s *webServer) handleHoneypotSubmit(w http.ResponseWriter, r *http.Request) {
+	var submitted config.Server
+
+	err := s.changeConfig(func(cfg *config.Config) error {
+		srv, err := findHoneypot(cfg, r.PathValue("port"))
+		if err != nil {
+			return err
+		}
+		err = parseHoneypot(r, srv)
+		submitted = *srv
+		if err != nil {
+			return err
+		}
+		return checkPort(cfg, srv)
+	})
+	if errors.Is(err, errHoneypotNotFound) {
+		handleNotFound(w, r)
+		return
+	}
+	if err != nil {
+		s.showHoneypot(w, r, submitted, err)
+		return
+	}
+	http.Redirect(w, r, "/config", http.StatusSeeOther)
+}
+
+// showHoneypot displays the form with the given settings. If formErr is set,
+// it's shown above the form.
+func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv config.Server, formErr error) {
+	d := honeypotPage{
+		NavData:          "config",
+		Port:             r.PathValue("port"),
+		S:                srv,
+		DefaultLogPath:   s.cfg.Load().LogPath,
+		DefaultBanner:    config.DefaultBannerSSH,
+		DefaultTimeout:   config.DefaultSessionTimeout,
+		DefaultErrorCode: config.DefaultHTTPErrorCode,
+	}
+	if srv.Type == config.HTTP || srv.Type == config.HTTPS {
+		d.DefaultTimeout = config.DefaultSessionTimeoutHTTP
+	}
+	if formErr != nil {
+		d.Error = formErr.Error()
+		if _, ok := errors.AsType[formError](formErr); !ok {
+			d.Error = fmt.Sprintf("The settings couldn't be saved: %v", formErr)
+		}
+		w.WriteHeader(http.StatusBadRequest)
+	}
+	_ = parsedTemplates.ExecuteTemplate(w, "honeypot.html", d)
+}
+
+// changeConfig changes the settings, saves them to the configuration file, and
+// applies them to the honeypots. Nothing changes if it returns an error.
+func (s *webServer) changeConfig(change func(*config.Config) error) error {
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
+
+	cfg, err := config.Read(s.cfg.Load().FilePath)
+	if err != nil {
+		return err
+	}
+	if err := change(cfg); err != nil {
+		return err
+	}
+	ready, err := cfg.Save()
+	if err != nil {
+		return err
+	}
+	console.Info(console.Cfg, "Settings saved to '%s'", cfg.FilePath)
+	s.cfg.Store(ready)
+
+	// Honeypots that can't start are shown on the Config page.
+	_ = s.honeypots.Apply(ready.Servers)
+	return nil
+}
+
+// checkPort returns an error if something else uses the honeypot's port.
+func checkPort(cfg *config.Config, srv *config.Server) error {
+	if srv.Port == cfg.ThreatFeed.Port {
+		return formError(fmt.Sprintf("Port %d is used by the threat feed.", srv.Port))
+	}
+	for i := range cfg.Servers {
+		if other := &cfg.Servers[i]; other != srv && other.Port == srv.Port {
+			return formError(fmt.Sprintf("Port %d is used by another honeypot.", srv.Port))
+		}
+	}
+	return nil
+}
+
+// parseHoneypot updates a honeypot's settings with the submitted form. Settings
+// that aren't in the form are left alone.
+func parseHoneypot(r *http.Request, srv *config.Server) error {
+	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
+	checked := func(name string) bool { return r.PostFormValue(name) != "" }
+
+	// All honeypots.
+	srv.Enabled = checked("enabled")
+	srv.LogInteractions = checked("logInteractions")
+	srv.LogPath = text("logPath")
+
+	// All except UDP.
+	if srv.Type != config.UDP {
+		srv.LogConnections = checked("logConnections")
+		srv.ReportConnections = checked("reportConnections")
+		srv.ReportInteractions = checked("reportInteractions")
+		srv.UseProxyProtocol = checked("useProxyProtocol")
+	}
+
+	isHTTP := srv.Type == config.HTTP || srv.Type == config.HTTPS
+	if isHTTP {
+		srv.SourceIPHeader = text("sourceIpHeader")
+		srv.HomePagePath = text("homePagePath")
+		srv.ErrorPagePath = text("errorPagePath")
+		srv.Headers = nil
+		for line := range strings.Lines(r.PostFormValue("headers")) {
+			if line = strings.TrimSpace(line); line != "" {
+				srv.Headers = append(srv.Headers, line)
+			}
+		}
+	}
+	if srv.Type == config.HTTPS {
+		srv.CertPath = text("certPath")
+	}
+	if srv.Type == config.HTTPS || srv.Type == config.SSH {
+		srv.KeyPath = text("keyPath")
+	}
+	if srv.Type == config.SSH || srv.Type == config.TCP {
+		srv.Banner = r.PostFormValue("banner")
+	}
+
+	// Check the values after setting them, so the form keeps what was entered.
+	port, err := strconv.ParseUint(text("port"), 10, 16)
+	if err != nil || port == 0 {
+		return formError("The port must be between 1 and 65535.")
+	}
+	srv.Port = uint16(port)
+
+	if srv.Type != config.UDP {
+		minTimeout := 1
+		if srv.Type == config.TCP {
+			minTimeout = 0
+		}
+		srv.SessionTimeout, err = parseNumber(text("sessionTimeout"), minTimeout, 60, -1)
+		if err != nil {
+			return formError(fmt.Sprintf("The session timeout %v.", err))
+		}
+	}
+	if isHTTP {
+		srv.ErrorCode, err = parseNumber(text("errorCode"), 200, 599, 0)
+		if err != nil {
+			return formError(fmt.Sprintf("The error code %v.", err))
+		}
+		if srv.UseProxyProtocol && srv.SourceIPHeader != "" {
+			return formError("Use either Proxy Protocol or a source IP header, not both.")
+		}
+		for _, header := range srv.Headers {
+			if name, _, ok := strings.Cut(header, ":"); !ok || strings.TrimSpace(name) == "" {
+				return formError(fmt.Sprintf("The header %q must be a name and a value, such as \"Server: nginx\".", header))
+			}
+		}
+	}
+	return nil
+}
+
+// parseNumber converts a form value to a number within the given range. It
+// returns unset if the value is blank.
+func parseNumber(value string, low int, high int, unset int) (int, error) {
+	if value == "" {
+		return unset, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < low || n > high {
+		return unset, fmt.Errorf("must be between %d and %d", low, high)
+	}
+	return n, nil
+}

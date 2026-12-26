@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"reflect"
 	"sync"
 
@@ -29,6 +30,9 @@ type Manager struct {
 
 	// running stores the running honeypots by port number.
 	running map[uint16]runningHoneypot
+
+	// failed stores why honeypots couldn't start, by port number.
+	failed map[uint16]error
 }
 
 // runningHoneypot is a honeypot that was started with the given settings.
@@ -45,6 +49,7 @@ func NewManager(feed *threatfeed.DB, monitor *logmonitor.Monitor) *Manager {
 		feed:    feed,
 		logs:    logs{monitor: monitor, loggers: make(map[string]*slog.Logger)},
 		running: make(map[uint16]runningHoneypot),
+		failed:  make(map[uint16]error),
 	}
 }
 
@@ -72,6 +77,7 @@ func (m *Manager) Apply(servers []config.Server) error {
 		}
 	}
 
+	clear(m.failed)
 	var errs []error
 	for _, srv := range servers {
 		if _, ok := m.running[srv.Port]; ok || !srv.Enabled {
@@ -80,6 +86,7 @@ func (m *Manager) Apply(servers []config.Server) error {
 		h, err := m.start(srv)
 		if err != nil {
 			console.Error(component(srv.Type), "Failed to start honeypot on port %d: %v", srv.Port, err)
+			m.failed[srv.Port] = err
 			errs = append(errs, fmt.Errorf("couldn't start honeypot on port %d: %w", srv.Port, err))
 			continue
 		}
@@ -115,6 +122,13 @@ func (m *Manager) Count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.running)
+}
+
+// Failed returns why honeypots couldn't start, by port number.
+func (m *Manager) Failed() map[uint16]error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.failed)
 }
 
 // StopAll stops all running honeypots and closes their log files.
