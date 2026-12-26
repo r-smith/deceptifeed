@@ -68,6 +68,7 @@ nav li {
 nav li:last-child {
     margin-left: auto;
     margin-right: 0;
+    white-space: nowrap;
 }
 
 a.logo {
@@ -842,15 +843,28 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ============= */
 /* Media Queries */
 /* ============= */
-@media (max-width: 900px) {
-    li.logo {
-        float: none;
+@media (max-width: 960px) {
+    /* The logo, Config, and Log out share the first row. */
+    nav ul {
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 0 1rem;
+    }
+
+    nav li.logo {
+        flex: 1 0 calc(100% - 7rem);
+        margin-right: 0;
         text-align: left;
     }
 
-    nav ul {
-        display: block;
-        padding: 0 1rem;
+    nav li:last-child {
+        order: 1;
+    }
+
+    /* The other links go on the second row. */
+    nav li:not(.logo, :last-child) {
+        margin-right: 2.5rem;
+        order: 2;
     }
 
     nav a,
@@ -858,14 +872,6 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
         border-radius: 5px;
         margin: 0.325rem 0;
         padding: 0.3rem 0.5rem;
-    }
-
-    nav li:not(:last-child) {
-        margin-right: 2.5rem;
-    }
-
-    nav li:last-child {
-        float: right;
     }
 }
 
@@ -953,37 +959,16 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 }
 
 @media (max-width: 600px) {
-    .visually-hidden { 
-        border: unset;
-        clip: unset;
-        clip: unset;
-        clip-path: unset;
-        height: unset;
-        margin: unset;
-        margin-left: 0.4rem;
-        overflow: unset;
-        padding: unset;
-        position: unset !important;
-        white-space: unset;
-        width: unset;
+    nav ul {
+        justify-content: space-between;
     }
 
-    nav li {
-        float: none;
-        text-align: left;
+    nav li:not(.logo, :last-child) {
+        margin-right: 0;
     }
 
-    nav li:last-child {
-        float: none;
-    }
-
-    nav form {
-        display: block;
-    }
-
-    nav a,
-    nav button {
-        display: inline-flex;
+    nav li:not(.logo, :last-child) a {
+        padding-right: 0;
     }
 
     .webfeed td,
