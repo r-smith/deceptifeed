@@ -5,12 +5,8 @@
   </header>
 
   <main>
-    <article>
-      <h1 class="error">Error opening log files</h1>
-      {{- if .Error }}
-      <p class="error">{{ .Error }}</p>
-      {{- end }}
-    </article>
+    <div class="title"><h1>Logs</h1></div>
+    <p class="form-error" role="alert">Couldn't open the log files{{ if .Error }}: {{ .Error }}{{ end }}</p>
   </main>
 </body>
 </html>

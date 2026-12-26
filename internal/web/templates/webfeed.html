@@ -1,35 +1,39 @@
 {{ template "head" . }}
-<body class="full-width">
+<body>
   <header>
     {{- template "nav" .NavData }}
   </header>
 
-  <main class="full-width">
+  <main>
+    <div class="title">
+      <h1>Threats</h1>
+      <p class="dim">{{ len .Data }} IP address{{ if ne (len .Data) 1 }}es{{ end }}</p>
+    </div>
     {{- if .Data }}
-    <table id="webfeed" class="webfeed">
+    <table id="webfeed" class="data threats">
       <thead>
         <tr>
           <th><a href="?sort=ip&direction=
             {{- if and (eq .SortMethod "ip") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">IP</a>
             {{- if eq .SortMethod "ip" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
-          <th><a href="?sort=added&direction=
+          <th class="hide-small"><a href="?sort=added&direction=
             {{- if and (eq .SortMethod "added") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Added</a>
             {{- if eq .SortMethod "added" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
           <th><a href="?sort=last_seen&direction=
             {{- if and (eq .SortMethod "last_seen") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Last Seen</a>
             {{- if eq .SortMethod "last_seen" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
-          <th><a href="?sort=observations&direction=
+          <th class="number"><a href="?sort=observations&direction=
             {{- if and (eq .SortMethod "observations") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Observations</a>
             {{- if eq .SortMethod "observations" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
       </thead>
       <tbody>
         {{- range .Data }}
-        <tr><td>{{ .IP }}<td>{{ .Added.UTC.Format "2006-01-02T15:04:05.000Z" }}<td>{{ .LastSeen.UTC.Format "2006-01-02T15:04:05.000Z" }}<td>{{ .Observations }}
+        <tr><td class="ip">{{ .IP }}<td class="time hide-small">{{ .Added.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="time strong">{{ .LastSeen.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="count">{{ .Observations }}
         {{- end }}
       </tbody>
     </table>
     {{- else }}
-    <p class="no-results">The threat feed is currently empty</p>
+    <p class="empty">No threats yet. IP addresses show up here when they interact with a honeypot.</p>
     {{- end }}
   </main>
 

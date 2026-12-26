@@ -1,154 +1,70 @@
 {{ template "head" . }}
 <body>
   <header>
-    {{- template "nav" .NavData }}
+    {{- template "nav" "config" }}
   </header>
-
   <main>
-    <article>
-      <h2>Configuration</h2>
-      <table class="config-info server-info">
-        <tbody>
-          <tr><th>Deceptifeed Version</th></tr>
-          <tr><td class="yellow">{{ .Version }}</td></tr>
-          <tr><th>Configuration File</th></tr>
-          <tr><td><span class="gray">{{ .C.FilePath }}</span></td></tr>
-        </tbody>
-      </table>
+    <div class="title"><h1>Config</h1></div>
 
-      <table class="server-info">
+    <section>
+      <div class="section-title">
+        <h2>Honeypots</h2>
+        <form class="inline-form" method="get" action="/config/honeypot/new">
+          <select name="type" aria-label="Honeypot type">
+            <option value="ssh">SSH</option>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="tcp">TCP</option>
+            <option value="udp">UDP</option>
+          </select>
+          <button type="submit">Add honeypot</button>
+        </form>
+      </div>
+      {{- if .C.Servers }}
+      <table>
         <thead>
-          <tr>
-            <th class="cyan" colspan="2">
-              <a class="edit" href="/config/threatfeed">Edit</a>
-              Threat Feed
-            </th>
-          </tr>
-          <tr><th class="gray" colspan="2">Port: <span class="orange">{{ .C.ThreatFeed.Port }}</span></th></tr>
+          <tr><th>Type<th>Port<th>State<th class="hide-small">Reports to feed<th>
         </thead>
         <tbody>
-          <tr><th>State</th><td>{{ if .C.ThreatFeed.Enabled }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          <tr><th>TLS</th><td>{{ if .C.ThreatFeed.EnableTLS }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          {{- if .C.ThreatFeed.EnableTLS }}
-          <tr><th>Certificate</th><td class="blue">{{ if .C.ThreatFeed.CertPath }}{{ .C.ThreatFeed.CertPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-          {{- end }}
-          {{- if .C.ThreatFeed.EnableTLS }}
-          <tr><th>Private Key</th><td class="blue">{{ if .C.ThreatFeed.KeyPath }}{{ .C.ThreatFeed.KeyPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-          {{- end }}
-          <tr><th>Threat Database</th><td class="blue">{{ if .C.ThreatFeed.DatabasePath }}{{ .C.ThreatFeed.DatabasePath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-          <tr><th>Include Private IPs</th><td>{{ if .C.ThreatFeed.IsPrivateIncluded }}<span class="red">Yes</span>{{ else }}<span class="green">No</span>{{ end }}</td></tr>
-          <tr><th>Expiry Hours</th><td class="orange">{{ if eq .C.ThreatFeed.ExpiryHours 0 }}<span class="gray">(never expire)</span>{{ else }}{{ .C.ThreatFeed.ExpiryHours }}{{ end }}</td></tr>
-          <tr><th>Exclude List</th><td class="blue">{{ if .C.ThreatFeed.ExcludeListPath }}{{ .C.ThreatFeed.ExcludeListPath }} <a class="edit" href="/config/exclude-list">Edit</a>{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-        </tbody>
-      </table>
-
-      {{- range .C.Servers }}
-
-      <table class="server-info">
-        <thead>
+          {{- range .C.Servers }}
           <tr>
-            <th class="cyan" colspan="2">
-              <a class="edit" href="/config/honeypot/{{ .Port }}">Edit</a>
-              <span class="uppercase">{{ .Type }}</span> Honeypot
-            </th>
-          </tr>
-          <tr><th class="gray" colspan="2">Port: <span class="orange">{{ .Port }}</span></th></tr>
-        </thead>
-        <tbody>
-          <tr><th>State</th><td>{{ if index $.Failed .Port }}<span class="red">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if .Enabled }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-
-          {{- if ne .Type.String "udp" }}
-          <tr><th>Report Connections</th><td>{{ if .ReportConnections }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          {{- end }}
-          <tr><th>Report Interactions</th><td>{{ if .ReportInteractions }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          
-          {{- if ne .Type.String "udp" }}
-          <tr><th>Log Connections</th><td>{{ if .LogConnections }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          {{- end }}
-          <tr><th>Log Interactions</th><td>{{ if .LogInteractions }}<span class="green">Enabled</span>{{ else }}<span class="red">Disabled</span>{{ end }}</td></tr>
-          <tr><th>Log Path</th><td class="blue">{{ if .LogPath }}{{ .LogPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-
-          {{- if ne .Type.String "udp" }}
-          <tr><th>Session Timeout</th><td><span class="yellow">{{ .SessionTimeout }} second{{ if ne .SessionTimeout 1 }}s{{ end }}</span></td></tr>
-          {{- end }}
-
-          {{- if ne .Type.String "udp" }}
-          <tr><th>Proxy Protocol</th><td>{{ if .UseProxyProtocol }}<span class="green">Enabled</span>{{ else }}<span class="gray">Disabled</span>{{ end }}</td></tr>
-          {{- end }}
-
-          {{- if .SourceIPHeader }}
-          <tr><th>Source IP Header</th><td class="yellow">{{ .SourceIPHeader }}</td></tr>
-          {{- end }}
-
-          {{- if eq .Type.String "https" }}
-          <tr><th>Certificate</th><td class="blue">{{ if .CertPath }}{{ .CertPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-          {{- end }}
-
-          {{- if or (eq .Type.String "https") (eq .Type.String "ssh") }}
-          <tr><th>Private Key</th><td class="blue">{{ if .KeyPath }}{{ .KeyPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
-          {{- end }}
-
-          {{- if .HomePagePath }}
-          <tr><th>Home Page</th><td class="blue">{{ .HomePagePath }}</td></tr>
-          {{- end }}
-
-          {{- if .ErrorPagePath }}
-          <tr><th>Error Page</th><td class="blue">{{ .ErrorPagePath }}</td></tr>
-          {{- end }}
-
-          {{- if .Banner }}
-          <tr><th>Banner</th><td class="magenta">{{ .Banner }}</td></tr>
-          {{- end }}
-
-          {{- if .Headers }}
-          <tr><th>Headers</th><td class="magenta">{{ range .Headers }}{{ . }}<br />{{ end }}</td></tr>
-          {{- end }}
-
-          {{- if .Prompts }}
-          <tr><th>Prompts</th><td class="magenta">{{ range .Prompts }}{{ if .Text }}{{ .Text }}<br />{{ end }}{{ end }}</td></tr>
-          {{- end }}
-
-          {{- if .Rules.Include }}
-          {{- range .Rules.Include }}
-          <tr>
-            <th>Include Rule</th>
-            <td>
-              <span class="gray">Target:</span> <span class="white">{{ .Target }}</span><br />
-              <span class="gray">Negate:</span> <span class="white">{{ .Negate }}</span><br />
-              <span class="gray">Regex:</span> <span class="yellow">{{ .Pattern }}</span>
-            </td>
-          </tr>
-          {{- end }}
-          {{- end }}
-
-          {{- if .Rules.Exclude }}
-          {{- range .Rules.Exclude }}
-          <tr>
-            <th>Exclude Rule</th>
-            <td>
-              <span class="gray">Target:</span> <span class="white">{{ .Target }}</span><br />
-              <span class="gray">Negate:</span> <span class="white">{{ .Negate }}</span><br />
-              <span class="gray">Regex:</span> <span class="yellow">{{ .Pattern }}</span>
-            </td>
-          </tr>
-          {{- end }}
+            <td class="uppercase">{{ .Type }}
+            <td class="port">{{ .Port }}
+            <td>{{ if index $.Failed .Port }}<span class="state failed">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if .Enabled }}<span class="state on">Running</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td class="hide-small">{{ if and .ReportConnections .ReportInteractions }}Connections, interactions{{ else if .ReportConnections }}Connections{{ else if .ReportInteractions }}Interactions{{ else }}<span class="dim">Nothing</span>{{ end }}
+            <td class="number"><a href="/config/honeypot/{{ .Port }}">Edit</a>
           {{- end }}
         </tbody>
       </table>
+      {{- else }}
+      <p class="empty">No honeypots yet. Choose a type above to add one.</p>
       {{- end }}
+    </section>
 
-      <form class="add-honeypot" method="get" action="/config/honeypot/new">
-        <label for="type">Add a honeypot</label>
-        <select id="type" name="type">
-          <option value="ssh">SSH</option>
-          <option value="http">HTTP</option>
-          <option value="https">HTTPS</option>
-          <option value="tcp">TCP</option>
-          <option value="udp">UDP</option>
-        </select>
-        <button type="submit">Add</button>
-      </form>
-    </article>
+    <section>
+      <div class="section-title">
+        <h2>Threat feed</h2>
+        <a class="button" href="/config/threatfeed">Edit settings</a>
+      </div>
+      {{- with .C.ThreatFeed }}
+      <dl class="facts">
+        <dt>Port<dd class="port">{{ .Port }}
+        <dt>HTTPS<dd>{{ if .EnableTLS }}On{{ else }}Off{{ end }}
+        <dt>Inactive IPs<dd>{{ if .ExpiryHours }}Removed after {{ .ExpiryHours }} hours{{ else }}Kept forever{{ end }}
+        <dt>Private IPs<dd>{{ if .IsPrivateIncluded }}Included{{ else }}Not included{{ end }}
+        <dt>Exclude list<dd><a class="action" href="/config/exclude-list">Edit</a><span class="path">{{ .ExcludeListPath }}</span>
+        <dt>Saved to<dd class="path">{{ .DatabasePath }}
+      </dl>
+      {{- end }}
+    </section>
+
+    <section>
+      <div class="section-title"><h2>About</h2></div>
+      <dl class="facts">
+        <dt>Version<dd class="port">{{ .Version }}
+        <dt>Config file<dd class="path">{{ .C.FilePath }}
+      </dl>
+    </section>
   </main>
 </body>
 </html>

@@ -1,23 +1,24 @@
 {{ template "head" . }}
-<body class="full-width">
+<body>
   <header>
     {{- template "nav" .NavData }}
   </header>
 
-  <main class="full-width">
+  <main>
+    <div class="title"><h1>SSH attempts</h1></div>
     {{- if .Data }}
-    <table class="logs logs-ssh">
+    <table class="data logs">
       <thead>
         <tr><th>Time<th>Source IP<th>Username<th>Password
       </thead>
       <tbody>
         {{- range .Data }}
-        <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td>{{ .SourceIP }}<td>{{ .Details.Username }}<td>{{ .Details.Password }}
+        <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .SourceIP }}<td class="main">{{ .Details.Username }}<td class="extra">{{ .Details.Password }}
         {{- end }}
       </tbody>
     </table>
     {{- else }}
-    <p class="no-results">No log data found</p>
+    <p class="empty">Nothing has been logged yet.</p>
     {{- end }}
   </main>
 </body>

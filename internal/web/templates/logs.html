@@ -1,29 +1,31 @@
 {{ template "head" . }}
 <body>
   <header>
-    {{- template "nav" .}}
+    {{- template "nav" . }}
   </header>
 
   <main>
-    <article>
-      <h2>Honeypot Logs</h2>
-      <ul class="log-list">
-        <li><a href="/logs/ssh">SSH Logs</a></li>
-        <li><a href="/logs/http">HTTP Logs</a></li>
-      </ul>
-      <ul class="log-list">
-        <li><a href="/logs/ssh/ip">Unique: SSH Source IPs</a></li>
-        <li><a href="/logs/ssh/username">Unique: SSH Usernames</a></li>
-        <li><a href="/logs/ssh/password">Unique: SSH Passwords</a></li>
-        <li><a href="/logs/ssh/client">Unique: SSH Clients</a></li>
-        <li><a href="/logs/http/ip">Unique: HTTP Source IPs</a></li>
-        <li><a href="/logs/http/useragent">Unique: HTTP User-Agents</a></li>
-        <li><a href="/logs/http/path">Unique: HTTP Paths</a></li>
-        <li><a href="/logs/http/query">Unique: HTTP Queries</a></li>
-        <li><a href="/logs/http/method">Unique: HTTP Methods</a></li>
-        <li><a href="/logs/http/host">Unique: HTTP Host Headers</a></li>
-      </ul>
-    </article>
+    <div class="title"><h1>Logs</h1></div>
+
+    <div class="section-title"><h2>SSH</h2></div>
+    <ul class="no-bullets">
+      <li><a href="/logs/ssh">Attempts</a></li>
+      <li><a href="/logs/ssh/ip">Source IPs</a></li>
+      <li><a href="/logs/ssh/username">Usernames</a></li>
+      <li><a href="/logs/ssh/password">Passwords</a></li>
+      <li><a href="/logs/ssh/client">Clients</a></li>
+    </ul>
+
+    <div class="section-title"><h2>HTTP</h2></div>
+    <ul class="no-bullets">
+      <li><a href="/logs/http">Requests</a></li>
+      <li><a href="/logs/http/ip">Source IPs</a></li>
+      <li><a href="/logs/http/useragent">User agents</a></li>
+      <li><a href="/logs/http/path">Paths</a></li>
+      <li><a href="/logs/http/query">Queries</a></li>
+      <li><a href="/logs/http/method">Methods</a></li>
+      <li><a href="/logs/http/host">Hosts</a></li>
+    </ul>
   </main>
 </body>
 </html>

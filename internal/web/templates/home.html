@@ -5,38 +5,24 @@
   </header>
 
   <main>
-    <article>
-      <h2>Threat Feed</h2>
-      <p>The threat feed lists IP addresses that have interacted with Deceptifeed's honeypots. Its goal is to
-        help you build an automated defense system.
-      </p>
-      <p>
-        <a href="/webfeed">View the threat feed</a> from your browser, or
-        <a href="/docs">see the documentation</a> for other ways to access the data.
-      </p>
-      <p>Supported formats include:</p>
-      <ul>
-        <li><a href="/plain">Plain text</a> is the most commonly used format for integration with firewalls.</li>
-        <li><a href="/json">JSON</a> and <a href="/csv">CSV</a> formats offer flexibility for integrating with various tools and workflows.</li>
-        <li><a href="/taxii2/">TAXII</a> is designed for integration with Threat Intelligence Platforms (TIPs).</li>
-      </ul>
-    </article>
-  </main>
+    <div class="title"><h1>Threat feed</h1></div>
+    <p class="lead">These are the IP addresses that have interacted with your honeypots. Point your firewall or other
+      security tools at one of the addresses below, or <a href="/webfeed">view the feed</a> here.</p>
 
-  <script>
-    window.addEventListener('DOMContentLoaded', function () {
-      {{/*
-      // This script ensures the hover effect on the Deceptifeed logo
-      // doesn't restart if you navigate home from a different page.
-      // Initially, the logo is in the 'no-hover' class which disables
-      // the hover effect. After a short delay, this script removes the
-      // class which re-enables the effect.
-      */}}
-      const logoLink = document.getElementById('logo-link');
-      setTimeout(function() {
-        logoLink.classList.remove('no-hover');
-      }, 100);
-    });
-  </script>
+    <div class="section-title"><h2>Feed addresses</h2></div>
+    <table>
+      <thead>
+        <tr><th>Format<th>Address<th class="hide-small">Best for
+      </thead>
+      <tbody>
+        <tr><td>Plain text<td><a class="mono" href="/plain">/plain</a><td class="hide-small">Firewalls. One IP address per line.
+        <tr><td>JSON<td><a class="mono" href="/json">/json</a><td class="hide-small">Scripts and other tools
+        <tr><td>CSV<td><a class="mono" href="/csv">/csv</a><td class="hide-small">Spreadsheets and other tools
+        <tr><td>STIX<td><a class="mono" href="/stix">/stix</a><td class="hide-small">Security tools that read STIX files
+        <tr><td>TAXII<td><a class="mono" href="/taxii2/">/taxii2/</a><td class="hide-small">Threat intelligence platforms
+      </tbody>
+    </table>
+    <p class="lead">The feed can also be sorted and filtered. <a href="/docs">See the docs</a> for the options.</p>
+  </main>
 </body>
 </html>

@@ -1,12 +1,19 @@
 {{ template "head" . }}
-<body class="full-width">
+<body>
   <header>
     {{- template "nav" . }}
   </header>
-
   <main>
-    <div id="ws-status"></div>
-    <table id="logs" class="live-logs"></table>
+    <div class="title">
+      <h1>Live</h1>
+      <p id="ws-status" class="dim">Honeypot activity</p>
+    </div>
+    <table class="data live">
+      <thead>
+        <tr><th>Time<th>Source IP<th>Activity
+      </thead>
+      <tbody id="logs"></tbody>
+    </table>
   </main>
 
   <script>
@@ -31,8 +38,8 @@
 
       ws.onopen = () => {
         reconnectAttempts = 0;
-        wsStatus.textContent = '';
-        wsStatus.className = '';
+        wsStatus.textContent = 'Honeypot activity';
+        wsStatus.className = 'dim';
       };
 
       ws.onmessage = (event) => {
@@ -55,7 +62,7 @@
     function reconnectWS() {
       if (reconnectAttempts > maxReconnectAttempts) {
         wsStatus.textContent = 'Failed connecting to Deceptifeed';
-        wsStatus.className = 'red';
+        wsStatus.className = 'state failed';
         return;
       }
 
@@ -75,7 +82,7 @@
 
         reconnectAttempts++;
         wsStatus.textContent = 'Connecting... ';
-        wsStatus.classList.add('gray', 'connecting');
+        wsStatus.className = 'dim';
         handleWS();
       }, finalDelay);
     }
@@ -87,25 +94,25 @@
         const timeElement = document.createElement('td');
         const initialTime = new Date(d.time);
         timeElement.textContent = timeFormat.format(initialTime);
-        timeElement.className = 'timestamp';
+        timeElement.className = 'time';
 
         const srcIPElement = document.createElement('td');
         srcIPElement.textContent = d.source_ip;
-        srcIPElement.className = 'source-ip';
+        srcIPElement.className = 'ip';
 
         const eventDetails = document.createElement('td');
-        eventDetails.className = 'event-details';
+        eventDetails.className = 'main';
 
         switch (d.event_type) {
           case 'http': {
             const httpMethod = document.createElement('span');
             httpMethod.textContent = `${d.event_details.method} `;
-            httpMethod.className = 'magenta';
+            httpMethod.className = 'event';
 
             const httpPath = document.createTextNode(d.event_details.path);
 
             const tooltipContent = document.createElement('pre');
-            tooltipContent.className = 'tooltip-content';
+            tooltipContent.className = 'details';
             let jsonDetails = JSON.stringify(d.event_details, null, 2);
             // Remove outer braces.
             jsonDetails = jsonDetails.slice(2, -1);
@@ -114,7 +121,7 @@
             jsonDetails = jsonDetails.replace(/"([^"]+)":/g, '$1:');
             tooltipContent.textContent = jsonDetails
 
-            eventDetails.classList.add('tooltip');
+            eventDetails.classList.add('has-details');
             eventDetails.appendChild(httpMethod);
             eventDetails.appendChild(httpPath);
             eventDetails.appendChild(tooltipContent);
@@ -125,7 +132,7 @@
             // Display username.
             const usernameLabel = document.createElement('span');
             usernameLabel.textContent = 'User: ';
-            usernameLabel.className = 'magenta';
+            usernameLabel.className = 'event';
             const username = document.createTextNode(d.event_details.username);
 
             eventDetails.appendChild(usernameLabel);
@@ -137,13 +144,13 @@
               // Public key auth.
               const pkLabel = document.createElement('span');
               pkLabel.textContent = 'Public Key Authentication';
-              pkLabel.className = 'gray';
+              pkLabel.className = 'dim';
               eventDetails.appendChild(pkLabel);
             } else {
               // Password auth.
               const passwordLabel = document.createElement('span');
               passwordLabel.textContent = 'Pass: ';
-              passwordLabel.className = 'magenta';
+              passwordLabel.className = 'event';
               const password = document.createTextNode(d.event_details.password);
               eventDetails.appendChild(passwordLabel);
               eventDetails.appendChild(password);
@@ -160,7 +167,7 @@
 
             const udpLabel = document.createElement('span');
             udpLabel.textContent = `[UDP:${d.server_port}] `;
-            udpLabel.className = 'magenta';
+            udpLabel.className = 'event';
 
             const udpData = document.createTextNode(d.event_details.data);
 
@@ -172,7 +179,7 @@
           case 'connection': {
             const connLabel = document.createElement('span');
             connLabel.textContent = `Connected to port ${d.server_port}`;
-            connLabel.className = 'magenta';
+            connLabel.className = 'event';
             eventDetails.appendChild(connLabel);
             
             break;
@@ -180,7 +187,7 @@
           default: {
             const protoLabel = document.createElement('span');
             protoLabel.textContent = `[${d.event_type.toUpperCase()}:${d.server_port}] `;
-            protoLabel.className = 'magenta';
+            protoLabel.className = 'event';
 
             const protoData = document.createTextNode(JSON.stringify(d.event_details, null, 1));
 
@@ -196,7 +203,7 @@
         logEntry.appendChild(eventDetails);
 
         if (shouldAnimate) {
-            logEntry.className = 'fade-in';
+            logEntry.className = 'new';
         }
         
         logs.insertBefore(logEntry, logs.firstChild);

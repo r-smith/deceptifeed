@@ -4,57 +4,72 @@
     {{- template "nav" .NavData }}
   </header>
   <main>
-    <article>
-      <h2>Threat Feed</h2>
-      {{- if .Error }}
-      <p class="form-error" role="alert">{{ .Error }}</p>
-      {{- end }}
-      <form class="settings" method="post" action="/config/threatfeed">
-        <label for="expiryHours">Remove inactive IPs after this many hours</label>
-        <input id="expiryHours" name="expiryHours" type="number" min="0" max="100000" value="{{ .ExpiryHours }}" required aria-describedby="expiryHours-hint">
-        <p id="expiryHours-hint" class="form-hint">Use 0 to keep them forever.</p>
+    <div class="title"><h1>Threat feed settings</h1></div>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form class="settings" method="post" action="/config/threatfeed">
+      <section>
+        <h3>Threats</h3>
+        <div>
+          <label for="expiryHours">Remove inactive IPs after this many hours</label>
+          <input id="expiryHours" name="expiryHours" type="number" min="0" max="100000" value="{{ .ExpiryHours }}" required aria-describedby="expiryHours-hint">
+          <p id="expiryHours-hint" class="form-hint">Use 0 to keep them forever.</p>
 
-        <label class="check"><input name="includePrivate" type="checkbox" {{- if .IsPrivateIncluded }} checked{{ end }}> Include private IPs</label>
-
-        <h3>Reports</h3>
-        <label for="dailyTime">Daily report time</label>
-        <input id="dailyTime" name="dailyTime" type="time" value="{{ .DailyTime }}" required>
-
-        <label for="weeklyDay">Weekly report day</label>
-        <select id="weeklyDay" name="weeklyDay">
-          {{- range .Weekdays }}
-          <option {{- if eq . $.WeeklyDay }} selected{{ end }}>{{ . }}</option>
-          {{- end }}
-        </select>
-
-        <label for="weeklyTime">Weekly report time</label>
-        <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
-
-        <h3>Logs</h3>
-        <label for="logPath">Default log file</label>
-        <input id="logPath" name="logPath" type="text" value="{{ .LogPath }}" placeholder="{{ .DefaultLogPath }}" aria-describedby="logPath-hint">
-        <p id="logPath-hint" class="form-hint">Used by honeypots that don't have their own log file.</p>
-
-        <h3>Web Server</h3>
-        <label for="port">Port</label>
-        <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required aria-describedby="port-hint">
-        <p id="port-hint" class="form-hint">Used by the threat feed and these pages. In Docker, also publish the new port.</p>
-
-        <label class="check"><input name="enableTLS" type="checkbox" {{- if .EnableTLS }} checked{{ end }}> Use HTTPS</label>
-
-        <label for="certPath">Certificate file</label>
-        <input id="certPath" name="certPath" type="text" value="{{ .CertPath }}" aria-describedby="certPath-hint">
-        <p id="certPath-hint" class="form-hint">If blank, a self-signed certificate is used.</p>
-
-        <label for="keyPath">Private key file</label>
-        <input id="keyPath" name="keyPath" type="text" value="{{ .KeyPath }}">
-
-        <div class="form-actions">
-          <button type="submit">Save</button>
-          <a href="/config">Cancel</a>
+          <label class="check"><input name="includePrivate" type="checkbox" {{- if .IsPrivateIncluded }} checked{{ end }}> Include private IPs</label>
         </div>
-      </form>
-    </article>
+      </section>
+
+      <section>
+        <h3>Reports</h3>
+        <div>
+          <label for="dailyTime">Daily report time</label>
+          <input id="dailyTime" name="dailyTime" type="time" value="{{ .DailyTime }}" required>
+
+          <label for="weeklyDay">Weekly report day</label>
+          <select id="weeklyDay" name="weeklyDay">
+            {{- range .Weekdays }}
+            <option {{- if eq . $.WeeklyDay }} selected{{ end }}>{{ . }}</option>
+            {{- end }}
+          </select>
+
+          <label for="weeklyTime">Weekly report time</label>
+          <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
+        </div>
+      </section>
+
+      <section>
+        <h3>Logs</h3>
+        <div>
+          <label for="logPath">Default log file</label>
+          <input id="logPath" name="logPath" type="text" value="{{ .LogPath }}" placeholder="{{ .DefaultLogPath }}" aria-describedby="logPath-hint">
+          <p id="logPath-hint" class="form-hint">Used by honeypots that don't have their own log file.</p>
+        </div>
+      </section>
+
+      <section>
+        <h3>Web server</h3>
+        <div>
+          <label for="port">Port</label>
+          <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required aria-describedby="port-hint">
+          <p id="port-hint" class="form-hint">Used by the threat feed and these pages. In Docker, also publish the new port.</p>
+
+          <label class="check"><input name="enableTLS" type="checkbox" {{- if .EnableTLS }} checked{{ end }}> Use HTTPS</label>
+
+          <label for="certPath">Certificate file</label>
+          <input id="certPath" name="certPath" type="text" value="{{ .CertPath }}" aria-describedby="certPath-hint">
+          <p id="certPath-hint" class="form-hint">If blank, a self-signed certificate is used.</p>
+
+          <label for="keyPath">Private key file</label>
+          <input id="keyPath" name="keyPath" type="text" value="{{ .KeyPath }}">
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save</button>
+        <a class="button" href="/config">Cancel</a>
+      </div>
+    </form>
   </main>
 </body>
 </html>

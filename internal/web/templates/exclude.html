@@ -4,24 +4,22 @@
     {{- template "nav" .NavData }}
   </header>
   <main>
-    <article>
-      <h2>Exclude List</h2>
-      {{- if .Error }}
-      <p class="form-error" role="alert">{{ .Error }}</p>
-      {{- end }}
-      <form class="settings" method="post" action="/config/exclude-list">
-        <label for="text">IPs and networks to keep out of the threat feed</label>
-        <textarea id="text" class="code" name="text" rows="24" spellcheck="false" placeholder="192.168.0.15   # Attack surface management platform
+    <div class="title"><h1>Exclude list</h1></div>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form class="settings" method="post" action="/config/exclude-list">
+      <label for="text">IPs and networks to keep out of the threat feed</label>
+      <textarea id="text" class="code" name="text" rows="24" spellcheck="false" placeholder="192.168.0.15   # Attack surface management platform
 10.0.50.0/24   # Search engine crawler network" aria-describedby="text-hint">
 {{ .Text }}</textarea>
-        <p id="text-hint" class="form-hint">One per line, such as 192.168.1.100 or 172.16.0.0/24. Use # for comments.</p>
+      <p id="text-hint" class="form-hint">One per line, such as 192.168.1.100 or 172.16.0.0/24. Use # for comments.</p>
 
-        <div class="form-actions">
-          <button type="submit">Save</button>
-          <a href="/config">Cancel</a>
-        </div>
-      </form>
-    </article>
+      <div class="form-actions">
+        <button type="submit" class="primary">Save</button>
+        <a class="button" href="/config">Cancel</a>
+      </div>
+    </form>
   </main>
 </body>
 </html>
