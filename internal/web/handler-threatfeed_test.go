@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,12 +15,11 @@ import (
 // defaults.
 func submitThreatFeed(s *webServer, changes map[string]string) *httptest.ResponseRecorder {
 	form := url.Values{
-		"expiryHours":  {"24"},
-		"dailyTime":    {"06:30"},
-		"weeklyDay":    {"Friday"},
-		"weeklyTime":   {"07:45"},
-		"port":         {"9000"},
-		"databasePath": {filepath.Join(filepath.Dir(s.cfg.Load().FilePath), "new", "feed.csv")},
+		"expiryHours": {"24"},
+		"dailyTime":   {"06:30"},
+		"weeklyDay":   {"Friday"},
+		"weeklyTime":  {"07:45"},
+		"port":        {"9000"},
 	}
 	for name, value := range changes {
 		form.Set(name, value)
@@ -78,14 +76,11 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		{"hours", map[string]string{"expiryHours": "-1"}},
 		{"time", map[string]string{"dailyTime": "25:00"}},
 		{"day", map[string]string{"weeklyDay": "Someday"}},
-		{"no file", map[string]string{"databasePath": ""}},
-		{"existing file", map[string]string{"databasePath": path}},
-		{"not an exclude list", map[string]string{"excludeListPath": path}},
 		{"no port", map[string]string{"port": ""}},
 		{"honeypot port", map[string]string{"port": "8080"}},
 		{"no private key", map[string]string{"enableTLS": "on", "certPath": path + ".crt"}},
+		{"same certificate and private key", map[string]string{"enableTLS": "on", "certPath": path, "keyPath": path}},
 		{"not a certificate", map[string]string{"enableTLS": "on", "certPath": path, "keyPath": path + ".key"}},
-		{"same file", map[string]string{"databasePath": path + ".new", "historyPath": path + ".new"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

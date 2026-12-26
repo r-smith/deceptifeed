@@ -274,6 +274,11 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 	}
 	srv.Port = uint16(port)
 
+	if srv.Type == config.HTTPS {
+		if err := checkCertPaths(srv.CertPath, srv.KeyPath); err != nil {
+			return err
+		}
+	}
 	if srv.Type != config.UDP {
 		minTimeout := 1
 		if srv.Type == config.TCP {

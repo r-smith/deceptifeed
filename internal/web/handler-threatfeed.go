@@ -8,12 +8,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
-	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
 // threatFeedPage holds the data for the threat feed settings template. The
@@ -28,15 +26,14 @@ type threatFeedPage struct {
 	WeeklyDay         string
 	WeeklyTime        string
 	LogPath           string
-	DatabasePath      string
-	ExcludeListPath   string
-	HistoryPath       string
 	Port              string
 	EnableTLS         bool
 	CertPath          string
 	KeyPath           string
 
-	Weekdays []string
+	// These are the choices and defaults shown in the form.
+	Weekdays       []string
+	DefaultLogPath string
 }
 
 // weekdays lists the choices for the day of the weekly report.
@@ -59,9 +56,6 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		WeeklyDay:         weekly.Weekday.String(),
 		WeeklyTime:        fmt.Sprintf("%02d:%02d", weekly.Hour, weekly.Minute),
 		LogPath:           cfg.LogPath,
-		DatabasePath:      feed.DatabasePath,
-		ExcludeListPath:   feed.ExcludeListPath,
-		HistoryPath:       feed.Reporting.HistoryPath,
 		Port:              strconv.Itoa(int(feed.Port)),
 		EnableTLS:         feed.EnableTLS,
 		CertPath:          feed.CertPath,
@@ -81,9 +75,6 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		WeeklyDay:         text("weeklyDay"),
 		WeeklyTime:        text("weeklyTime"),
 		LogPath:           text("logPath"),
-		DatabasePath:      text("databasePath"),
-		ExcludeListPath:   text("excludeListPath"),
-		HistoryPath:       text("historyPath"),
 		Port:              text("port"),
 		EnableTLS:         r.PostFormValue("enableTLS") != "",
 		CertPath:          text("certPath"),
@@ -103,36 +94,11 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return formError(fmt.Sprintf("The number of hours %v.", err))
 		}
-		if p.DatabasePath == "" {
-			return formError("The threat feed needs a file to save to.")
-		}
-		if p.DatabasePath == p.HistoryPath {
-			return formError("The threat feed and report history need different files.")
-		}
-		if p.ExcludeListPath != "" && (p.ExcludeListPath == p.DatabasePath || p.ExcludeListPath == p.HistoryPath) {
-			return formError("The exclude list needs its own file.")
-		}
-
-		// Don't replace a file that has something else in it.
-		if err := checkNewFile(feed.DatabasePath, p.DatabasePath); err != nil {
-			return err
-		}
-		if err := checkNewFile(feed.Reporting.HistoryPath, p.HistoryPath); err != nil {
-			return err
-		}
-
-		if err := checkExcludeFile(feed.ExcludeListPath, p.ExcludeListPath); err != nil {
-			return err
-		}
-
 		feed.ExpiryHours = hours
 		feed.IsPrivateIncluded = p.IsPrivateIncluded
-		feed.DatabasePath = p.DatabasePath
-		feed.ExcludeListPath = p.ExcludeListPath
 		feed.Reporting.Daily.Time = p.DailyTime
 		feed.Reporting.Weekly.Day = p.WeeklyDay
 		feed.Reporting.Weekly.Time = p.WeeklyTime
-		feed.Reporting.HistoryPath = p.HistoryPath
 		cfg.LogPath = p.LogPath
 
 		// Open the new port before saving, in case it can't be used.
@@ -143,7 +109,19 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		if feed.Port == old.Port && feed.EnableTLS == old.EnableTLS && feed.CertPath == old.CertPath && feed.KeyPath == old.KeyPath {
 			return nil
 		}
-		newListener, err = s.listen(*feed)
+		ready, err := cfg.Ready()
+		if err != nil {
+			return err
+		}
+		if feed.EnableTLS {
+			if err := checkCanCreate(ready.ThreatFeed.CertPath); err != nil {
+				return err
+			}
+			if err := checkCanCreate(ready.ThreatFeed.KeyPath); err != nil {
+				return err
+			}
+		}
+		newListener, err = s.listen(ready.ThreatFeed)
 		if err != nil {
 			return formError(fmt.Sprintf("Can't use the new web server settings: %v", err))
 		}
@@ -177,20 +155,8 @@ func parseListenSettings(p threatFeedPage, cfg *config.Config) error {
 	}
 
 	if p.EnableTLS {
-		if (p.CertPath == "") != (p.KeyPath == "") {
-			return formError("Enter both a certificate file and a private key file, or leave both blank.")
-		}
-		if p.CertPath != "" && p.CertPath == p.KeyPath {
-			return formError("The certificate and private key need different files.")
-		}
-
-		// A new certificate is created if the files don't exist.
-		for _, path := range []string{p.CertPath, p.KeyPath} {
-			if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-				if err := checkNewFile("", path); err != nil {
-					return err
-				}
-			}
+		if err := checkCertPaths(p.CertPath, p.KeyPath); err != nil {
+			return err
 		}
 	}
 
@@ -230,6 +196,7 @@ func configAddress(r *http.Request, old config.ThreatFeed, feed config.ThreatFee
 func showThreatFeed(w http.ResponseWriter, p threatFeedPage, formErr error) {
 	p.NavData = "config"
 	p.Weekdays = weekdays
+	p.DefaultLogPath = config.DefaultLogPath
 	if formErr != nil {
 		p.Error = formMessage(formErr)
 		w.WriteHeader(http.StatusBadRequest)
@@ -237,45 +204,15 @@ func showThreatFeed(w http.ResponseWriter, p threatFeedPage, formErr error) {
 	_ = parsedTemplates.ExecuteTemplate(w, "threatfeed.html", p)
 }
 
-// checkNewFile returns an error if a path was changed to a file that already
-// exists or can't be created.
-func checkNewFile(oldPath string, newPath string) error {
-	if newPath == "" || newPath == oldPath {
-		return nil
-	}
-
-	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
-		return formError(fmt.Sprintf("Can't use '%s': %v", newPath, err))
-	}
-	f, err := os.OpenFile(newPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+// checkCanCreate returns an error if a file doesn't exist and can't be created.
+func checkCanCreate(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if errors.Is(err, fs.ErrExist) {
-		return formError(fmt.Sprintf("'%s' already exists. Choose a new file.", newPath))
-	}
-	if err != nil {
-		return formError(fmt.Sprintf("Can't use '%s': %v", newPath, err))
-	}
-
-	// The file is created again when there's something to save.
-	_ = f.Close()
-	return os.Remove(newPath)
-}
-
-// checkExcludeFile returns an error if the exclude list was changed to a file
-// that can't be used. The file can already exist if it's an exclude list.
-func checkExcludeFile(oldPath string, newPath string) error {
-	if newPath == "" || newPath == oldPath {
 		return nil
 	}
-
-	data, err := os.ReadFile(newPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return checkNewFile(oldPath, newPath)
-	}
 	if err != nil {
-		return formError(fmt.Sprintf("Can't use '%s': %v", newPath, err))
+		return formError(fmt.Sprintf("Can't use '%s': %v", path, err))
 	}
-	if err := threatfeed.CheckExcludeList(string(data)); err != nil {
-		return formError(fmt.Sprintf("'%s' isn't an exclude list: %v", newPath, err))
-	}
-	return nil
+	_ = f.Close()
+	return os.Remove(path)
 }

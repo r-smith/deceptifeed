@@ -18,7 +18,7 @@ import (
 const (
 	// authFileName is the name of the file that stores the password hash. It's
 	// kept in the same folder as the configuration file.
-	authFileName = "deceptifeed-auth.json"
+	authFileName = "auth.json"
 
 	// minPasswordLength is the fewest characters allowed in a password.
 	minPasswordLength = 12

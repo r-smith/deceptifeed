@@ -60,3 +60,15 @@ func parseNumber(value string, low int, high int, unset int) (int, error) {
 	}
 	return n, nil
 }
+
+// checkCertPaths returns an error if only one path is set, or if both are the
+// same file.
+func checkCertPaths(certPath string, keyPath string) error {
+	if (certPath == "") != (keyPath == "") {
+		return formError("Enter both a certificate file and a private key file, or leave both blank.")
+	}
+	if certPath != "" && certPath == keyPath {
+		return formError("The certificate and private key need different files.")
+	}
+	return nil
+}

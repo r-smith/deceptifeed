@@ -23,19 +23,28 @@ const (
 	DefaultPortSSH              = 2222
 	DefaultPortThreatFeed       = 9000
 	DefaultThreatExpiryHours    = 336
-	DefaultThreatDatabasePath   = "deceptifeed-database.csv"
 	DefaultThreatIncludePrivate = true
 	DefaultHTTPErrorCode        = 404
-	DefaultLogPath              = "deceptifeed-log.txt"
 	DefaultHomePagePath         = ""
-	DefaultCertPathHTTPS        = "deceptifeed-https.crt"
-	DefaultKeyPathHTTPS         = "deceptifeed-https.key"
-	DefaultKeyPathSSH           = "deceptifeed-ssh.key"
 	DefaultBannerSSH            = "SSH-2.0-OpenSSH_9.9"
 	DefaultSessionTimeout       = 30
 	DefaultSessionTimeoutHTTP   = 5
 	DefaultReportDay            = time.Monday
 	DefaultReportHour           = 9
+)
+
+// These are the files used when a path isn't set. They're in the same folder as
+// the configuration file.
+const (
+	DefaultLogPath            = "logs/honeypot.log"
+	DefaultThreatDatabasePath = "feed/threatfeed.csv"
+	DefaultExcludeListPath    = "feed/exclude.txt"
+	DefaultReportsPath        = "feed/reports.json"
+	DefaultCertPathThreatFeed = "certs/threatfeed.crt"
+	DefaultKeyPathThreatFeed  = "certs/threatfeed.key"
+	DefaultCertPathHTTPS      = "certs/honeypot-https.crt"
+	DefaultKeyPathHTTPS       = "certs/honeypot-https.key"
+	DefaultKeyPathSSH         = "certs/honeypot-ssh.key"
 )
 
 var (
@@ -133,11 +142,6 @@ func (c *Config) Prepare() error {
 			seenPorts[s.Port] = fmt.Sprintf("honeypot #%d (%s)", i+1, s.Type)
 		}
 
-		// Use the global log path if the server log path is not specified.
-		if s.LogPath == "" {
-			s.LogPath = c.LogPath
-		}
-
 		// Use the default SSH banner if no banner is specified.
 		if s.Type == SSH && s.Banner == "" {
 			s.Banner = DefaultBannerSSH
@@ -189,9 +193,10 @@ func (c *Config) Prepare() error {
 	return errors.Join(errs...)
 }
 
-// Init gets the settings ready to use. It resolves paths, creates missing
-// directories, and sorts the honeypots by port number.
+// Init gets the settings ready to use. It sets default paths, resolves paths,
+// creates missing directories, and sorts the honeypots by port number.
 func (c *Config) Init() error {
+	c.setDefaultPaths()
 	if err := c.ResolvePaths(); err != nil {
 		return err
 	}
@@ -204,16 +209,58 @@ func (c *Config) Init() error {
 	return nil
 }
 
+// setDefaultPaths fills in the paths that aren't set.
+func (c *Config) setDefaultPaths() {
+	dir := filepath.Dir(c.FilePath)
+	setDefault := func(path *string, name string) {
+		if *path == "" {
+			*path = filepath.Join(dir, name)
+		}
+	}
+
+	setDefault(&c.LogPath, DefaultLogPath)
+
+	feed := &c.ThreatFeed
+	setDefault(&feed.DatabasePath, DefaultThreatDatabasePath)
+	setDefault(&feed.ExcludeListPath, DefaultExcludeListPath)
+	setDefault(&feed.Reporting.HistoryPath, DefaultReportsPath)
+	if feed.CertPath == "" && feed.KeyPath == "" {
+		setDefault(&feed.CertPath, DefaultCertPathThreatFeed)
+		setDefault(&feed.KeyPath, DefaultKeyPathThreatFeed)
+	}
+
+	for i := range c.Servers {
+		s := &c.Servers[i]
+		if s.LogPath == "" {
+			s.LogPath = c.LogPath
+		}
+		switch {
+		case s.Type == HTTPS && s.CertPath == "" && s.KeyPath == "":
+			setDefault(&s.CertPath, DefaultCertPathHTTPS)
+			setDefault(&s.KeyPath, DefaultKeyPathHTTPS)
+		case s.Type == SSH:
+			setDefault(&s.KeyPath, DefaultKeyPathSSH)
+		}
+	}
+}
+
 // ResolvePaths updates all config paths with the cleaned and absolute
-// representation of the path. Disabled components and empty paths are skipped.
+// representation of the path. Relative paths start from the folder that has the
+// configuration file. Disabled components and empty paths are skipped.
 func (c *Config) ResolvePaths() error {
+	dir := filepath.Dir(c.FilePath)
+
 	// Update the config struct with the cleaned and absolute paths.
 	for _, p := range c.ActivePaths() {
 		if *p == "" {
 			continue
 		}
 
-		abs, err := filepath.Abs(*p)
+		path := *p
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(dir, path)
+		}
+		abs, err := filepath.Abs(path)
 		if err != nil {
 			return fmt.Errorf("couldn't resolve '%v': %w", *p, err)
 		}

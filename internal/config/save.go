@@ -16,20 +16,12 @@ import (
 // Save is meant for a Config returned by Read. A Config returned by Load
 // includes defaults that would be written to the file.
 func (c *Config) Save() (*Config, error) {
-	data, err := c.encode()
+	ready, err := c.Ready()
 	if err != nil {
 		return nil, err
 	}
-
-	// Validate a copy, since Prepare and Init change the settings.
-	ready := &Config{FilePath: c.FilePath}
-	if err := xml.Unmarshal(data, ready); err != nil {
-		return nil, err
-	}
-	if err := ready.Prepare(); err != nil {
-		return nil, err
-	}
-	if err := ready.Init(); err != nil {
+	data, err := c.encode()
+	if err != nil {
 		return nil, err
 	}
 
@@ -48,6 +40,26 @@ func (c *Config) Save() (*Config, error) {
 		return nil, err
 	}
 	if err := os.Rename(tmpFile, c.FilePath); err != nil {
+		return nil, err
+	}
+	return ready, nil
+}
+
+// Ready validates the settings and returns a copy that's ready to use. The
+// original isn't changed.
+func (c *Config) Ready() (*Config, error) {
+	data, err := c.encode()
+	if err != nil {
+		return nil, err
+	}
+	ready := &Config{FilePath: c.FilePath}
+	if err := xml.Unmarshal(data, ready); err != nil {
+		return nil, err
+	}
+	if err := ready.Prepare(); err != nil {
+		return nil, err
+	}
+	if err := ready.Init(); err != nil {
 		return nil, err
 	}
 	return ready, nil

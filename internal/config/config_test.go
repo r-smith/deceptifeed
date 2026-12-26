@@ -73,15 +73,98 @@ func TestLoadSessionTimeout(t *testing.T) {
 	}
 }
 
-func TestLoadLogPath(t *testing.T) {
-	s := loadTestServer(t, `<server type="ssh"><port>22</port></server>`)
-	if s.LogPath != "default.log" {
-		t.Errorf("LogPath = %q, want the default log path", s.LogPath)
+// initTestConfig loads a config file and gets it ready to use. It returns the
+// config and the folder that has the file.
+func initTestConfig(t *testing.T, text string) (*Config, string) {
+	t.Helper()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.xml")
+	if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Init(); err != nil {
+		t.Fatal(err)
+	}
+	return cfg, dir
+}
+
+// Paths that aren't set use default files in the same folder as the config
+// file.
+func TestInitDefaultPaths(t *testing.T) {
+	cfg, dir := initTestConfig(t, `<config>
+  <threatFeed><enabled>true</enabled><port>9000</port><enableTLS>true</enableTLS></threatFeed>
+  <honeypotServers>
+    <server type="ssh"><enabled>true</enabled><port>22</port></server>
+    <server type="https"><enabled>true</enabled><port>443</port></server>
+  </honeypotServers>
+</config>`)
+
+	feed, ssh, https := cfg.ThreatFeed, cfg.Servers[0], cfg.Servers[1]
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"log", cfg.LogPath, DefaultLogPath},
+		{"threatfeed", feed.DatabasePath, DefaultThreatDatabasePath},
+		{"exclude list", feed.ExcludeListPath, DefaultExcludeListPath},
+		{"reports", feed.Reporting.HistoryPath, DefaultReportsPath},
+		{"threatfeed certificate", feed.CertPath, DefaultCertPathThreatFeed},
+		{"threatfeed key", feed.KeyPath, DefaultKeyPathThreatFeed},
+		{"SSH log", ssh.LogPath, DefaultLogPath},
+		{"SSH key", ssh.KeyPath, DefaultKeyPathSSH},
+		{"HTTPS certificate", https.CertPath, DefaultCertPathHTTPS},
+		{"HTTPS key", https.KeyPath, DefaultKeyPathHTTPS},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if want := filepath.Join(dir, tt.want); tt.got != want {
+				t.Errorf("got %q, want %q", tt.got, want)
+			}
+		})
 	}
 
-	s = loadTestServer(t, `<server type="ssh"><port>22</port><logPath>ssh.log</logPath></server>`)
-	if s.LogPath != "ssh.log" {
-		t.Errorf("LogPath = %q, want %q", s.LogPath, "ssh.log")
+	for _, name := range []string{"certs", "feed", "logs"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// Paths that are set are kept. Relative paths start from the folder that has
+// the config file.
+func TestInitCustomPaths(t *testing.T) {
+	other := filepath.Join(t.TempDir(), "other.log")
+	cfg, dir := initTestConfig(t, `<config>
+  <defaultLogPath>my.log</defaultLogPath>
+  <threatFeed><enabled>true</enabled><port>9000</port><databasePath>my/feed.csv</databasePath></threatFeed>
+  <honeypotServers>
+    <server type="tcp"><enabled>true</enabled><port>23</port></server>
+    <server type="ssh"><enabled>true</enabled><port>24</port><logPath>`+other+`</logPath></server>
+  </honeypotServers>
+</config>`)
+
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"log", cfg.LogPath, filepath.Join(dir, "my.log")},
+		{"threatfeed", cfg.ThreatFeed.DatabasePath, filepath.Join(dir, "my", "feed.csv")},
+		{"honeypot without a log path", cfg.Servers[0].LogPath, filepath.Join(dir, "my.log")},
+		{"honeypot with a log path", cfg.Servers[1].LogPath, other},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+		})
 	}
 }
 
