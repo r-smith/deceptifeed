@@ -430,6 +430,15 @@ main th a:hover {
     width: 1%;
 }
 
+/* Feed addresses on the home page */
+.feeds a {
+    overflow-wrap: anywhere;
+}
+
+.feeds td:first-child {
+    white-space: nowrap;
+}
+
 /* Settings shown as a list */
 .facts {
     border-top: 1px solid var(--line-strong);
@@ -858,6 +867,10 @@ main.login {
 }
 
 @media (max-width: 600px) {
+    .feeds th:first-child {
+        width: 1%;
+    }
+
     .data td {
         font-size: 0.875rem;
         padding-right: 0.5rem;

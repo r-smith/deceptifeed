@@ -289,7 +289,11 @@ func (s *webServer) handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 // delivers a static HTML document with information on accessing the
 // threatfeed.
 func handleHome(w http.ResponseWriter, r *http.Request) {
-	_ = parsedTemplates.ExecuteTemplate(w, "home.html", "home")
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	_ = parsedTemplates.ExecuteTemplate(w, "home.html", map[string]string{"URL": scheme + "://" + r.Host})
 }
 
 // handleDocs serves a static page with documentation for accessing the

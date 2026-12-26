@@ -1,7 +1,7 @@
 {{ template "head" . }}
 <body>
   <header>
-    {{- template "nav" . }}
+    {{- template "nav" "home" }}
   </header>
 
   <main>
@@ -10,16 +10,16 @@
       security tools at one of the addresses below, or <a href="/webfeed">view the feed</a> here.</p>
 
     <div class="section-title"><h2>Feed addresses</h2></div>
-    <table>
+    <table class="feeds">
       <thead>
         <tr><th>Format<th>Address<th class="hide-small">Best for
       </thead>
       <tbody>
-        <tr><td>Plain text<td><a class="mono" href="/plain">/plain</a><td class="hide-small">Firewalls. One IP address per line.
-        <tr><td>JSON<td><a class="mono" href="/json">/json</a><td class="hide-small">Scripts and other tools
-        <tr><td>CSV<td><a class="mono" href="/csv">/csv</a><td class="hide-small">Spreadsheets and other tools
-        <tr><td>STIX<td><a class="mono" href="/stix">/stix</a><td class="hide-small">Security tools that read STIX files
-        <tr><td>TAXII<td><a class="mono" href="/taxii2/">/taxii2/</a><td class="hide-small">Threat intelligence platforms
+        <tr><td>Plain text<td><a class="mono" href="/plain">{{ .URL }}/plain</a><td class="hide-small">Firewalls. One IP address per line.
+        <tr><td>JSON<td><a class="mono" href="/json">{{ .URL }}/json</a><td class="hide-small">Scripts and other tools
+        <tr><td>CSV<td><a class="mono" href="/csv">{{ .URL }}/csv</a><td class="hide-small">Spreadsheets and other tools
+        <tr><td>STIX<td><a class="mono" href="/stix">{{ .URL }}/stix</a><td class="hide-small">Security tools that read STIX files
+        <tr><td>TAXII<td><a class="mono" href="/taxii2/">{{ .URL }}/taxii2/</a><td class="hide-small">Threat intelligence platforms
       </tbody>
     </table>
     <p class="lead">The feed can also be sorted and filtered. <a href="/docs">See the docs</a> for the options.</p>
