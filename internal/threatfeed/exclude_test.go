@@ -84,7 +84,6 @@ func TestCheckExcludeList(t *testing.T) {
 		want string
 	}{
 		{"empty", "", ""},
-		{"default file", excludeHeader, ""},
 		{"valid entries", "203.0.113.5 # comment\n\n198.51.100.0/24\n2001:db8::/32", ""},
 		{"not an IP", "# comment\n203.0.113.5\n203.0.113.999", "line 3: '203.0.113.999' isn't an IP address or network"},
 		{"two on one line", "203.0.113.5 203.0.113.6", "line 1: '203.0.113.5 203.0.113.6' isn't an IP address or network"},
@@ -129,5 +128,26 @@ func TestSaveExcludeList(t *testing.T) {
 func TestSaveExcludeListWithoutFile(t *testing.T) {
 	if err := NewDB(config.ThreatFeed{}).SaveExcludeList("203.0.113.5"); err == nil {
 		t.Error("got no error without a file")
+	}
+}
+
+// Nothing is excluded after the file is deleted.
+func TestExcludeListDeleted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "exclude.txt")
+	if err := os.WriteFile(path, []byte("203.0.113.5"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	list := &excludeList{}
+	list.reload(path)
+	if !list.contains(netip.MustParseAddr("203.0.113.5")) {
+		t.Fatal("IP wasn't excluded")
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	list.reload(path)
+	if list.contains(netip.MustParseAddr("203.0.113.5")) {
+		t.Error("IP is still excluded")
 	}
 }

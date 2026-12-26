@@ -14,29 +14,6 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
-// excludeHeader is the default content written to a new exclude list file.
-const excludeHeader = `# -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-#
-# Deceptifeed: Threatfeed exclude list
-#
-# Entries in this file are ignored and filtered out of the threatfeed.
-# Changes are detected automatically while Deceptifeed is running.
-#
-# FORMAT:
-# - Single IP: 192.168.1.100
-# - Network:   172.16.0.0/24 (CIDR notation)
-#
-# COMMENTS:
-# - Use '#' for comments (can be at the start or middle of a line).
-#
-# -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
-
-
-# Example entries:
-# 192.168.0.15     # Ignore attack surface management platform
-# 10.0.50.0/24     # Ignore search engine crawler network
-`
-
 // excludeList stores IP addresses and network ranges to exclude from the
 // threatfeed.
 type excludeList struct {
@@ -60,8 +37,7 @@ type excludeList struct {
 	modTime time.Time
 }
 
-// initExcludeList checks for the existence of an exclude list file and creates
-// it with a default header if it's missing.
+// initExcludeList creates a blank exclude list file if it's missing.
 func initExcludeList(path string) error {
 	if path == "" {
 		return nil
@@ -69,7 +45,7 @@ func initExcludeList(path string) error {
 
 	_, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return os.WriteFile(path, []byte(excludeHeader), 0644)
+		return os.WriteFile(path, nil, 0644)
 	}
 	return err
 }
@@ -209,15 +185,15 @@ func (e *excludeList) reload(path string) {
 	e.reloadMu.Lock()
 	defer e.reloadMu.Unlock()
 
-	if path == "" {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// Nothing is excluded without a file.
 		e.mu.Lock()
 		e.ips, e.cidrs = nil, nil
 		e.mu.Unlock()
 		e.path = ""
 		return
 	}
-
-	info, err := os.Stat(path)
 	if err != nil {
 		return
 	}
