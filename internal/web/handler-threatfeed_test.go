@@ -79,6 +79,7 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		{"day", map[string]string{"weeklyDay": "Someday"}},
 		{"no file", map[string]string{"databasePath": ""}},
 		{"existing file", map[string]string{"databasePath": path}},
+		{"not an exclude list", map[string]string{"excludeListPath": path}},
 		{"same file", map[string]string{"databasePath": path + ".new", "historyPath": path + ".new"}},
 	}
 	for _, tt := range tests {

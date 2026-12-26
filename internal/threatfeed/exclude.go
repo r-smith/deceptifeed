@@ -3,6 +3,7 @@ package threatfeed
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/netip"
 	"os"
@@ -94,36 +95,22 @@ func parseExcludeList(path string) (map[netip.Addr]struct{}, []netip.Prefix, err
 	cidr := []netip.Prefix{}
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
-		line := scanner.Text()
-
-		// Remove comments and trim.
-		if i := strings.IndexByte(line, '#'); i != -1 {
-			line = line[:i]
-		}
-		line = strings.TrimSpace(line)
+		line := stripComment(scanner.Text())
 		if line == "" {
 			continue
 		}
 
-		// Try to parse as CIDR.
-		if prefix, err := netip.ParsePrefix(line); err == nil {
-			// Ensure canonical form (eg: 192.168.1.7/24 -> 192.168.1.0/24).
-			prefix = prefix.Masked()
-
-			// If it's a single IP expressed as CIDR, store as a single IP.
-			// Otherwise, store as CIDR.
-			if prefix.IsSingleIP() {
-				ips[prefix.Addr().Unmap()] = struct{}{}
-			} else {
-				cidr = append(cidr, prefix)
-			}
+		// Skip invalid lines.
+		prefix, err := parseExcludeEntry(line)
+		if err != nil {
 			continue
 		}
 
-		// Try to parse as single IP.
-		if addr, err := netip.ParseAddr(line); err == nil {
-			ips[addr.Unmap()] = struct{}{}
-			continue
+		// Store single IPs separately from networks.
+		if prefix.IsSingleIP() {
+			ips[prefix.Addr().Unmap()] = struct{}{}
+		} else {
+			cidr = append(cidr, prefix)
 		}
 	}
 
@@ -131,6 +118,88 @@ func parseExcludeList(path string) (map[netip.Addr]struct{}, []netip.Prefix, err
 		return nil, nil, err
 	}
 	return ips, cidr, nil
+}
+
+// stripComment removes the comment and surrounding whitespace from a line.
+func stripComment(line string) string {
+	line, _, _ = strings.Cut(line, "#")
+	return strings.TrimSpace(line)
+}
+
+// parseExcludeEntry parses an IP address or a network in CIDR notation. A
+// single IP is returned as a network with one address.
+func parseExcludeEntry(entry string) (netip.Prefix, error) {
+	if prefix, err := netip.ParsePrefix(entry); err == nil {
+		// Ensure canonical form (eg: 192.168.1.7/24 -> 192.168.1.0/24).
+		return prefix.Masked(), nil
+	}
+
+	addr, err := netip.ParseAddr(entry)
+	if err != nil {
+		return netip.Prefix{}, fmt.Errorf("'%s' isn't an IP address or network", entry)
+	}
+	return netip.PrefixFrom(addr, addr.BitLen()), nil
+}
+
+// CheckExcludeList returns an error for the first line in the text that isn't
+// a valid exclude list entry.
+func CheckExcludeList(text string) error {
+	n := 0
+	for line := range strings.Lines(text) {
+		n++
+		entry := stripComment(line)
+		if entry == "" {
+			continue
+		}
+		if _, err := parseExcludeEntry(entry); err != nil {
+			return fmt.Errorf("line %d: %w", n, err)
+		}
+	}
+	return nil
+}
+
+// ExcludeList returns the text of the exclude list file.
+func (tdb *DB) ExcludeList() (string, error) {
+	data, err := os.ReadFile(tdb.settings.Load().ExcludeListPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// SaveExcludeList replaces the text of the exclude list file and applies it.
+func (tdb *DB) SaveExcludeList(text string) error {
+	path := tdb.settings.Load().ExcludeListPath
+	if err := tdb.exclude.write(path, text); err != nil {
+		return err
+	}
+	tdb.exclude.reload(path)
+	return nil
+}
+
+// write replaces the text of the exclude list file.
+func (e *excludeList) write(path string, text string) error {
+	if path == "" {
+		return errors.New("no file is set for the exclude list")
+	}
+
+	e.reloadMu.Lock()
+	defer e.reloadMu.Unlock()
+
+	// Write to a temporary file, then replace the original.
+	tmpFile := path + ".tmp"
+	defer os.Remove(tmpFile)
+	if err := os.WriteFile(tmpFile, []byte(text), 0644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpFile, path); err != nil {
+		return err
+	}
+
+	// Always read the new text on the next reload, even if the modification
+	// time is the same.
+	e.path = ""
+	return nil
 }
 
 // reload checks if the exclude list file has been modified since the last load,
@@ -153,7 +222,7 @@ func (e *excludeList) reload(path string) {
 		return
 	}
 
-	if path == e.path && !info.ModTime().After(e.modTime) {
+	if path == e.path && info.ModTime().Equal(e.modTime) {
 		return
 	}
 

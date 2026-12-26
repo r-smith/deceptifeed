@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/r-smith/deceptifeed/internal/config"
 )
 
 // loadTestExcludeList writes text to a temporary exclude list and loads it.
@@ -72,5 +74,60 @@ func TestExcludeListEmpty(t *testing.T) {
 
 	if list.contains(netip.MustParseAddr("203.0.113.5")) {
 		t.Error("IP was excluded by an empty list")
+	}
+}
+
+func TestCheckExcludeList(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want string
+	}{
+		{"empty", "", ""},
+		{"default file", excludeHeader, ""},
+		{"valid entries", "203.0.113.5 # comment\n\n198.51.100.0/24\n2001:db8::/32", ""},
+		{"not an IP", "# comment\n203.0.113.5\n203.0.113.999", "line 3: '203.0.113.999' isn't an IP address or network"},
+		{"two on one line", "203.0.113.5 203.0.113.6", "line 1: '203.0.113.5 203.0.113.6' isn't an IP address or network"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ""
+			if err := CheckExcludeList(tt.text); err != nil {
+				got = err.Error()
+			}
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestSaveExcludeList verifies that a saved list is used right away.
+func TestSaveExcludeList(t *testing.T) {
+	dir := t.TempDir()
+	tdb := NewDB(config.ThreatFeed{
+		Enabled:         true,
+		DatabasePath:    filepath.Join(dir, "feed.csv"),
+		ExcludeListPath: filepath.Join(dir, "exclude.txt"),
+	})
+	tdb.Update(netip.MustParseAddr("203.0.113.5"))
+	tdb.Update(netip.MustParseAddr("203.0.113.6"))
+
+	const text = "203.0.113.5 # comment\n"
+	if err := tdb.SaveExcludeList(text); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tdb.ExcludeList(); err != nil || got != text {
+		t.Errorf("got %q, %v, want %q", got, err, text)
+	}
+	if got := tdb.Snapshot(Options{}); len(got) != 1 || got[0].IP.String() != "203.0.113.6" {
+		t.Errorf("got %v, want only 203.0.113.6", got)
+	}
+}
+
+func TestSaveExcludeListWithoutFile(t *testing.T) {
+	if err := NewDB(config.ThreatFeed{}).SaveExcludeList("203.0.113.5"); err == nil {
+		t.Error("got no error without a file")
 	}
 }

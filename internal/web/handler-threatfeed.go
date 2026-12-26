@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
 // threatFeedPage holds the data for the threat feed settings template. The
@@ -26,6 +27,7 @@ type threatFeedPage struct {
 	WeeklyTime        string
 	LogPath           string
 	DatabasePath      string
+	ExcludeListPath   string
 	HistoryPath       string
 
 	Weekdays []string
@@ -52,6 +54,7 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		WeeklyTime:        fmt.Sprintf("%02d:%02d", weekly.Hour, weekly.Minute),
 		LogPath:           cfg.LogPath,
 		DatabasePath:      feed.DatabasePath,
+		ExcludeListPath:   feed.ExcludeListPath,
 		HistoryPath:       feed.Reporting.HistoryPath,
 	}, nil)
 }
@@ -68,6 +71,7 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		WeeklyTime:        text("weeklyTime"),
 		LogPath:           text("logPath"),
 		DatabasePath:      text("databasePath"),
+		ExcludeListPath:   text("excludeListPath"),
 		HistoryPath:       text("historyPath"),
 	}
 
@@ -85,6 +89,9 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		if p.DatabasePath == p.HistoryPath {
 			return formError("The threat feed and report history need different files.")
 		}
+		if p.ExcludeListPath != "" && (p.ExcludeListPath == p.DatabasePath || p.ExcludeListPath == p.HistoryPath) {
+			return formError("The exclude list needs its own file.")
+		}
 
 		// Don't replace a file that has something else in it.
 		if err := checkNewFile(feed.DatabasePath, p.DatabasePath); err != nil {
@@ -94,9 +101,14 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 			return err
 		}
 
+		if err := checkExcludeFile(feed.ExcludeListPath, p.ExcludeListPath); err != nil {
+			return err
+		}
+
 		feed.ExpiryHours = hours
 		feed.IsPrivateIncluded = p.IsPrivateIncluded
 		feed.DatabasePath = p.DatabasePath
+		feed.ExcludeListPath = p.ExcludeListPath
 		feed.Reporting.Daily.Time = p.DailyTime
 		feed.Reporting.Weekly.Day = p.WeeklyDay
 		feed.Reporting.Weekly.Time = p.WeeklyTime
@@ -144,4 +156,24 @@ func checkNewFile(oldPath string, newPath string) error {
 	// The file is created again when there's something to save.
 	_ = f.Close()
 	return os.Remove(newPath)
+}
+
+// checkExcludeFile returns an error if the exclude list was changed to a file
+// that can't be used. The file can already exist if it's an exclude list.
+func checkExcludeFile(oldPath string, newPath string) error {
+	if newPath == "" || newPath == oldPath {
+		return nil
+	}
+
+	data, err := os.ReadFile(newPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return checkNewFile(oldPath, newPath)
+	}
+	if err != nil {
+		return formError(fmt.Sprintf("Can't use '%s': %v", newPath, err))
+	}
+	if err := threatfeed.CheckExcludeList(string(data)); err != nil {
+		return formError(fmt.Sprintf("'%s' isn't an exclude list: %v", newPath, err))
+	}
+	return nil
 }

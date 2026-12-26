@@ -40,7 +40,7 @@
           <tr><th>Threat Database</th><td class="blue">{{ if .C.ThreatFeed.DatabasePath }}{{ .C.ThreatFeed.DatabasePath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
           <tr><th>Include Private IPs</th><td>{{ if .C.ThreatFeed.IsPrivateIncluded }}<span class="red">Yes</span>{{ else }}<span class="green">No</span>{{ end }}</td></tr>
           <tr><th>Expiry Hours</th><td class="orange">{{ if eq .C.ThreatFeed.ExpiryHours 0 }}<span class="gray">(never expire)</span>{{ else }}{{ .C.ThreatFeed.ExpiryHours }}{{ end }}</td></tr>
-          <tr><th>Exclude List</th><td class="blue">{{ if .C.ThreatFeed.ExcludeListPath }}{{ .C.ThreatFeed.ExcludeListPath }}{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
+          <tr><th>Exclude List</th><td class="blue">{{ if .C.ThreatFeed.ExcludeListPath }}{{ .C.ThreatFeed.ExcludeListPath }} <a class="edit" href="/config/exclude-list">Edit</a>{{ else }}<span class="gray">(not set)</span>{{ end }}</td></tr>
         </tbody>
       </table>
 

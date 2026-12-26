@@ -34,6 +34,10 @@
         <label for="databasePath">Threat feed</label>
         <input id="databasePath" name="databasePath" type="text" value="{{ .DatabasePath }}" required>
 
+        <label for="excludeListPath">Exclude list</label>
+        <input id="excludeListPath" name="excludeListPath" type="text" value="{{ .ExcludeListPath }}" aria-describedby="excludeListPath-hint">
+        <p id="excludeListPath-hint" class="form-hint">If blank, nothing is excluded.</p>
+
         <label for="historyPath">Report history</label>
         <input id="historyPath" name="historyPath" type="text" value="{{ .HistoryPath }}" aria-describedby="historyPath-hint">
         <p id="historyPath-hint" class="form-hint">If blank, reports and alerts are lost when Deceptifeed restarts.</p>
