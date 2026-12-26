@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,11 +25,36 @@ type honeypotPage struct {
 	// S holds the settings shown in the form.
 	S config.Server
 
+	// RuleGroups holds the include and exclude rules shown in the form.
+	RuleGroups []ruleGroup
+
 	// These are shown for settings that aren't set.
 	DefaultLogPath   string
 	DefaultBanner    string
 	DefaultTimeout   int
 	DefaultErrorCode int
+}
+
+// ruleGroup is a list of rules in the form.
+type ruleGroup struct {
+	Hint  string
+	Rows  []ruleRow
+	Blank ruleRow // Used when adding a rule.
+}
+
+// ruleRow is a rule in the form. Kind is the start of its field names.
+type ruleRow struct {
+	Kind string
+	config.Rule
+}
+
+// newRuleGroup returns the rules for the form.
+func newRuleGroup(kind string, hint string, rules []config.Rule) ruleGroup {
+	group := ruleGroup{Hint: hint, Blank: ruleRow{Kind: kind}}
+	for _, rule := range rules {
+		group.Rows = append(group.Rows, ruleRow{kind, rule})
+	}
+	return group
 }
 
 // formError is a problem with a submitted form that the user needs to fix.
@@ -107,7 +133,19 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 	}
 	if srv.Type == config.HTTP || srv.Type == config.HTTPS {
 		d.DefaultTimeout = config.DefaultSessionTimeoutHTTP
+		d.RuleGroups = []ruleGroup{
+			newRuleGroup("include", "Only report interactions that match at least one of these. With no rules, everything is reported.", srv.Rules.Include),
+			newRuleGroup("exclude", "Never report interactions that match any of these.", srv.Rules.Exclude),
+		}
 	}
+
+	// Show line breaks as \n, since these are one-line fields.
+	lineBreaks := strings.NewReplacer("\r\n", `\n`, "\n", `\n`)
+	d.S.Banner = lineBreaks.Replace(srv.Banner)
+	for i := range d.S.Prompts {
+		d.S.Prompts[i].Text = lineBreaks.Replace(d.S.Prompts[i].Text)
+	}
+
 	if formErr != nil {
 		d.Error = formErr.Error()
 		if _, ok := errors.AsType[formError](formErr); !ok {
@@ -156,8 +194,7 @@ func checkPort(cfg *config.Config, srv *config.Server) error {
 	return nil
 }
 
-// parseHoneypot updates a honeypot's settings with the submitted form. Settings
-// that aren't in the form are left alone.
+// parseHoneypot updates a honeypot's settings with the submitted form.
 func parseHoneypot(r *http.Request, srv *config.Server) error {
 	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
 	checked := func(name string) bool { return r.PostFormValue(name) != "" }
@@ -177,6 +214,8 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 
 	isHTTP := srv.Type == config.HTTP || srv.Type == config.HTTPS
 	if isHTTP {
+		srv.Rules.Include = parseRules(r, "include")
+		srv.Rules.Exclude = parseRules(r, "exclude")
 		srv.SourceIPHeader = text("sourceIpHeader")
 		srv.HomePagePath = text("homePagePath")
 		srv.ErrorPagePath = text("errorPagePath")
@@ -195,6 +234,9 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 	}
 	if srv.Type == config.SSH || srv.Type == config.TCP {
 		srv.Banner = r.PostFormValue("banner")
+	}
+	if srv.Type == config.TCP {
+		srv.Prompts = parsePrompts(r)
 	}
 
 	// Check the values after setting them, so the form keeps what was entered.
@@ -227,8 +269,51 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 				return formError(fmt.Sprintf("The header %q must be a name and a value, such as \"Server: nginx\".", header))
 			}
 		}
+		for _, rule := range slices.Concat(srv.Rules.Include, srv.Rules.Exclude) {
+			if rule.Target == "" || rule.Pattern == "" {
+				return formError("Each rule needs something to check and a pattern.")
+			}
+			if _, err := regexp.Compile(rule.Pattern); err != nil {
+				return formError(fmt.Sprintf("A rule's pattern isn't a valid regular expression: %v", err))
+			}
+		}
 	}
 	return nil
+}
+
+// parseRules returns the submitted rules of one kind. Blank rows are skipped.
+func parseRules(r *http.Request, kind string) []config.Rule {
+	targets := r.PostForm[kind+"Target"]
+	negates := r.PostForm[kind+"Negate"]
+	patterns := r.PostForm[kind+"Pattern"]
+
+	var rules []config.Rule
+	for i := range min(len(targets), len(negates), len(patterns)) {
+		rule := config.Rule{
+			Target:  strings.TrimSpace(targets[i]),
+			Negate:  negates[i] == "true",
+			Pattern: patterns[i],
+		}
+		if rule.Target != "" || rule.Pattern != "" {
+			rules = append(rules, rule)
+		}
+	}
+	return rules
+}
+
+// parsePrompts returns the submitted prompts. Blank rows are skipped.
+func parsePrompts(r *http.Request) []config.Prompt {
+	texts := r.PostForm["promptText"]
+	logs := r.PostForm["promptLog"]
+
+	var prompts []config.Prompt
+	for i := range min(len(texts), len(logs)) {
+		prompt := config.Prompt{Text: texts[i], Log: strings.TrimSpace(logs[i])}
+		if prompt.Text != "" || prompt.Log != "" {
+			prompts = append(prompts, prompt)
+		}
+	}
+	return prompts
 }
 
 // parseNumber converts a form value to a number within the given range. It

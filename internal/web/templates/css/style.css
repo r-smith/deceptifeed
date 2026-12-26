@@ -410,6 +410,7 @@ label {
 }
 
 input,
+select,
 textarea {
     background-color: var(--bg-inset);
     border: 1px solid var(--border-strong);
@@ -423,6 +424,7 @@ textarea {
 }
 
 input:focus,
+select:focus,
 textarea:focus {
     border-color: var(--accent);
     outline: 1px solid var(--accent);
@@ -488,6 +490,33 @@ main p.form-error {
 
 ::placeholder {
     color: var(--text-dim);
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.settings .row input,
+.settings .row select {
+    flex: 1 1 8rem;
+    max-width: none;
+    width: 8rem;
+}
+
+.settings .row input.wide {
+    flex-grow: 4;
+}
+
+.rows button {
+    margin-top: 0;
+    width: auto;
+}
+
+.rows button.add-row {
+    margin-top: 0.75rem;
 }
 
 label.check {

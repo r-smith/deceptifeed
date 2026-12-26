@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,8 +53,8 @@ func submitHoneypot(s *webServer, port string, form url.Values) *httptest.Respon
 	return w
 }
 
-// TestChangeHoneypot verifies that submitted settings are saved, and that
-// settings that aren't in the form are kept.
+// TestChangeHoneypot verifies that submitted settings are saved, and that other
+// honeypots aren't changed.
 func TestChangeHoneypot(t *testing.T) {
 	s := newConfigServer(t)
 	w := submitHoneypot(s, "8080", url.Values{
@@ -62,6 +63,9 @@ func TestChangeHoneypot(t *testing.T) {
 		"sessionTimeout":  {""},
 		"errorCode":       {"403"},
 		"headers":         {"Server: nginx\r\n\r\nX-Test: a: b\r\n"},
+		"includeTarget":   {"path", "", "method"},
+		"includeNegate":   {"false", "false", "true"},
+		"includePattern":  {"^/admin", "", "^GET$"},
 	})
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
@@ -85,8 +89,8 @@ func TestChangeHoneypot(t *testing.T) {
 		if len(srv.Headers) != 2 || srv.CustomHeaders["X-Test"] != "a: b" {
 			t.Errorf("%s: wrong headers: %q", name, srv.Headers)
 		}
-		if len(srv.Rules.Include) != 1 {
-			t.Errorf("%s: the rules weren't kept", name)
+		if rules := srv.Rules.Include; len(rules) != 2 || rules[0].Pattern != "^/admin" || rules[0].Negate || !rules[1].Negate {
+			t.Errorf("%s: wrong rules: %+v", name, rules)
 		}
 		if other, err := findHoneypot(cfg, "2323"); err != nil || len(other.Prompts) != 1 {
 			t.Errorf("%s: the other honeypot changed", name)
@@ -111,6 +115,8 @@ func TestChangeHoneypotErrors(t *testing.T) {
 		{"negative timeout", "2323", url.Values{"port": {"2323"}, "sessionTimeout": {"-1"}}, "between 0 and 60"},
 		{"error code", "8080", url.Values{"port": {"8080"}, "errorCode": {"99"}}, "between 200 and 599"},
 		{"header", "8080", url.Values{"port": {"8080"}, "headers": {"nginx"}}, "must be a name and a value"},
+		{"rule without a pattern", "8080", url.Values{"port": {"8080"}, "excludeTarget": {"path"}, "excludeNegate": {"false"}, "excludePattern": {""}}, "needs something to check and a pattern"},
+		{"rule with a bad pattern", "8080", url.Values{"port": {"8080"}, "includeTarget": {"path"}, "includeNegate": {"false"}, "includePattern": {"(a"}}, "valid regular expression"},
 		{"two proxy settings", "8080", url.Values{"port": {"8080"}, "useProxyProtocol": {"on"}, "sourceIpHeader": {"X-Real-IP"}}, "not both"},
 	}
 	for _, tt := range tests {
@@ -131,5 +137,33 @@ func TestChangeHoneypotErrors(t *testing.T) {
 
 	if w := submitHoneypot(newConfigServer(t), "1234", url.Values{"port": {"1234"}}); w.Code != http.StatusNotFound {
 		t.Errorf("got status %d for a honeypot that doesn't exist, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+// TestChangePrompts verifies that TCP prompts are saved, and that line breaks
+// are shown as \n in the form.
+func TestChangePrompts(t *testing.T) {
+	s := newConfigServer(t)
+	w := submitHoneypot(s, "2323", url.Values{
+		"port":       {"2323"},
+		"promptText": {`\nUsername: `, "", "Password: "},
+		"promptLog":  {"username", "", "none"},
+	})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d", w.Code, http.StatusSeeOther)
+	}
+	srv, err := findHoneypot(s.cfg.Load(), "2323")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []config.Prompt{{Text: `\nUsername: `, Log: "username"}, {Text: "Password: ", Log: "none"}}
+	if !slices.Equal(srv.Prompts, want) {
+		t.Errorf("got prompts %q, want %q", srv.Prompts, want)
+	}
+
+	w = httptest.NewRecorder()
+	s.showHoneypot(w, httptest.NewRequest(http.MethodGet, "/", nil), config.Server{Type: config.TCP, Banner: "a\r\nb\nc"}, nil)
+	if !strings.Contains(w.Body.String(), `value="a\nb\nc"`) {
+		t.Error(`line breaks aren't shown as \n`)
 	}
 }

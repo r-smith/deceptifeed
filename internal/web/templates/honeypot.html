@@ -23,6 +23,25 @@
         <p class="form-hint">Add an IP address to the threat feed when it:</p>
         <label class="check"><input name="reportConnections" type="checkbox" {{- if .S.ReportConnections }} checked{{ end }}> Connects to this honeypot</label>
         <label class="check"><input name="reportInteractions" type="checkbox" {{- if .S.ReportInteractions }} checked{{ end }}> Interacts with this honeypot</label>
+        {{- range .RuleGroups }}
+
+        <p class="form-hint">{{ .Hint }}</p>
+        <div class="rows">
+          {{- range .Rows }}{{ template "rule-row" . }}{{ end }}
+          <template>{{ template "rule-row" .Blank }}</template>
+          <button type="button" class="add-row">Add rule</button>
+        </div>
+        {{- end }}
+        {{- if $isHTTP }}
+        <datalist id="targets">
+          <option value="path"></option>
+          <option value="query"></option>
+          <option value="method"></option>
+          <option value="host"></option>
+          <option value="user-agent"></option>
+          <option value="authorization"></option>
+        </datalist>
+        {{- end }}
         {{- end }}
 
         <h3>Logging</h3>
@@ -54,6 +73,14 @@
         <input id="banner" name="banner" type="text" value="{{ .S.Banner }}" {{- if eq $type "ssh" }} placeholder="{{ .DefaultBanner }}"{{ else }} aria-describedby="banner-hint"{{ end }}>
         {{- if eq $type "tcp" }}
         <p id="banner-hint" class="form-hint">Use \n for a new line.</p>
+
+        <h3>Prompts</h3>
+        <p class="form-hint">Shown one at a time, waiting for a reply to each. The log name is how the reply appears in the log. Use "none" to leave it out.</p>
+        <div class="rows">
+          {{- range .S.Prompts }}{{ template "prompt-row" . }}{{ end }}
+          <template>{{ template "prompt-row" }}</template>
+          <button type="button" class="add-row">Add prompt</button>
+        </div>
         {{- end }}
         {{- end }}
         {{- if $isHTTP }}
@@ -92,5 +119,37 @@
       </form>
     </article>
   </main>
+  <script>
+    // Add and remove rows in lists, such as rules and prompts.
+    document.querySelector('form.settings').addEventListener('click', (event) => {
+      if (event.target.matches('.add-row')) {
+        const template = event.target.parentElement.querySelector('template');
+        template.before(template.content.cloneNode(true));
+        template.previousElementSibling.querySelector('input').focus();
+      } else if (event.target.matches('.remove-row')) {
+        event.target.closest('.row').remove();
+      }
+    });
+  </script>
 </body>
 </html>
+
+{{- define "rule-row" }}
+          <div class="row">
+            <input name="{{ .Kind }}Target" type="text" value="{{ .Target }}" list="targets" placeholder="path" aria-label="What to check">
+            <select name="{{ .Kind }}Negate" aria-label="How to match">
+              <option value="false">matches</option>
+              <option value="true" {{- if .Negate }} selected{{ end }}>doesn't match</option>
+            </select>
+            <input class="wide" name="{{ .Kind }}Pattern" type="text" value="{{ .Pattern }}" placeholder="Regular expression" aria-label="Regular expression" spellcheck="false">
+            <button type="button" class="remove-row">Remove</button>
+          </div>
+{{- end }}
+
+{{- define "prompt-row" }}
+          <div class="row">
+            <input class="wide" name="promptText" type="text" value="{{ with . }}{{ .Text }}{{ end }}" placeholder="Username: " aria-label="Prompt">
+            <input name="promptLog" type="text" value="{{ with . }}{{ .Log }}{{ end }}" placeholder="Log name" aria-label="Log name">
+            <button type="button" class="remove-row">Remove</button>
+          </div>
+{{- end }}
