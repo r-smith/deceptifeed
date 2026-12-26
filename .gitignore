@@ -22,9 +22,8 @@ go.work.sum
 deceptifeed
 !deceptifeed/
 
-# Ignore default user configuration and log files used by Deceptifeed.
-deceptifeed.*
-deceptifeed-*.*
+# Ignore local config and data used for development.
+/_dev/
 
 # Ignore build output directory used by Makefile.
 bin/
