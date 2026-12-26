@@ -14,7 +14,7 @@ body.full-width {
 }
 
 header {
-    padding: 0 0 4rem 0;
+    padding: 0 0 3rem 0;
     text-align: center;
 }
 
@@ -37,11 +37,10 @@ main.full-width {
 
 article {
     background-color: black;
-    border: 1px solid #556;
+    border: 1px solid #334;
     border-radius: 8px;
-    box-shadow: 1.25rem 1.25rem 16px rgba(0, 0, 0, 0.5);
     margin-bottom: 2rem;
-    padding: 3rem 5rem 3.5rem 5rem;
+    padding: 2.5rem 3.5rem 3rem 3.5rem;
 }
 
 article+article {
@@ -62,7 +61,7 @@ nav ul {
 
 nav li {
     float: left;
-    font-size: 1.075rem;
+    font-size: 1rem;
     margin-right: 1.25rem;
 }
 
@@ -195,14 +194,16 @@ nav button:active .icon {
 /* ======== */
 h1.error {
     color: #d34;
-    font-size: 1.95rem;
-    margin: 0 0 1.5rem 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0 0 1.25rem 0;
 }
 
 h2 {
     color: #b6b;
-    font-size: 1.95rem;
-    margin: 0 0 1.5rem 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0 0 1.25rem 0;
 }
 
 h3 {
@@ -214,9 +215,9 @@ h3 {
 /* Paragraphs */
 /* ========== */
 p {
-    font-size: 1.05rem;
-    line-height: 1.9rem;
-    margin-bottom: 1.75rem;
+    font-size: 1rem;
+    line-height: 1.65rem;
+    margin-bottom: 1.25rem;
     margin-top: 1rem;
 }
 
@@ -236,7 +237,7 @@ p.error {
 /* Lists */
 /* ===== */
 main li+li {
-    margin-top: 0.75rem;
+    margin-top: 0.5rem;
 }
 
 main ul {
@@ -260,7 +261,7 @@ ul.no-bullets {
 
 ul.log-list {
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-    font-size: 1.1rem;
+    font-size: 1rem;
     line-height: 1.75rem;
     list-style-type: none;
     padding: 0;
@@ -277,7 +278,7 @@ main a {
 
 main a.endpoint {
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-    font-size: 1.05rem;
+    font-size: 1rem;
     text-underline-offset: 0.375rem;
 }
 
@@ -360,7 +361,6 @@ main.form-page {
 
 .form-page h2 {
     font-size: 1.4rem;
-    font-weight: 600;
     margin-bottom: 0.6rem;
 }
 
@@ -434,8 +434,8 @@ p.form-hint {
 /* ==== */
 pre {
     background-color: #050507;
-    border: 1px solid #446;
-    border-radius: 20px;
+    border: 1px solid #334;
+    border-radius: 6px;
     color: #ed6;
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
     font-size: 0.875rem;
@@ -450,7 +450,7 @@ pre {
 code {
     color: #6ef;
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-    font-size: 1.05rem;
+    font-size: 1rem;
     padding: 0 0.2rem;
     text-wrap: wrap;
     word-wrap: break-word;
@@ -548,7 +548,7 @@ table.docs-table {
 table.webfeed,
 table.logs {
     background: black;
-    border-bottom: 1px solid #a6f;
+    border-bottom: 1px solid #334;
     border-collapse: separate;
     border-spacing: 0;
     margin: 0 auto;
@@ -558,7 +558,7 @@ table.logs {
 .webfeed thead,
 .logs thead {
     background: black;
-    color: #ddd;
+    color: #99a;
     font-size: 0.95rem;
     position: sticky;
     text-align: left;
@@ -568,81 +568,73 @@ table.logs {
 
 .webfeed th,
 .logs th {
-    border-bottom: 1px solid #a6f;
-    padding: 0.7rem 1.25rem;
-}
-
-.logs th {
-    padding: 0.7rem 1rem;
+    border-bottom: 1px solid #334;
+    font-weight: 600;
+    padding: 0.6rem 1.25rem;
 }
 
 .webfeed td,
 .logs td {
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-    font-size: 1.1rem;
-    padding: 0.75rem 1.25rem;
+    font-size: 1rem;
+    padding: 0.4rem 1.25rem;
 }
 
 .logs td {
-    font-size: 1rem;
-    padding: 0.1rem 1rem;
+    padding: 0.1rem 1.25rem;
     vertical-align: top;
 }
 
 .webfeed tbody tr:hover,
 .logs tbody tr:hover {
-    background-color: #0c0e1e;
+    background-color: #12141f;
 }
 
 table.server-info {
+    border-spacing: 0;
+    border-top: 1px solid #334;
     color: #eee;
-    margin-bottom: 4.5rem;
-    table-layout: auto;
-}
-
-table.server-info:last-of-type {
-    margin-bottom: 0;
+    padding: 1.5rem 0;
+    width: 100%;
 }
 
 .server-info thead th {
-    font-size: 1.15rem;
-    font-weight: bold;
+    font-size: 1.05rem;
+    font-weight: 600;
     text-align: left;
 }
+
 .server-info thead tr:nth-child(2) th {
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: normal;
+    padding-bottom: 0.6rem;
 }
 
 .server-info tbody th,
 .server-info tbody td {
-    font-size: 1.025rem;
     font-weight: normal;
     overflow-wrap: anywhere;
-    padding: 0.19rem 0;
+    padding: 0.25rem 0;
+    text-align: left;
     vertical-align: top;
 }
 
 .server-info tbody th {
-    background: transparent;
-    color: #eee;
-    cursor: default;
-    padding-right: 0.9rem;
-    text-align: right;
+    color: #99a;
+    padding-right: 1rem;
     white-space: nowrap;
-    width: auto !important;
+    width: 13rem;
 }
 
-.server-info tbody td {
-    background: transparent;
-    border-bottom: none;
-    text-align: left;
+table.config-info {
+    border-top: none;
+    padding-top: 0;
 }
 
 table.config-info tbody th {
     padding: 0;
-    text-align: left;
 }
+
 table.config-info tbody tr:not(:last-child) td {
     padding-bottom: 1.75rem;
 }
@@ -694,7 +686,7 @@ table.config-info tbody tr:not(:last-child) td {
 table.live-logs {
     border-spacing: 0;
     font-family: 'Menlo', 'Consolas', 'Monaco', 'Liberation Mono', 'Lucida Console', monospace;
-    font-size: 1.1rem;
+    font-size: 1rem;
     margin: 0;
     overflow: auto;
     vertical-align: top;
@@ -707,23 +699,22 @@ table.live-logs {
 .live-logs th,
 .live-logs td {
     margin-bottom: 2rem;
-    padding: 1rem 2.25rem 1rem 0;
+    padding: 0.4rem 2.25rem 0.4rem 0;
     text-align: left;
     vertical-align: top;
 }
 
 .live-logs .timestamp {
-    color: #555;
-    font-weight: bold;
+    color: #889;
     white-space: nowrap;
 }
 
 .live-logs .source-ip {
-    color: #5ff;
+    color: #5dd;
 }
 
 .live-logs .event-details {
-    color: #ff5;
+    color: #ed6;
     overflow-wrap: anywhere;
 }
 
@@ -762,21 +753,13 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ======== */
 /* IP */
 .webfeed tbody td:nth-child(1) {
-    color: #1ee;
+    color: #5dd;
     overflow-wrap: anywhere;
-}
-
-.webfeed tbody tr:nth-child(odd) td:nth-child(1) {
-    color: #5ff;
 }
 
 /* Added */
 .webfeed tbody td:nth-child(2) {
-    color: #556;
-}
-
-.webfeed tbody tr:nth-child(odd) td:nth-child(2) {
-    color: #667;
+    color: #889;
 }
 
 /* Last Seen */
@@ -784,18 +767,10 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
     color: #ccd;
 }
 
-.webfeed tbody tr:nth-child(odd) td:nth-child(3) {
-    color: #dde;
-}
-
 /* Threat Score */
 .webfeed tbody td:nth-child(4) {
-    color: #ee6;
-    text-align: right
-}
-
-.webfeed tbody tr:nth-child(odd) td:nth-child(4) {
-    color: #ff5;
+    color: #ed6;
+    text-align: right;
 }
 
 /* ===== */
@@ -803,22 +778,14 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ===== */
 /* Count */
 .logs-stats tbody td:nth-child(1) {
-    color: #ee6;
+    color: #ed6;
     text-align: right;
-}
-
-.logs-stats tbody tr:nth-child(odd) td:nth-child(1) {
-    color: #ff5;
 }
 
 /* Value */
 .logs-stats tbody td:nth-child(2) {
-    color: #1ee;
+    color: #5dd;
     overflow-wrap: anywhere;
-}
-
-.logs-stats tbody tr:nth-child(odd) td:nth-child(2) {
-    color: #5ff;
 }
 
 /* ======== */
@@ -826,41 +793,25 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ======== */
 /* Time */
 .logs-ssh tbody td:nth-child(1) {
-    color: #778;
+    color: #889;
     white-space: nowrap;
-}
-
-.logs-ssh tbody tr:nth-child(odd) td:nth-child(1) {
-    color: #99a;
 }
 
 /* Source IP */
 .logs-ssh tbody td:nth-child(2) {
-    color: #1ee;
-}
-
-.logs-ssh tbody tr:nth-child(odd) td:nth-child(2) {
-    color: #5ff;
+    color: #5dd;
 }
 
 /* Username */
 .logs-ssh tbody td:nth-child(3) {
-    color: #ed7;
+    color: #ed6;
     overflow-wrap: anywhere;
-}
-
-.logs-ssh tbody tr:nth-child(odd) td:nth-child(3) {
-    color: #ff5;
 }
 
 /* Password */
 .logs-ssh tbody td:nth-child(4) {
-    color: #8bf;
+    color: #9cf;
     overflow-wrap: anywhere;
-}
-
-.logs-ssh tbody tr:nth-child(odd) td:nth-child(4) {
-    color: #69e;
 }
 
 /* ========= */
@@ -868,53 +819,29 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 /* ========= */
 /* Time */
 .logs-http tbody td:nth-child(1) {
-    color: #778;
+    color: #889;
     white-space: nowrap;
-}
-
-.logs-http tbody tr:nth-child(odd) td:nth-child(1) {
-    color: #99a;
 }
 
 /* Source IP */
 .logs-http tbody td:nth-child(2) {
-    color: #1ee;
-}
-
-.logs-http tbody tr:nth-child(odd) td:nth-child(2) {
-    color: #5ff;
+    color: #5dd;
 }
 
 /* Method */
 .logs-http tbody td:nth-child(3) {
-    color: #8bf;
-}
-
-.logs-http tbody tr:nth-child(odd) td:nth-child(3) {
-    color: #69e;
+    color: #9cf;
 }
 
 /* Path */
 .logs-http tbody td:nth-child(4) {
-    color: #ed7;
+    color: #ed6;
     overflow-wrap: anywhere;
-}
-
-.logs-http tbody tr:nth-child(odd) td:nth-child(4) {
-    color: #ff5;
 }
 
 /* ============= */
 /* Media Queries */
 /* ============= */
-@media (max-width: 920px) {
-
-    .webfeed td,
-    .webfeed th {
-        font-size: 1rem;
-    }
-}
-
 @media (max-width: 900px) {
     li.logo {
         float: none;
@@ -959,9 +886,8 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 
     article {
         border: none;
-        box-shadow: none;
         margin-bottom: 1rem;
-        padding: 3rem;
+        padding: 2rem 1.5rem;
     }
 
     .api-table {
@@ -1007,7 +933,7 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 @media (max-width: 700px) {
     .webfeed td,
     .webfeed th {
-        padding: 0.75rem 1rem;
+        padding: 0.4rem 1rem;
     }
 
     .webfeed tbody td:nth-child(4) {
@@ -1022,7 +948,7 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
 
     .webfeed td,
     .webfeed th {
-        padding: 0.75rem;
+        padding: 0.4rem 0.75rem;
     }
 }
 
@@ -1060,13 +986,13 @@ table.live-logs td.tooltip:hover pre.tooltip-content {
         display: inline-flex;
     }
 
-    article {
-        padding: 3rem 1.5rem;
-    }
-
     .webfeed td,
     .webfeed th {
-        padding: 0.5rem;
+        padding: 0.4rem 0.5rem;
+    }
+
+    .server-info tbody th {
+        width: auto;
     }
 
     .logs td,
