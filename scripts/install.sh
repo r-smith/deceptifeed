@@ -6,9 +6,8 @@
 install_dir="/opt/deceptifeed"
 username="deceptifeed"
 target_bin="${install_dir}/bin/deceptifeed"
-target_cfg="${install_dir}/etc/config.xml"
+target_cfg="${install_dir}/config.xml"
 source_bin="deceptifeed"
-source_cfg="default-config.xml"
 script_dir=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 systemd_check_dir="/run/systemd/system"
 systemd_dir="/etc/systemd/system"
@@ -121,7 +120,7 @@ upgrade_app() {
     fi
 
     # Set file permissions.
-    chown root:root "${install_dir}" "${install_dir}/bin" "${target_bin}"
+    chown root:root "${install_dir}/bin" "${target_bin}"
     chmod 755 "${target_bin}"
     setcap cap_net_bind_service=+ep "${target_bin}"
 
@@ -141,10 +140,10 @@ upgrade_app() {
 # install_app:
 # Executes the installation process. This includes:
 #   1. Run the upgrade_app function if a previous installation is detected.
-#   2. Create the directory structure.
-#   3. Copy the binary and default config to the installation directory.
+#   2. Create the installation directory.
+#   3. Copy the binary to the installation directory.
 #   4. Create a service account user for running the application.
-#   5. Assign the user ownership of the directories the application writes to.
+#   5. Assign the user ownership of everything except the binary.
 #   6. Run setcap on the binary to allow it to bind to ports < 1024 when
 #      running as a non-root user.
 #   7. Create a systemd service, start the service, and configure for automatic
@@ -164,17 +163,9 @@ install_app() {
         exit 1
     fi
 
-    # Locate the configuration file relative to the script's path.
-    if [[ -f "${script_dir}/${source_cfg}" ]]; then
-        # Found in the same directory as the script.
-        source_cfg="${script_dir}/${source_cfg}"
-    elif [[ -f "${script_dir}/../configs/${source_cfg}" ]]; then
-        # Found in ../configs relative to the script.
-        source_cfg="${script_dir}/../configs/${source_cfg}"
-    else
-        # Could not locate.
-        echo -e "${msg_error} ${white}Unable to locate the file: ${yellow}'${source_cfg}'${clear}\n" >&2
-        exit 1
+    # Version 0.70.0 and earlier put config.xml in etc/. Keep using it, if found.
+    if [[ -f "${install_dir}/etc/config.xml" ]]; then
+        target_cfg="${install_dir}/etc/config.xml"
     fi
 
     # Upgrade check.
@@ -187,8 +178,9 @@ install_app() {
     print_logo
     echo -e " ${msg_info}  ${gray}Installing to: ${cyan}${install_dir}/"
 
-    # Create the directory structure.
-    mkdir -p "${install_dir}/bin/" "${install_dir}/certs/" "${install_dir}/etc/" "${install_dir}/logs/"
+    # Create the installation directory. The app creates everything else when it
+    # starts.
+    mkdir -p "${install_dir}/bin/"
 
     # Copy the binary.
     if ! cp -f "${source_bin}" "${target_bin}"; then
@@ -196,15 +188,11 @@ install_app() {
         exit 1
     fi
 
-    # Copy the configuration file, if it doesn't already exist.
+    # Check for a configuration file from a previous installation.
+    local is_new_config=true
     if [[ -f "${target_cfg}" ]]; then
-        # Don't copy anything. An existing configuration file already exists.
         echo -e " ${msg_info}  ${gray}Keeping existing configuration found at: ${cyan}${target_cfg}"
-    else
-        if ! cp -f "${source_cfg}" "${target_cfg}"; then
-            echo -e " ${msg_error} ${white}Failed to copy file: ${yellow}'${source_cfg}' ${white}to: ${yellow}'${target_cfg}'${clear}\n" >&2
-            exit 1
-        fi
+        is_new_config=false
     fi
 
     # Create a new user for running the application.
@@ -226,10 +214,9 @@ install_app() {
 
     # Set file and directory permissions.
     echo -e " ${msg_info}  ${gray}Setting file and directory permissions.${clear}"
-    chown root:root "${install_dir}" "${install_dir}/bin" "${target_bin}"
-    chown -R "${username}":"${username}" "${install_dir}/certs" "${install_dir}/etc" "${install_dir}/logs"
+    chown -R "${username}":"${username}" "${install_dir}"
+    chown -R root:root "${install_dir}/bin"
     chmod 755 "${target_bin}"
-    chmod 644 "${target_cfg}"
 
     # Allow the app to bind to a port < 1024 when running as a non-root user.
     setcap cap_net_bind_service=+ep "${target_bin}"
@@ -259,12 +246,20 @@ EOF
     systemctl enable "${systemd_unit}" &>/dev/null
     systemctl start "${systemd_unit}"
 
+    # Get the first IP address of this system.
+    local ip_address
+    ip_address=$(hostname -I 2>/dev/null | awk '{print $1}')
+
     # Installation complete.
     echo
     echo -e " ${green}✓  ${white}Installation complete${clear}\n"
     echo -e "${yellow} Check service status: ${cyan}systemctl status ${service_short_name}${clear}"
     echo -e "${yellow}         Log location: ${cyan}${install_dir}/logs/${clear}"
-    echo -e "${yellow}   Configuration file: ${cyan}${target_cfg}${clear}\n\n"
+    echo -e "${yellow}   Configuration file: ${cyan}${target_cfg}${clear}\n"
+    if [[ "${is_new_config}" = true ]]; then
+        echo -e " ${white}To set a password and finish setup, open: ${cyan}http://${ip_address:-localhost}:9000${clear}\n"
+    fi
+    echo
 }
 
 # =============================================================================

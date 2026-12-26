@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -27,42 +26,37 @@ func saveTestFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// TestSaveIncludedConfigs verifies that saving the config files included with
+// TestSaveIncludedConfig verifies that saving the config file included with
 // Deceptifeed doesn't change any settings.
-func TestSaveIncludedConfigs(t *testing.T) {
-	for _, name := range []string{"default-config.xml", "docker-config.xml"} {
-		original, err := os.ReadFile(filepath.Join("..", "..", "configs", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Use a temporary directory, since saving creates missing directories.
-		dir := t.TempDir()
-		original = bytes.ReplaceAll(original, []byte("/opt/deceptifeed"), []byte(filepath.ToSlash(dir)))
-		path := filepath.Join(dir, "config.xml")
-		if err := os.WriteFile(path, original, 0644); err != nil {
-			t.Fatal(err)
-		}
+func TestSaveIncludedConfig(t *testing.T) {
+	original, err := os.ReadFile(filepath.Join("..", "..", "configs", "docker-config.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "config.xml")
+	if err := os.WriteFile(path, original, 0644); err != nil {
+		t.Fatal(err)
+	}
 
-		before, err := Load(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		first := saveTestFile(t, path)
-		after, err := Load(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(before, after) {
-			t.Errorf("%s: settings changed after saving", name)
-		}
+	before, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := saveTestFile(t, path)
+	after, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Error("settings changed after saving")
+	}
 
-		// Saving again doesn't change the file or the backup.
-		if second := saveTestFile(t, path); second != first {
-			t.Errorf("%s: file changed after saving again", name)
-		}
-		if backup, _ := os.ReadFile(path + ".bak"); string(backup) != string(original) {
-			t.Errorf("%s: backup doesn't match the original file", name)
-		}
+	// Saving again doesn't change the file or the backup.
+	if second := saveTestFile(t, path); second != first {
+		t.Error("file changed after saving again")
+	}
+	if backup, _ := os.ReadFile(path + ".bak"); string(backup) != string(original) {
+		t.Error("backup doesn't match the original file")
 	}
 }
 

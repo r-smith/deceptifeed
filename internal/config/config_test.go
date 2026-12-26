@@ -39,14 +39,10 @@ func loadTestServer(t *testing.T, server string) Server {
 	return cfg.Servers[0]
 }
 
-// The config files included with Deceptifeed must always load.
-func TestLoadIncludedConfigs(t *testing.T) {
-	for _, name := range []string{"default-config.xml", "docker-config.xml"} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := Load(filepath.Join("..", "..", "configs", name)); err != nil {
-				t.Error(err)
-			}
-		})
+// The config file included with Deceptifeed must always load.
+func TestLoadIncludedConfig(t *testing.T) {
+	if _, err := Load(filepath.Join("..", "..", "configs", "docker-config.xml")); err != nil {
+		t.Error(err)
 	}
 }
 
