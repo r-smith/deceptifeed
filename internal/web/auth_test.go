@@ -79,6 +79,10 @@ func TestSetup(t *testing.T) {
 // TestDamagedPassword verifies a damaged password file doesn't allow logging in
 // or setting a new password.
 func TestDamagedPassword(t *testing.T) {
+	synctest.Test(t, testDamagedPassword)
+}
+
+func testDamagedPassword(t *testing.T) {
 	for _, data := range []string{"", "{}", "not json"} {
 		path := filepath.Join(t.TempDir(), authFileName)
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
@@ -109,6 +113,10 @@ func submitLogin(s *webServer, password string) *httptest.ResponseRecorder {
 
 // TestLogin verifies only the correct password logs in.
 func TestLogin(t *testing.T) {
+	synctest.Test(t, testLogin)
+}
+
+func testLogin(t *testing.T) {
 	a := newAuth(filepath.Join(t.TempDir(), authFileName))
 	s := &webServer{cfg: &config.Config{}, auth: a}
 	const password = "correct horse battery"
@@ -141,6 +149,29 @@ func TestLogin(t *testing.T) {
 	if !s.isLoggedIn(r) {
 		t.Error("not logged in with the cookie")
 	}
+}
+
+// TestWrongPasswordDelay verifies only wrong passwords are slowed down.
+func TestWrongPasswordDelay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const password = "correct horse battery"
+		a := newAuth(filepath.Join(t.TempDir(), authFileName))
+		if err := a.setup(password); err != nil {
+			t.Fatal(err)
+		}
+
+		start := time.Now()
+		a.checkPassword("wrong")
+		if got := time.Since(start); got != wrongPasswordDelay {
+			t.Errorf("wrong password took %v, want %v", got, wrongPasswordDelay)
+		}
+
+		start = time.Now()
+		a.checkPassword(password)
+		if got := time.Since(start); got != 0 {
+			t.Errorf("correct password was delayed by %v", got)
+		}
+	})
 }
 
 // TestSessionExpires verifies login sessions end after sessionLength.

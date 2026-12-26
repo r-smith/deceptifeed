@@ -29,6 +29,9 @@ const (
 
 	// sessionLength is how long a browser stays logged in.
 	sessionLength = 7 * 24 * time.Hour
+
+	// wrongPasswordDelay is how long to wait after a wrong password.
+	wrongPasswordDelay = time.Second
 )
 
 // passwordHash is the saved form of a password. The password itself is never
@@ -61,6 +64,9 @@ func (p passwordHash) matches(password string) bool {
 type auth struct {
 	path    string
 	loadErr error // Set if the saved password couldn't be loaded.
+
+	// checkMu allows only one password check at a time.
+	checkMu sync.Mutex
 
 	mu         sync.Mutex
 	password   passwordHash
@@ -124,13 +130,21 @@ func (a *auth) setup(password string) error {
 	return nil
 }
 
-// checkPassword reports whether the password is correct.
+// checkPassword reports whether the password is correct. It checks one password
+// at a time and pauses after a wrong one, to limit how fast they can be tried.
 func (a *auth) checkPassword(password string) bool {
+	a.checkMu.Lock()
+	defer a.checkMu.Unlock()
+
 	a.mu.Lock()
 	saved := a.password
 	a.mu.Unlock()
 
-	return saved.matches(password)
+	if !saved.matches(password) {
+		time.Sleep(wrongPasswordDelay)
+		return false
+	}
+	return true
 }
 
 // newSession starts a login session and returns its ID.
