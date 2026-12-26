@@ -60,15 +60,17 @@ type history struct {
 // source for Atom feeds.
 type Reporter struct {
 	sync.RWMutex
-	db       *DB
-	history  *history
-	settings *config.Reporting
-	diskMu   sync.Mutex
+	db      *DB
+	history *history
+	diskMu  sync.Mutex
+
+	// These signal that a report's schedule was changed.
+	dailyChanged  chan struct{}
+	weeklyChanged chan struct{}
 }
 
-// newReporter initializes a new Reporter instance using the provided
-// reporting settings and threatfeed database.
-func newReporter(cfg *config.Reporting, db *DB) *Reporter {
+// newReporter initializes a new Reporter instance for the threatfeed database.
+func newReporter(db *DB) *Reporter {
 	return &Reporter{
 		db: db,
 		history: &history{
@@ -77,7 +79,35 @@ func newReporter(cfg *config.Reporting, db *DB) *Reporter {
 			Hourly: []stat{},
 			Alerts: []alert{},
 		},
-		settings: cfg,
+		dailyChanged:  make(chan struct{}, 1),
+		weeklyChanged: make(chan struct{}, 1),
+	}
+}
+
+// settings returns the current reporting settings.
+func (rpt *Reporter) settings() config.Reporting {
+	return rpt.db.settings.Load().Reporting
+}
+
+// settingsChanged updates the reports after the settings are changed.
+func (rpt *Reporter) settingsChanged(before config.Reporting, after config.Reporting) {
+	notify := func(changed chan struct{}) {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}
+	if before.Daily != after.Daily {
+		notify(rpt.dailyChanged)
+	}
+	if before.Weekly != after.Weekly {
+		notify(rpt.weeklyChanged)
+	}
+
+	if before.HistoryPath != after.HistoryPath {
+		if err := rpt.save(); err != nil {
+			console.Error(console.Feed, "Couldn't save report history: %v", err)
+		}
 	}
 }
 
@@ -241,7 +271,7 @@ func rankIPs(s *stat, snaps []ipSnapshot) {
 // ensures a persistent Atom ID exists and creates an initial history file if
 // it's missing.
 func (rpt *Reporter) load() {
-	data, err := os.ReadFile(rpt.settings.HistoryPath)
+	data, err := os.ReadFile(rpt.settings().HistoryPath)
 
 	rpt.Lock()
 
@@ -281,7 +311,8 @@ func (rpt *Reporter) load() {
 
 // save records the in-memory reporting state (statistics and alerts) to disk.
 func (rpt *Reporter) save() error {
-	if rpt.settings.HistoryPath == "" {
+	path := rpt.settings().HistoryPath
+	if path == "" {
 		return nil
 	}
 
@@ -297,7 +328,7 @@ func (rpt *Reporter) save() error {
 	}
 
 	// Prepare a temp file.
-	tmpFile := rpt.settings.HistoryPath + ".tmp"
+	tmpFile := path + ".tmp"
 	f, err := os.OpenFile(tmpFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	if err != nil {
 		return fmt.Errorf("failed to open temp file: %w", err)
@@ -319,7 +350,7 @@ func (rpt *Reporter) save() error {
 	}
 
 	// Replace (or create) the history file with the temp file.
-	if err := os.Rename(tmpFile, rpt.settings.HistoryPath); err != nil {
+	if err := os.Rename(tmpFile, path); err != nil {
 		return fmt.Errorf("failed to commit history file: %w", err)
 	}
 
@@ -351,10 +382,7 @@ func (rpt *Reporter) startHourly() {
 // snapshot once per day.
 func (rpt *Reporter) startDaily() {
 	for {
-		// Target configured time.
-		timer := time.NewTimer(durationUntil(-1, rpt.settings.Daily.Hour, rpt.settings.Daily.Minute))
-		<-timer.C
-		timer.Stop()
+		rpt.waitForDaily()
 
 		if err := rpt.run(daily); err != nil {
 			console.Error(console.Feed, "Couldn't save daily statistics: %v", err)
@@ -366,17 +394,36 @@ func (rpt *Reporter) startDaily() {
 // snapshot once per week.
 func (rpt *Reporter) startWeekly() {
 	for {
-		// Target configured day and time.
-		timer := time.NewTimer(durationUntil(
-			rpt.settings.Weekly.Weekday,
-			rpt.settings.Weekly.Hour,
-			rpt.settings.Weekly.Minute),
-		)
-		<-timer.C
-		timer.Stop()
+		rpt.waitForWeekly()
 
 		if err := rpt.run(weekly); err != nil {
 			console.Error(console.Feed, "Couldn't save weekly statistics: %v", err)
+		}
+	}
+}
+
+// waitForDaily waits until it's time for the daily report. It starts over if
+// the time is changed.
+func (rpt *Reporter) waitForDaily() {
+	for {
+		at := rpt.settings().Daily
+		select {
+		case <-time.After(durationUntil(-1, at.Hour, at.Minute)):
+			return
+		case <-rpt.dailyChanged:
+		}
+	}
+}
+
+// waitForWeekly waits until it's time for the weekly report. It starts over if
+// the day or time is changed.
+func (rpt *Reporter) waitForWeekly() {
+	for {
+		at := rpt.settings().Weekly
+		select {
+		case <-time.After(durationUntil(at.Weekday, at.Hour, at.Minute)):
+			return
+		case <-rpt.weeklyChanged:
 		}
 	}
 }

@@ -48,6 +48,13 @@ type excludeList struct {
 	// cidrs stores network ranges to exclude.
 	cidrs []netip.Prefix
 
+	// reloadMu allows only one reload at a time. It protects access to path and
+	// modTime.
+	reloadMu sync.Mutex
+
+	// path is the exclude file that was last loaded.
+	path string
+
 	// modTime tracks the last modification time of the exclude file.
 	modTime time.Time
 }
@@ -126,10 +133,18 @@ func parseExcludeList(path string) (map[netip.Addr]struct{}, []netip.Prefix, err
 	return ips, cidr, nil
 }
 
-// reload checks if the exclude list file has been modified since the last load.
-// If newer, it parses the file and updates the in-memory exclude list.
+// reload checks if the exclude list file has been modified since the last load,
+// or if a different file is used. If so, it parses the file and updates the
+// in-memory exclude list.
 func (e *excludeList) reload(path string) {
+	e.reloadMu.Lock()
+	defer e.reloadMu.Unlock()
+
 	if path == "" {
+		e.mu.Lock()
+		e.ips, e.cidrs = nil, nil
+		e.mu.Unlock()
+		e.path = ""
 		return
 	}
 
@@ -138,7 +153,7 @@ func (e *excludeList) reload(path string) {
 		return
 	}
 
-	if !info.ModTime().After(e.modTime) {
+	if path == e.path && !info.ModTime().After(e.modTime) {
 		return
 	}
 
@@ -159,6 +174,7 @@ func (e *excludeList) reload(path string) {
 	}
 
 	// Update last modified timestamp.
+	e.path = path
 	e.modTime = info.ModTime()
 }
 

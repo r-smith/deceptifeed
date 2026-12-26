@@ -147,6 +147,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /{$}", enforcePrivateIP(s.requireLogin(handleHome)))
 	mux.HandleFunc("GET /docs", enforcePrivateIP(s.requireLogin(handleDocs)))
 	mux.HandleFunc("GET /config", enforcePrivateIP(s.requireLogin(s.handleConfig)))
+	mux.HandleFunc("GET /config/threatfeed", enforcePrivateIP(s.requireLogin(s.handleThreatFeed)))
+	mux.HandleFunc("POST /config/threatfeed", enforcePrivateIP(s.requireLogin(s.handleThreatFeedSubmit)))
 	mux.HandleFunc("GET /config/honeypot/{port}", enforcePrivateIP(s.requireLogin(s.handleHoneypot)))
 	mux.HandleFunc("POST /config/honeypot/{port}", enforcePrivateIP(s.requireLogin(s.handleHoneypotSubmit)))
 	mux.HandleFunc("POST /config/honeypot/{port}/delete", enforcePrivateIP(s.requireLogin(s.handleDeleteHoneypot)))

@@ -18,7 +18,14 @@
 
       <table class="server-info">
         <thead>
-          <tr><th class="cyan" colspan="2">Threat Feed</th></tr>
+          <tr>
+            <th class="cyan" colspan="2">
+              {{- if .C.FilePath }}
+              <a class="edit" href="/config/threatfeed">Edit</a>
+              {{- end }}
+              Threat Feed
+            </th>
+          </tr>
           <tr><th class="gray" colspan="2">Port: <span class="orange">{{ .C.ThreatFeed.Port }}</span></th></tr>
         </thead>
         <tbody>

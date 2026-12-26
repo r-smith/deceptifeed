@@ -221,7 +221,7 @@ func TestRequireLogin(t *testing.T) {
 		return w.Code, w.Header().Get("Location")
 	}
 
-	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
 		if code, location := get(path, nil); code != http.StatusSeeOther || location != "/login" {
 			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
 		}

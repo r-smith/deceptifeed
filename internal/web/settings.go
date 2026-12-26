@@ -1,0 +1,62 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/console"
+)
+
+// changeConfig changes the settings, saves them to the configuration file, and
+// applies them. Nothing changes if it returns an error.
+func (s *webServer) changeConfig(change func(*config.Config) error) error {
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
+
+	cfg, err := config.Read(s.cfg.Load().FilePath)
+	if err != nil {
+		return err
+	}
+	if err := change(cfg); err != nil {
+		return err
+	}
+	ready, err := cfg.Save()
+	if err != nil {
+		return err
+	}
+	console.Info(console.Cfg, "Settings saved to '%s'", cfg.FilePath)
+	s.cfg.Store(ready)
+	s.db.Apply(ready.ThreatFeed)
+
+	// Honeypots that can't start are shown on the Config page.
+	_ = s.honeypots.Apply(ready.Servers)
+	return nil
+}
+
+// formError is a problem with a submitted form that the user needs to fix.
+type formError string
+
+func (e formError) Error() string { return string(e) }
+
+// formMessage returns the message to show above a form for an error.
+func formMessage(err error) string {
+	if _, ok := errors.AsType[formError](err); ok {
+		return err.Error()
+	}
+	return fmt.Sprintf("The settings couldn't be saved: %v", err)
+}
+
+// parseNumber converts a form value to a number within the given range. It
+// returns unset if the value is blank.
+func parseNumber(value string, low int, high int, unset int) (int, error) {
+	if value == "" {
+		return unset, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < low || n > high {
+		return unset, fmt.Errorf("must be between %d and %d", low, high)
+	}
+	return n, nil
+}

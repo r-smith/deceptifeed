@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
-	"github.com/r-smith/deceptifeed/internal/console"
 )
 
 // honeypotPage holds the data for the honeypot settings template.
@@ -57,11 +56,6 @@ func newRuleGroup(kind string, hint string, rules []config.Rule) ruleGroup {
 	}
 	return group
 }
-
-// formError is a problem with a submitted form that the user needs to fix.
-type formError string
-
-func (e formError) Error() string { return string(e) }
 
 // errHoneypotNotFound is returned when there's no honeypot on the given port.
 var errHoneypotNotFound = errors.New("honeypot not found")
@@ -209,38 +203,10 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 	}
 
 	if formErr != nil {
-		d.Error = formErr.Error()
-		if _, ok := errors.AsType[formError](formErr); !ok {
-			d.Error = fmt.Sprintf("The settings couldn't be saved: %v", formErr)
-		}
+		d.Error = formMessage(formErr)
 		w.WriteHeader(http.StatusBadRequest)
 	}
 	_ = parsedTemplates.ExecuteTemplate(w, "honeypot.html", d)
-}
-
-// changeConfig changes the settings, saves them to the configuration file, and
-// applies them to the honeypots. Nothing changes if it returns an error.
-func (s *webServer) changeConfig(change func(*config.Config) error) error {
-	s.saveMu.Lock()
-	defer s.saveMu.Unlock()
-
-	cfg, err := config.Read(s.cfg.Load().FilePath)
-	if err != nil {
-		return err
-	}
-	if err := change(cfg); err != nil {
-		return err
-	}
-	ready, err := cfg.Save()
-	if err != nil {
-		return err
-	}
-	console.Info(console.Cfg, "Settings saved to '%s'", cfg.FilePath)
-	s.cfg.Store(ready)
-
-	// Honeypots that can't start are shown on the Config page.
-	_ = s.honeypots.Apply(ready.Servers)
-	return nil
 }
 
 // checkPort returns an error if something else uses the honeypot's port.
@@ -376,17 +342,4 @@ func parsePrompts(r *http.Request) []config.Prompt {
 		}
 	}
 	return prompts
-}
-
-// parseNumber converts a form value to a number within the given range. It
-// returns unset if the value is blank.
-func parseNumber(value string, low int, high int, unset int) (int, error) {
-	if value == "" {
-		return unset, nil
-	}
-	n, err := strconv.Atoi(value)
-	if err != nil || n < low || n > high {
-		return unset, fmt.Errorf("must be between %d and %d", low, high)
-	}
-	return n, nil
 }

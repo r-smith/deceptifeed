@@ -1,0 +1,53 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" .NavData }}
+  </header>
+  <main>
+    <article>
+      <h2>Threat Feed</h2>
+      {{- if .Error }}
+      <p class="form-error" role="alert">{{ .Error }}</p>
+      {{- end }}
+      <form class="settings" method="post" action="/config/threatfeed">
+        <label for="expiryHours">Remove inactive IPs after this many hours</label>
+        <input id="expiryHours" name="expiryHours" type="number" min="0" max="100000" value="{{ .ExpiryHours }}" required aria-describedby="expiryHours-hint">
+        <p id="expiryHours-hint" class="form-hint">Use 0 to keep them forever.</p>
+
+        <label class="check"><input name="includePrivate" type="checkbox" {{- if .IsPrivateIncluded }} checked{{ end }}> Include private IPs</label>
+
+        <h3>Reports</h3>
+        <label for="dailyTime">Daily report time</label>
+        <input id="dailyTime" name="dailyTime" type="time" value="{{ .DailyTime }}" required>
+
+        <label for="weeklyDay">Weekly report day</label>
+        <select id="weeklyDay" name="weeklyDay">
+          {{- range .Weekdays }}
+          <option {{- if eq . $.WeeklyDay }} selected{{ end }}>{{ . }}</option>
+          {{- end }}
+        </select>
+
+        <label for="weeklyTime">Weekly report time</label>
+        <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
+
+        <h3>Files</h3>
+        <label for="databasePath">Threat feed</label>
+        <input id="databasePath" name="databasePath" type="text" value="{{ .DatabasePath }}" required>
+
+        <label for="historyPath">Report history</label>
+        <input id="historyPath" name="historyPath" type="text" value="{{ .HistoryPath }}" aria-describedby="historyPath-hint">
+        <p id="historyPath-hint" class="form-hint">If blank, reports and alerts are lost when Deceptifeed restarts.</p>
+
+        <label for="logPath">Default honeypot log</label>
+        <input id="logPath" name="logPath" type="text" value="{{ .LogPath }}" aria-describedby="logPath-hint">
+        <p id="logPath-hint" class="form-hint">Used by honeypots that don't have their own log file.</p>
+
+        <div class="form-actions">
+          <button type="submit">Save</button>
+          <a href="/config">Cancel</a>
+        </div>
+      </form>
+    </article>
+  </main>
+</body>
+</html>

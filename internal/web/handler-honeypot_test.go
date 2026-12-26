@@ -37,7 +37,8 @@ func newConfigServer(t *testing.T) *webServer {
 		t.Fatal(err)
 	}
 
-	s := &webServer{honeypots: honeypot.NewManager(threatfeed.NewDB(cfg.ThreatFeed), logmonitor.New())}
+	db := threatfeed.NewDB(cfg.ThreatFeed)
+	s := &webServer{db: db, honeypots: honeypot.NewManager(db, logmonitor.New())}
 	t.Cleanup(s.honeypots.StopAll)
 	s.cfg.Store(cfg)
 	return s
