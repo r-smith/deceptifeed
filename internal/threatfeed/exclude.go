@@ -143,6 +143,12 @@ func (tdb *DB) ExcludeList() (string, error) {
 	return string(data), nil
 }
 
+// ExcludeCount returns the number of IP addresses and networks in the exclude
+// list.
+func (tdb *DB) ExcludeCount() int {
+	return tdb.exclude.count()
+}
+
 // SaveExcludeList replaces the text of the exclude list file and applies it.
 func (tdb *DB) SaveExcludeList(text string) error {
 	path := tdb.settings.Load().ExcludeListPath
@@ -221,6 +227,14 @@ func (e *excludeList) reload(path string) {
 	// Update last modified timestamp.
 	e.path = path
 	e.modTime = info.ModTime()
+}
+
+// count returns the number of IP addresses and networks in the exclude list.
+func (e *excludeList) count() int {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	return len(e.ips) + len(e.cidrs)
 }
 
 // contains returns whether the provided IP address is in the exclude list.

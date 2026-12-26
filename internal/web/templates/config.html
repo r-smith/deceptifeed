@@ -52,8 +52,7 @@
         <dt>HTTPS<dd>{{ if .EnableTLS }}On{{ else }}Off{{ end }}
         <dt>Inactive IPs<dd>{{ if .ExpiryHours }}Removed after {{ .ExpiryHours }} hours{{ else }}Kept forever{{ end }}
         <dt>Private IPs<dd>{{ if .IsPrivateIncluded }}Included{{ else }}Not included{{ end }}
-        <dt>Exclude list<dd><a class="action" href="/config/exclude-list">Edit</a><span class="path">{{ .ExcludeListPath }}</span>
-        <dt>Saved to<dd class="path">{{ .DatabasePath }}
+        <dt>Exclude list<dd><a class="action" href="/config/exclude-list">Edit</a>{{ $.ExcludeCount }} {{ if eq $.ExcludeCount 1 }}entry{{ else }}entries{{ end }}
       </dl>
       {{- end }}
     </section>

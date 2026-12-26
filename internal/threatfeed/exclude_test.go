@@ -125,6 +125,23 @@ func TestSaveExcludeList(t *testing.T) {
 	}
 }
 
+// TestExcludeCount verifies that comments and blank lines aren't counted.
+func TestExcludeCount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "exclude.txt")
+	tdb := NewDB(config.ThreatFeed{ExcludeListPath: path})
+	if got := tdb.ExcludeCount(); got != 0 {
+		t.Errorf("empty list: got %d, want 0", got)
+	}
+
+	const text = "# comment\n203.0.113.5\n\n2001:db8::1 # comment\n198.51.100.0/24\n"
+	if err := tdb.SaveExcludeList(text); err != nil {
+		t.Fatal(err)
+	}
+	if got := tdb.ExcludeCount(); got != 3 {
+		t.Errorf("got %d, want 3", got)
+	}
+}
+
 func TestSaveExcludeListWithoutFile(t *testing.T) {
 	if err := NewDB(config.ThreatFeed{}).SaveExcludeList("203.0.113.5"); err == nil {
 		t.Error("got no error without a file")

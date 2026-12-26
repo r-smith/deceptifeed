@@ -311,12 +311,19 @@ func handleCSS(w http.ResponseWriter, r *http.Request) {
 // handleConfig serves a page that displays the Deceptifeed configuration.
 func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
-		C       *config.Config
-		Failed  map[uint16]error
-		Version string
-		NavData string
+		C            *config.Config
+		Failed       map[uint16]error
+		ExcludeCount int
+		Version      string
+		NavData      string
 	}
-	d := templateData{C: s.cfg.Load(), Failed: s.honeypots.Failed(), Version: config.Version, NavData: "config"}
+	d := templateData{
+		C:            s.cfg.Load(),
+		Failed:       s.honeypots.Failed(),
+		ExcludeCount: s.db.ExcludeCount(),
+		Version:      config.Version,
+		NavData:      "config",
+	}
 	_ = parsedTemplates.ExecuteTemplate(w, "config.html", d)
 }
 
