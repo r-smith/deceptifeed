@@ -49,6 +49,14 @@
           {{- end }}
         </div>
       </section>
+      {{- else }}
+
+      <section>
+        <h3>Threat feed</h3>
+        <div>
+          <p class="form-hint">UDP honeypots don't add IP addresses to the threat feed. UDP doesn't confirm who sent a packet, so the source IP can be faked. That could put innocent IP addresses in the threat feed.</p>
+        </div>
+      </section>
       {{- end }}
 
       <section>
