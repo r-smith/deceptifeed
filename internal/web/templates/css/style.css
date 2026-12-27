@@ -370,6 +370,10 @@ main th a:hover {
     padding-top: 0.6rem;
 }
 
+.compact td:first-child code {
+    white-space: nowrap;
+}
+
 .compact+p {
     margin-top: 1rem;
 }

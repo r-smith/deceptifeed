@@ -47,20 +47,19 @@
       </table>
 
       <figure>
-        <figcaption>Retrieve the threat feed formatted as plain text:</figcaption>
+        <figcaption>Get the plain text feed:</figcaption>
         <pre>curl "{{ .URL }}/plain{{ with .Token }}?token={{ urlquery . }}{{ end }}"</pre>
       </figure>
       <figure>
-        <figcaption>Retrieve the threat feed formatted as JSON:</figcaption>
+        <figcaption>Get the JSON feed:</figcaption>
         <pre>curl "{{ .URL }}/json{{ with .Token }}?token={{ urlquery . }}{{ end }}"</pre>
       </figure>
     </section>
 
     <section>
       <div class="section-title"><h2>Query parameters</h2></div>
-      <p>All endpoints support optional query parameters to customize how the threat feed is formatted.
-        The following query parameters are supported:</p>
-      <table>
+      <p>Add these to the end of a URL to sort or filter the threat feed. They work with every endpoint except TAXII.</p>
+      <table class="compact">
         <thead>
           <tr>
             <th>Parameter</th>
@@ -70,53 +69,41 @@
         <tbody>
           <tr>
             <td><code>sort</code></td>
-            <td>Sort the results by a specific field. Valid values are:
-              <ul class="no-bullets">
-                <li><code>added</code></li>
-                <li><code>ip</code></li>
-                <li><code>last_seen</code></li>
-                <li><code>observations</code></li>
-              </ul>
-            </td>
+            <td>Sort by <code>added</code>, <code>ip</code>, <code>last_seen</code>, or <code>observations</code></td>
           </tr>
           <tr>
             <td><code>direction</code></td>
-            <td>Specify the sorting direction. Valid values are:
-              <ul class="no-bullets">
-                <li><code>asc</code> - Ascending order</li>
-                <li><code>desc</code> - Descending order</li>
-              </ul>
-            </td>
+            <td><code>asc</code> for ascending, or <code>desc</code> for descending</td>
           </tr>
           <tr>
             <td><code>last_seen_hours</code></td>
-            <td>Filter results to only include entries seen within the last specified number of hours.</td>
+            <td>Only include IPs seen within this many hours</td>
           </tr>
           <tr>
             <td><code>token</code></td>
-            <td>The threat feed's token. Only needed if the threat feed requires one.</td>
+            <td>The threat feed's token, if it requires one</td>
           </tr>
         </tbody>
       </table>
 
       <figure>
-        <figcaption>Retrieve the JSON feed, sorted by the last seen date in descending order:</figcaption>
+        <figcaption>Get the JSON feed, sorted by last seen in descending order:</figcaption>
         <pre>curl "{{ .URL }}/json?sort=last_seen&direction=desc{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
       </figure>
       <figure>
-        <figcaption>Retrieve the plain text feed, filtered to include only IP addresses seen within the last 24 hours:</figcaption>
+        <figcaption>Get the plain text feed, with only the IPs seen in the last 24 hours:</figcaption>
         <pre>curl "{{ .URL }}/plain?last_seen_hours=24{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
       </figure>
     </section>
 
     <section>
       <div class="section-title"><h2>TAXII</h2></div>
-      <p>The threat feed is accessible via TAXII 2.1.
-        This allows for integration with Threat Intelligence Platforms (TIPs) like <i>OpenCTI</i> and <i>Microsoft Sentinel</i>.</p>
+      <p>Threat intelligence platforms, such as <i>OpenCTI</i> and <i>Microsoft Sentinel</i>, can connect to the threat
+        feed using TAXII 2.1.</p>
       <p>To connect a TAXII client, you'll need the API root URL and a collection ID, which are both listed below.
         Three collections are available: <b>indicators</b>, <b>sightings</b>, and <b>observables</b>.</p>
       <p>If the threat feed requires a token, use basic authentication with the token as the password and any username.</p>
-      <h3>Key details</h3>
+      <h3>Connection details</h3>
       <ul class="no-bullets">
         <li>API root URL: <code>{{ .URL }}/taxii2/api/</code></li>
         <li>Collection ID: <code>indicators</code></li>
