@@ -24,7 +24,7 @@
       <h3 style="margin-bottom: 10px;">Excessive Honeypot Activity</h3>
       <table width="auto" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
         <tr><td style="padding: 1.25px 0;">IP address: {{ .IP }}</td></tr>
-        <tr><td style="padding: 1.25px 0;">Interactions: {{ .Data.hits }} hits in {{ .Data.duration }}</td></tr>
+        <tr><td style="padding: 1.25px 0;">Interactions: {{ .Data.hits }} hits in {{ .Duration }}</td></tr>
         <tr><td style="padding: 1.25px 0;">Detected: {{ .Timestamp.Format "January 2, 2006 at 3:04 PM" }}</td></tr>
       </table>
     </div>

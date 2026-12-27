@@ -1,6 +1,7 @@
 package threatfeed
 
 import (
+	"fmt"
 	"net/netip"
 	"time"
 )
@@ -43,6 +44,21 @@ type Alert struct {
 	IP        netip.Addr     `json:"ip"`
 	Category  alertCategory  `json:"category"`
 	Data      map[string]any `json:"data"`
+}
+
+// Duration returns how long the activity lasted, in minutes.
+func (a Alert) Duration() string {
+	s, _ := a.Data["duration"].(string)
+	d, _ := time.ParseDuration(s)
+	if d < time.Minute {
+		return "less than a minute"
+	}
+
+	minutes := int(d.Round(time.Minute).Minutes())
+	if minutes == 1 {
+		return "1 minute"
+	}
+	return fmt.Sprintf("%d minutes", minutes)
 }
 
 // newExcessiveHitsAlert returns an alert for an IP that reached the given
