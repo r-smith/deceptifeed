@@ -31,9 +31,6 @@ const (
 	DefaultReportsPath        = "feed/reports.json"
 	DefaultCertPathThreatFeed = "certs/threatfeed.crt"
 	DefaultKeyPathThreatFeed  = "certs/threatfeed.key"
-	DefaultCertPathHTTPS      = "certs/honeypot-https.crt"
-	DefaultKeyPathHTTPS       = "certs/honeypot-https.key"
-	DefaultKeyPathSSH         = "certs/honeypot-ssh.key"
 )
 
 var (
@@ -228,12 +225,14 @@ func (c *Config) setDefaultPaths() {
 		if s.LogPath == "" {
 			s.LogPath = c.LogPath
 		}
+
+		// Include the port, so each honeypot has its own key and certificate.
 		switch {
 		case s.Type == HTTPS && s.CertPath == "" && s.KeyPath == "":
-			setDefault(&s.CertPath, DefaultCertPathHTTPS)
-			setDefault(&s.KeyPath, DefaultKeyPathHTTPS)
+			setDefault(&s.CertPath, fmt.Sprintf("certs/honeypot-https-%d.crt", s.Port))
+			setDefault(&s.KeyPath, fmt.Sprintf("certs/honeypot-https-%d.key", s.Port))
 		case s.Type == SSH:
-			setDefault(&s.KeyPath, DefaultKeyPathSSH)
+			setDefault(&s.KeyPath, fmt.Sprintf("certs/honeypot-ssh-%d.key", s.Port))
 		}
 	}
 }

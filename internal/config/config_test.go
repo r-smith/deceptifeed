@@ -97,6 +97,7 @@ func TestInitDefaultPaths(t *testing.T) {
   <honeypotServers>
     <server type="ssh"><enabled>true</enabled><port>22</port></server>
     <server type="https"><enabled>true</enabled><port>443</port></server>
+    <server type="ssh"><enabled>true</enabled><port>2222</port></server>
   </honeypotServers>
 </config>`)
 
@@ -113,9 +114,10 @@ func TestInitDefaultPaths(t *testing.T) {
 		{"threatfeed certificate", feed.CertPath, DefaultCertPathThreatFeed},
 		{"threatfeed key", feed.KeyPath, DefaultKeyPathThreatFeed},
 		{"SSH log", ssh.LogPath, DefaultLogPath},
-		{"SSH key", ssh.KeyPath, DefaultKeyPathSSH},
-		{"HTTPS certificate", https.CertPath, DefaultCertPathHTTPS},
-		{"HTTPS key", https.KeyPath, DefaultKeyPathHTTPS},
+		{"SSH key", ssh.KeyPath, "certs/honeypot-ssh-22.key"},
+		{"HTTPS certificate", https.CertPath, "certs/honeypot-https-443.crt"},
+		{"HTTPS key", https.KeyPath, "certs/honeypot-https-443.key"},
+		{"second SSH key", cfg.Servers[2].KeyPath, "certs/honeypot-ssh-2222.key"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
