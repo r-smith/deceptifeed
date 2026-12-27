@@ -16,7 +16,8 @@ const (
 
 // loginPage holds the data for the login page template.
 type loginPage struct {
-	Error string
+	Error      string
+	EnableAtom bool
 }
 
 // handleLogin serves the login page. It redirects to the setup page if a
@@ -66,7 +67,10 @@ func (s *webServer) showLogin(w http.ResponseWriter, errMsg string) {
 	if errMsg != "" {
 		w.WriteHeader(http.StatusForbidden)
 	}
-	_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{Error: errMsg})
+	_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{
+		Error:      errMsg,
+		EnableAtom: s.cfg.Load().ThreatFeed.Reporting.EnableAtom,
+	})
 }
 
 // startSession logs in the browser by giving it a session cookie.

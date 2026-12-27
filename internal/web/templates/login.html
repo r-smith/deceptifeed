@@ -1,4 +1,8 @@
-{{ template "head" . }}
+{{ template "head-start" }}
+  {{- if .EnableAtom }}
+  {{- template "atom-links" }}
+  {{- end }}
+</head>
 <body>
   <main class="login">
     {{- template "logo" }}

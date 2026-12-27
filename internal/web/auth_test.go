@@ -120,6 +120,7 @@ func TestLogin(t *testing.T) {
 func testLogin(t *testing.T) {
 	a := newAuth(filepath.Join(t.TempDir(), authFileName))
 	s := &webServer{auth: a}
+	s.cfg.Store(&config.Config{})
 	const password = "correct horse battery"
 
 	// Nobody can log in before a password is set.

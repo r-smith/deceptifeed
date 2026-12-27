@@ -1,6 +1,9 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -23,6 +26,27 @@ func TestTimeAgo(t *testing.T) {
 	for _, tt := range tests {
 		if got := timeAgo(tt.d); got != tt.want {
 			t.Errorf("%v: got %q, want %q", tt.d, got, tt.want)
+		}
+	}
+}
+
+// TestAtomLinks verifies that the pages only link to the Atom reports if
+// they're turned on.
+func TestAtomLinks(t *testing.T) {
+	s := newConfigServer(t)
+	s.auth = &auth{}
+	for _, enableAtom := range []string{"on", ""} {
+		if w := submitThreatFeed(s, map[string]string{"enableAtom": enableAtom}); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+
+		home, login := httptest.NewRecorder(), httptest.NewRecorder()
+		s.handleHome(home, httptest.NewRequest(http.MethodGet, "/", nil))
+		s.showLogin(login, "")
+		for name, w := range map[string]*httptest.ResponseRecorder{"home": home, "login": login} {
+			if got := strings.Contains(w.Body.String(), "/reports/weekly.xml"); got != (enableAtom != "") {
+				t.Errorf("%s page with enableAtom = %q: got links = %t", name, enableAtom, got)
+			}
 		}
 	}
 }

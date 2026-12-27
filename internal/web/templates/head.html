@@ -1,4 +1,9 @@
 {{- define "head" -}}
+{{ template "head-start" }}
+</head>
+{{- end }}
+
+{{- define "head-start" -}}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,8 +12,11 @@
   <title>Deceptifeed</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
+{{- end }}
+
+{{- /* These let feed readers find the reports. */ -}}
+{{- define "atom-links" }}
   <link rel="alternate" title="Deceptifeed: Weekly Reports" type="application/atom+xml" href="/reports/weekly.xml">
   <link rel="alternate" title="Deceptifeed: Daily Reports" type="application/atom+xml" href="/reports/daily.xml">
   <link rel="alternate" title="Deceptifeed: Alerts" type="application/atom+xml" href="/reports/alerts.xml">
-</head>
 {{- end }}
