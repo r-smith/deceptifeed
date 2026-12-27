@@ -82,6 +82,8 @@ main {
 /* Navigation */
 /* ========== */
 header {
+    --link-padding: 0.9rem;
+
     background: var(--bg);
     border-bottom: 1px solid var(--line);
 }
@@ -134,13 +136,24 @@ header button {
     font: inherit;
     gap: 0.5rem;
     height: 3.75rem;
-    padding: 0 0.9rem;
+    padding: 0 var(--link-padding);
     text-decoration: none;
 }
 
 header li.selected a {
-    border-bottom-color: var(--accent);
     color: var(--text);
+    position: relative;
+}
+
+/* The line under the selected link is as wide as its icon and text. */
+header li.selected a::after {
+    background: var(--accent);
+    bottom: -3px;
+    content: '';
+    height: 3px;
+    left: var(--link-padding);
+    position: absolute;
+    right: var(--link-padding);
 }
 
 header li:not(.logo) a:hover,
@@ -903,9 +916,8 @@ main.login {
 /* Small screens */
 /* ============= */
 @media (max-width: 1000px) {
-    header li:not(.logo) a,
-    header button {
-        padding: 0 0.6rem;
+    header {
+        --link-padding: 0.6rem;
     }
 
     header .logo {
@@ -991,10 +1003,13 @@ main.login {
         margin: 0;
     }
 
+    header {
+        --link-padding: 0.25rem;
+    }
+
     header li:not(.logo) a,
     header button {
         height: 2.75rem;
-        padding: 0 0.25rem;
     }
 
     header li:not(.logo, .logout) svg {
