@@ -24,6 +24,10 @@ import (
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
+// maxHeaderBytes limits the size of a request's URL and headers. This limits how
+// much memory a request can use.
+const maxHeaderBytes = 32 * 1024
+
 // responseMode represents the HTTP response behavior for the honeypot.
 // Depending on the configuration, the honeypot can serve a built-in default
 // response, serve a specific file, or serve files from a specified directory.
@@ -133,6 +137,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 		WriteTimeout:      time.Duration(srv.SessionTimeout) * time.Second * 2,
 		ReadHeaderTimeout: 0, // Falls back to ReadTimeout
 		IdleTimeout:       0, // Falls back to ReadTimeout
+		MaxHeaderBytes:    maxHeaderBytes,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, "conn", c)
 		},

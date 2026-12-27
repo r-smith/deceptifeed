@@ -241,3 +241,46 @@ func TestAllRequestsHandled(t *testing.T) {
 		})
 	}
 }
+
+// TestHeaderLimit verifies that requests with large headers are only accepted
+// up to the limit.
+func TestHeaderLimit(t *testing.T) {
+	tests := []struct {
+		name string
+		size int
+		want int
+	}{
+		{"under the limit", maxHeaderBytes / 2, http.StatusNotFound},
+		{"over the limit", maxHeaderBytes * 2, http.StatusRequestHeaderFieldsTooLarge},
+	}
+
+	for _, serverType := range []config.ServerType{config.HTTP, config.HTTPS} {
+		srv, _ := newTestServer(t, serverType)
+		honeypot, err := Start(srv, threatfeed.NewDB(config.ThreatFeed{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer honeypot.Close()
+
+		client := &http.Client{Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		}}
+		for _, tt := range tests {
+			t.Run(serverType.String()+" "+tt.name, func(t *testing.T) {
+				r, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s://127.0.0.1:%d/a", serverType, srv.Port), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.Header.Set("X-Test", strings.Repeat("a", tt.size))
+				resp, err := client.Do(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp.Body.Close()
+				if resp.StatusCode != tt.want {
+					t.Errorf("status = %d, want %d", resp.StatusCode, tt.want)
+				}
+			})
+		}
+	}
+}
