@@ -37,8 +37,8 @@ func (a alertCategory) String() string {
 	}
 }
 
-// alert represents a notable security event detected by the threatfeed.
-type alert struct {
+// Alert represents a notable security event detected by the threatfeed.
+type Alert struct {
 	Timestamp time.Time      `json:"timestamp"`
 	IP        netip.Addr     `json:"ip"`
 	Category  alertCategory  `json:"category"`
@@ -47,8 +47,8 @@ type alert struct {
 
 // newExcessiveHitsAlert returns an alert for an IP that reached the given
 // number of hits over the elapsed time.
-func newExcessiveHitsAlert(ip netip.Addr, hits int, elapsed time.Duration) alert {
-	return alert{
+func newExcessiveHitsAlert(ip netip.Addr, hits int, elapsed time.Duration) Alert {
+	return Alert{
 		Timestamp: time.Now(),
 		IP:        ip,
 		Category:  alertExcessiveHits,
@@ -61,7 +61,7 @@ func newExcessiveHitsAlert(ip netip.Addr, hits int, elapsed time.Duration) alert
 
 // queueAlert adds an alert to the queue. It never blocks. If the queue is
 // full, the alert is dropped.
-func (tdb *DB) queueAlert(a alert) {
+func (tdb *DB) queueAlert(a Alert) {
 	select {
 	case tdb.alertQueue <- a:
 	default:

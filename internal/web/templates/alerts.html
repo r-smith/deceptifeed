@@ -1,0 +1,40 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" "reports" }}
+  </header>
+
+  <main>
+    <div class="title"><h1>Alerts</h1></div>
+    <div class="with-menu">
+      {{- template "reports-menu" "alerts" }}
+      <div>
+        {{- if . }}
+        <table class="reports">
+          <thead>
+            <tr><th>Time<th>IP address<th>Activity
+          </thead>
+          <tbody>
+            {{- range . }}
+            <tr>
+              <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span>
+              <td class="ip">{{ .IP }}</td>
+              <td><span class="count">{{ .Data.hits }}</span> hits in {{ .Data.duration }}
+            {{- end }}
+          </tbody>
+        </table>
+        {{- else }}
+        <p class="empty">No alerts yet.</p>
+        {{- end }}
+      </div>
+    </div>
+  </main>
+  <script>
+    // Add thousands separators to the numbers.
+    const numberFormat = new Intl.NumberFormat();
+    document.querySelectorAll('td.number, .count').forEach((e) => {
+      e.textContent = numberFormat.format(e.textContent);
+    });
+  </script>
+</body>
+</html>

@@ -59,7 +59,7 @@
 
           <label for="atomAllowedIPs">Allowed IPs for RSS</label>
           <textarea id="atomAllowedIPs" name="atomAllowedIPs" rows="3" spellcheck="false" aria-describedby="atomAllowedIPs-hint">{{ .AtomAllowedIPs }}</textarea>
-          <p id="atomAllowedIPs-hint" class="form-hint">Restrict access to the RSS reports. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/reports/</code>. It doesn't affect the web UI.</p>
+          <p id="atomAllowedIPs-hint" class="form-hint">Restrict access to the RSS reports. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/reports/*.xml</code>. It doesn't affect the web UI.</p>
 
           <label class="check"><input name="requireAtomToken" type="checkbox" {{- if .RequireAtomToken }} checked{{ end }}> Require a token for RSS</label>
           <div class="token">

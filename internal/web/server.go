@@ -102,6 +102,10 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /live", enforcePrivateIP(s.requireLogin(handleLiveIndex)))
 	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(s.requireLogin(disableCache(s.handleHTML))))
+	mux.HandleFunc("GET /reports", enforcePrivateIP(s.requireLogin(http.RedirectHandler("/reports/daily", http.StatusSeeOther).ServeHTTP)))
+	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(s.requireLogin(handleReports(rpt))))
+	mux.HandleFunc("GET /reports/alerts", enforcePrivateIP(s.requireLogin(handleAlerts(rpt))))
+	mux.HandleFunc("GET /reports/{type}/{id}", enforcePrivateIP(s.requireLogin(handleReport(rpt))))
 	mux.HandleFunc("GET /logs", enforcePrivateIP(s.requireLogin(handleLogsMain)))
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
@@ -121,7 +125,10 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/{$}", s.enforceFeedAccess(handleTAXIICollections))
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/objects/{$}", s.enforceFeedAccess(disableCache(s.handleTAXIIObjects)))
 	// Atom reports.
-	mux.HandleFunc("GET /reports/{type}", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
+	mux.HandleFunc("GET /reports/daily.xml", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
+	mux.HandleFunc("GET /reports/weekly.xml", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
+	mux.HandleFunc("GET /reports/hourly.xml", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
+	mux.HandleFunc("GET /reports/alerts.xml", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
 
 	// Reject forms submitted from other websites.
 	return http.NewCrossOriginProtection().Handler(mux)

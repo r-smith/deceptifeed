@@ -29,8 +29,8 @@ var atomFS embed.FS
 // atomTemplates is the global cache for pre-compiled Atom feed templates.
 var atomTemplates = template.Must(template.ParseFS(atomFS, "templates/atom/*.xml"))
 
-// stat represents a snapshot of threatfeed statistics for a specific time.
-type stat struct {
+// Report represents a snapshot of threatfeed statistics for a specific time.
+type Report struct {
 	Timestamp    time.Time `json:"timestamp"`
 	FeedSize     int       `json:"feed_size"`
 	NewIPs       int       `json:"new_ips"`
@@ -38,6 +38,11 @@ type stat struct {
 	Hits         int       `json:"hits"`
 	MostHits     []ipScore `json:"most_hits,omitempty"`
 	OldestActive []ipScore `json:"oldest_active,omitempty"`
+}
+
+// ID returns the text that identifies the report in its address.
+func (r Report) ID() string {
+	return r.Timestamp.UTC().Format("20060102T1504Z")
 }
 
 // ipScore pairs an IP address with a counter, used for ranking (such as: most
@@ -49,11 +54,11 @@ type ipScore struct {
 
 // history serves as a container for recorded stats and alerts.
 type history struct {
-	AtomID string  `json:"atom_id"`
-	Weekly []stat  `json:"weekly_history"`
-	Daily  []stat  `json:"daily_history"`
-	Hourly []stat  `json:"hourly_history"`
-	Alerts []alert `json:"alerts"`
+	AtomID string   `json:"atom_id"`
+	Weekly []Report `json:"weekly_history"`
+	Daily  []Report `json:"daily_history"`
+	Hourly []Report `json:"hourly_history"`
+	Alerts []Alert  `json:"alerts"`
 }
 
 // Reporter manages the reporting history, tracks statistics, coordinates
@@ -75,10 +80,10 @@ func newReporter(db *DB) *Reporter {
 	return &Reporter{
 		db: db,
 		history: &history{
-			Weekly: []stat{},
-			Daily:  []stat{},
-			Hourly: []stat{},
-			Alerts: []alert{},
+			Weekly: []Report{},
+			Daily:  []Report{},
+			Hourly: []Report{},
+			Alerts: []Alert{},
 		},
 		dailyChanged:  make(chan struct{}, 1),
 		weeklyChanged: make(chan struct{}, 1),
@@ -171,7 +176,7 @@ type ipSnapshot struct {
 
 // pullStats extracts threatfeed statistics for the specified interval and
 // resets the per-IP hit counters to prepare for the next reporting period.
-func (rpt *Reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
+func (rpt *Reporter) pullStats(interval reportInterval) (Report, []ipSnapshot) {
 	now := time.Now()
 	var threshold time.Time
 	switch interval {
@@ -186,7 +191,7 @@ func (rpt *Reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 	rpt.db.Lock()
 	defer rpt.db.Unlock()
 
-	s := stat{
+	s := Report{
 		Timestamp: now,
 		FeedSize:  len(rpt.db.entries),
 	}
@@ -239,7 +244,7 @@ func (rpt *Reporter) pullStats(interval reportInterval) (stat, []ipSnapshot) {
 
 // rankIPs updates the provided report statistic with the top 5 most active and
 // oldest entries from the provided slice of IP snapshots.
-func rankIPs(s *stat, snaps []ipSnapshot) {
+func rankIPs(s *Report, snaps []ipSnapshot) {
 	if len(snaps) == 0 {
 		return
 	}
@@ -289,16 +294,16 @@ func (rpt *Reporter) load() {
 
 	// Ensure slices are never nil.
 	if rpt.history.Weekly == nil {
-		rpt.history.Weekly = []stat{}
+		rpt.history.Weekly = []Report{}
 	}
 	if rpt.history.Daily == nil {
-		rpt.history.Daily = []stat{}
+		rpt.history.Daily = []Report{}
 	}
 	if rpt.history.Hourly == nil {
-		rpt.history.Hourly = []stat{}
+		rpt.history.Hourly = []Report{}
 	}
 	if rpt.history.Alerts == nil {
-		rpt.history.Alerts = []alert{}
+		rpt.history.Alerts = []Alert{}
 	}
 
 	rpt.Unlock()
@@ -446,11 +451,40 @@ func (rpt *Reporter) startAlerts() {
 	}
 }
 
+// Reports returns the saved daily, weekly, or hourly reports, newest first. It
+// returns nil for any other interval.
+func (rpt *Reporter) Reports(interval string) []Report {
+	rpt.RLock()
+	defer rpt.RUnlock()
+
+	var reports []Report
+	switch interval {
+	case "daily":
+		reports = slices.Clone(rpt.history.Daily)
+	case "weekly":
+		reports = slices.Clone(rpt.history.Weekly)
+	case "hourly":
+		reports = slices.Clone(rpt.history.Hourly)
+	}
+	slices.Reverse(reports)
+	return reports
+}
+
+// Alerts returns the saved alerts, newest first.
+func (rpt *Reporter) Alerts() []Alert {
+	rpt.RLock()
+	defer rpt.RUnlock()
+
+	alerts := slices.Clone(rpt.history.Alerts)
+	slices.Reverse(alerts)
+	return alerts
+}
+
 // ServeAtom generates an Atom XML feed from the reporting history (statistics
 // and alerts). It identifies the report type by path and is the endpoint used
 // by clients to subscribe to Atom feeds.
 func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
-	path := r.PathValue("type")
+	path := strings.TrimPrefix(r.URL.Path, "/reports/")
 	var records any
 	var id string
 	var tmpl string
@@ -484,12 +518,12 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 
 	// Reverse the slices. Atom feeds typically list newest entries first.
 	switch v := records.(type) {
-	case []stat:
+	case []Report:
 		if len(v) > 0 {
 			updated = v[len(v)-1].Timestamp
 			slices.Reverse(v)
 		}
-	case []alert:
+	case []Alert:
 		if len(v) > 0 {
 			updated = v[len(v)-1].Timestamp
 			slices.Reverse(v)

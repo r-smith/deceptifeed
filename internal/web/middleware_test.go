@@ -15,9 +15,11 @@ func TestAllowedIPs(t *testing.T) {
 	s := newConfigServer(t)
 	handler := s.newHandler(&threatfeed.Reporter{})
 
-	// The addresses don't have a page or a report. The result is 403 if the IP
-	// isn't allowed, and 404 if it is.
-	const feed, reports, pages = "/taxii2/none", "/reports/none", "/none"
+	// These addresses aren't found, because they don't exist or the Atom reports
+	// are off. The result is 403 if the IP isn't allowed, and 404 if it is.
+	const feed, reports, pages = "/taxii2/none", "/reports/weekly.xml", "/none"
+	changes := map[string]string{"enableAtom": ""}
+	submitThreatFeed(s, changes)
 	check := func(ip string, path string, allowed bool) {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -38,7 +40,8 @@ func TestAllowedIPs(t *testing.T) {
 		check("203.0.113.5", path, false)
 	}
 
-	changes := map[string]string{"allowedIPs": "203.0.113.5\r\n\r\n10.0.0.0/8\r\n", "atomAllowedIPs": "198.51.100.0/24"}
+	changes["allowedIPs"] = "203.0.113.5\r\n\r\n10.0.0.0/8\r\n"
+	changes["atomAllowedIPs"] = "198.51.100.0/24"
 	if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
@@ -100,7 +103,7 @@ func TestRequireToken(t *testing.T) {
 		return w.Code
 	}
 
-	changes := map[string]string{"requireToken": "on", "requireAtomToken": "on"}
+	changes := map[string]string{"requireToken": "on", "requireAtomToken": "on", "enableAtom": ""}
 	if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
@@ -110,8 +113,8 @@ func TestRequireToken(t *testing.T) {
 		t.Fatalf("got tokens %q and %q", token, atomToken)
 	}
 
-	// The report doesn't exist, so the result is 404 if the token is accepted.
-	const report = "/reports/none"
+	// The Atom reports are off, so the result is 404 if the token is accepted.
+	const report = "/reports/weekly.xml"
 	tests := []struct {
 		path     string
 		password string

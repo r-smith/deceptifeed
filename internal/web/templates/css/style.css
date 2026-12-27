@@ -570,6 +570,41 @@ main th a:hover {
     color: var(--text);
 }
 
+/* ======= */
+/* Reports */
+/* ======= */
+.reports td {
+    vertical-align: baseline;
+}
+
+.reports .number {
+    font-variant-numeric: tabular-nums;
+}
+
+.reports .time {
+    white-space: nowrap;
+}
+
+/* Leave room for an IPv4 address. Long IPv6 addresses wrap. */
+.reports .ip {
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+    min-width: calc(15ch + 1rem);
+    overflow-wrap: anywhere;
+}
+
+.columns {
+    display: grid;
+    gap: 2.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    margin-top: 2.5rem;
+}
+
+.columns section {
+    min-width: 0;
+}
+
 /* ===== */
 /* Forms */
 /* ===== */
@@ -855,6 +890,15 @@ main.login {
 /* Small screens */
 /* ============= */
 @media (max-width: 1000px) {
+    header li:not(.logo) a,
+    header button {
+        padding: 0 0.6rem;
+    }
+
+    header .logo {
+        margin-right: 0.75rem;
+    }
+
     /* The menu goes above the log, with one row for each type. */
     .with-menu {
         display: block;
@@ -914,18 +958,18 @@ main.login {
     header ul {
         display: grid;
         gap: 0;
-        grid-template-columns: repeat(5, auto);
+        grid-template-columns: repeat(6, auto);
         justify-content: space-between;
     }
 
     header .logo {
-        grid-column: 1 / 5;
+        grid-column: 1 / 6;
         height: 3.25rem;
         margin: 0;
     }
 
     header .logout {
-        grid-column: 5;
+        grid-column: 6;
         grid-row: 1;
         justify-self: end;
     }
@@ -1060,5 +1104,13 @@ main.login {
     .logs td.ip {
         flex-basis: 100%;
         text-align: left;
+    }
+}
+
+@media (max-width: 350px) {
+    header li:not(.logo) a,
+    .reports td,
+    .reports .ip {
+        font-size: 0.875rem;
     }
 }

@@ -82,7 +82,7 @@ type DB struct {
 	saveMu sync.Mutex
 
 	// alertQueue holds new alerts waiting to be recorded by the reporter.
-	alertQueue chan alert
+	alertQueue chan Alert
 
 	// hourlyHits tracks the total interactions across all IPs in the past hour
 	// (resets via hourly ticker in reports.go).
@@ -97,7 +97,7 @@ const dateFormat = time.RFC3339Nano
 func NewDB(settings config.ThreatFeed) *DB {
 	tdb := &DB{
 		entries:    make(map[netip.Addr]*threat),
-		alertQueue: make(chan alert, alertQueueSize),
+		alertQueue: make(chan Alert, alertQueueSize),
 	}
 	tdb.settings.Store(&settings)
 	if !settings.Enabled {

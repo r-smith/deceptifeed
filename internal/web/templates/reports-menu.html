@@ -1,0 +1,10 @@
+{{ define "reports-menu" }}
+      <nav class="menu" aria-label="Reports">
+        <ul>
+          <li><a href="/reports/daily" {{- if eq . "daily" }} aria-current="page"{{ end }}>Daily</a></li>
+          <li><a href="/reports/weekly" {{- if eq . "weekly" }} aria-current="page"{{ end }}>Weekly</a></li>
+          <li><a href="/reports/hourly" {{- if eq . "hourly" }} aria-current="page"{{ end }}>Hourly</a></li>
+          <li><a href="/reports/alerts" {{- if eq . "alerts" }} aria-current="page"{{ end }}>Alerts</a></li>
+        </ul>
+      </nav>
+{{- end }}
