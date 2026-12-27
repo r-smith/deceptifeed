@@ -19,7 +19,7 @@
             <td class="uppercase">{{ .Type }}
             <td class="port">{{ .Port }}
             <td>{{ if index $.Failed .Port }}<span class="state failed">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if .Enabled }}<span class="state on">Running</span>{{ else }}<span class="state off">Off</span>{{ end }}
-            <td class="hide-small">{{ if and .ReportConnections .ReportInteractions }}Connections, interactions{{ else if .ReportConnections }}Connections{{ else if .ReportInteractions }}Interactions{{ else }}<span class="dim">Nothing</span>{{ end }}
+            <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ if and .ReportConnections .ReportInteractions }}Connections, interactions{{ else if .ReportConnections }}Connections{{ else if .ReportInteractions }}Interactions{{ else }}<span class="dim">Nothing</span>{{ end }}
             <td class="number"><a href="/config/honeypot/{{ .Port }}">Edit</a>
           {{- end }}
         </tbody>
