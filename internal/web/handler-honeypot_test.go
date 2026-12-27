@@ -141,6 +141,30 @@ func TestChangeHoneypotErrors(t *testing.T) {
 	}
 }
 
+// TestChangeLogFile verifies that a honeypot only keeps its own log file while
+// that's turned on.
+func TestChangeLogFile(t *testing.T) {
+	s := newConfigServer(t)
+	other := filepath.Join(t.TempDir(), "other.log")
+	for _, tt := range []struct{ ownLogFile, want string }{{"on", other}, {"", ""}} {
+		w := submitHoneypot(s, "2323", url.Values{"port": {"2323"}, "ownLogFile": {tt.ownLogFile}, "logPath": {other}})
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d", w.Code, http.StatusSeeOther)
+		}
+		saved, err := config.Read(s.cfg.Load().FilePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv, err := findHoneypot(saved, "2323")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if srv.LogPath != tt.want {
+			t.Errorf("ownLogFile = %q: got log file %q, want %q", tt.ownLogFile, srv.LogPath, tt.want)
+		}
+	}
+}
+
 // TestChangePrompts verifies that TCP prompts are saved, and that line breaks
 // are shown as \n in the form.
 func TestChangePrompts(t *testing.T) {

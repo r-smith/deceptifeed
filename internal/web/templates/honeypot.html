@@ -59,8 +59,12 @@
           {{- end }}
           <label class="check"><input name="logInteractions" type="checkbox" {{- if .S.LogInteractions }} checked{{ end }}> Log interactions</label>
 
-          <label for="logPath">Log file</label>
-          <input id="logPath" name="logPath" type="text" value="{{ .S.LogPath }}" placeholder="{{ .DefaultLogPath }}">
+          <div class="log-file">
+            <label for="logPath">Log file</label>
+            <p>{{ .DefaultLogPath }}</p>
+            <input id="logPath" name="logPath" type="text" value="{{ .S.LogPath }}">
+            <label class="check"><input name="ownLogFile" type="checkbox" {{- if .S.LogPath }} checked{{ end }}> Use a different log file</label>
+          </div>
         </div>
       </section>
       {{- if ne $type "udp" }}

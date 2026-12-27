@@ -860,6 +860,27 @@ button.delete:hover {
     display: none;
 }
 
+/* The log file is the default one, shown as text, or the honeypot's own. */
+.log-file {
+    margin-top: 2rem;
+}
+
+.log-file p {
+    align-items: center;
+    color: var(--text-dim);
+    display: flex;
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+    margin: 0;
+    min-height: 2.5rem;
+    overflow-wrap: anywhere;
+}
+
+.log-file:has(:checked) p,
+.log-file:not(:has(:checked)) #logPath {
+    display: none;
+}
+
 .settings .row input[readonly] {
     max-width: 34rem;
 }
