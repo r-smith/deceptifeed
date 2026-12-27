@@ -79,15 +79,15 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 
 	// Record the connection metadata.
 	evt := eventdata.FromConn(conn)
-	logData := evt.LogAttrs(srv)
 
-	// Log and report the connection.
-	if srv.LogConnections {
-		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", logData...)
-		console.Debug(console.TCP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
-	}
+	// Report and log the connection.
+	reported := false
 	if srv.ReportConnections {
-		feed.Update(evt.SourceIP)
+		reported = feed.Update(evt.SourceIP)
+	}
+	if srv.LogConnections {
+		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)
+		console.Debug(console.TCP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 
 	// Forcibly drop the connection using a TCP RST when SessionTimeout is 0.
@@ -161,13 +161,15 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 		return
 	}
 
-	// Log and report the interaction.
-	if srv.LogInteractions {
-		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "tcp", append(logData, slog.Any("event_details", responses))...)
-		console.Debug(console.TCP, "%s → %q", evt.SourceIP, responsesToString(responses))
-	}
+	// Report and log the interaction.
+	reported = false
 	if srv.ReportInteractions {
-		feed.Update(evt.SourceIP)
+		reported = feed.Update(evt.SourceIP)
+	}
+	if srv.LogInteractions {
+		logData := append(evt.LogAttrs(srv, reported), slog.Any("event_details", responses))
+		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "tcp", logData...)
+		console.Debug(console.TCP, "%s → %q", evt.SourceIP, responsesToString(responses))
 	}
 }
 

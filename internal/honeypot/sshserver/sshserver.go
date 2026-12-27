@@ -83,22 +83,22 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 
 	// Record the connection metadata.
 	evt := eventdata.FromConn(conn)
-	logData := evt.LogAttrs(srv)
 
-	// Log and report the connection.
-	if srv.LogConnections {
-		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", logData...)
-		console.Debug(console.SSH, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
-	}
+	// Report and log the connection.
+	reported := false
 	if srv.ReportConnections {
-		feed.Update(evt.SourceIP)
+		reported = feed.Update(evt.SourceIP)
+	}
+	if srv.LogConnections {
+		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)
+		console.Debug(console.SSH, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 
 	// Apply SessionTimeout as an absolute deadline for the connection.
 	_ = conn.SetDeadline(time.Now().Add(time.Duration(srv.SessionTimeout) * time.Second))
 
 	// Apply callbacks to config.
-	sshConfig := configureCallbacks(baseConfig, srv, feed, &evt, logData)
+	sshConfig := configureCallbacks(baseConfig, srv, feed, &evt)
 
 	// Perform the SSH handshake. Because all authentication attempts are
 	// rejected (return an error), NewServerConn never opens a connection. No
@@ -107,13 +107,17 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 }
 
 // configureCallbacks attaches authentication callbacks to a base SSH config.
-// The callbacks log authentication attempts and update the threatfeed.
-func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threatfeed.DB, evt *eventdata.Connection, logData []slog.Attr) *ssh.ServerConfig {
+// The callbacks update the threatfeed and log authentication attempts.
+func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threatfeed.DB, evt *eventdata.Connection) *ssh.ServerConfig {
 	conf := *base
 
-	// Password authentication: Log the credentials, update the threatfeed,
+	// Password authentication: Update the threatfeed, log the credentials,
 	// then reject the attempt.
 	conf.PasswordCallback = func(conn ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
+		reported := false
+		if srv.ReportInteractions {
+			reported = feed.Update(evt.SourceIP)
+		}
 		if srv.LogInteractions {
 			d := slog.Group("event_details",
 				slog.String("username", conn.User()),
@@ -121,13 +125,9 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 				slog.String("ssh_client", string(conn.ClientVersion())),
 				slog.String("auth_method", "password"),
 			)
-			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "ssh", append(logData, d)...)
+			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "ssh", append(evt.LogAttrs(srv, reported), d)...)
 
 			console.Debug(console.SSH, "%s → Username: %q Password: %q", evt.SourceIP, conn.User(), string(password))
-		}
-
-		if srv.ReportInteractions {
-			feed.Update(evt.SourceIP)
 		}
 
 		// Insert a fixed delay, then reject the authentication attempt.
@@ -135,10 +135,14 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 		return nil, fmt.Errorf("invalid username or password")
 	}
 
-	// Publickey authentication: Log the key hash and username, update the
-	// threatfeed, then reject the attempt. Note: The logged key is unverified
+	// Publickey authentication: Update the threatfeed, log the key hash
+	// and username, then reject the attempt. Note: The logged key is unverified
 	// because the login is rejected before the client proves key ownership.
 	conf.PublicKeyCallback = func(conn ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+		reported := false
+		if srv.ReportInteractions {
+			reported = feed.Update(evt.SourceIP)
+		}
 		if srv.LogInteractions {
 			d := slog.Group("event_details",
 				slog.String("username", conn.User()),
@@ -150,13 +154,9 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 					slog.Bool("is_verified", false),
 				),
 			)
-			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "ssh", append(logData, d)...)
+			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "ssh", append(evt.LogAttrs(srv, reported), d)...)
 
 			console.Debug(console.SSH, "%s → Username: %q (publickey authentication)", evt.SourceIP, conn.User())
-		}
-
-		if srv.ReportInteractions {
-			feed.Update(evt.SourceIP)
 		}
 
 		// Reject the authentication attempt.

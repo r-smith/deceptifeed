@@ -247,8 +247,6 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 			}
 		}
 
-		logData := evt.LogAttrs(srv)
-
 		// Record the HTTP request information.
 		eventDetails := []any{
 			slog.String("method", r.Method),
@@ -271,15 +269,16 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 			)
 		}
 
-		// Log and report the interaction.
+		// Report and log the interaction.
+		reported := false
+		if shouldUpdateThreatFeed(srv, r) {
+			reported = feed.Update(evt.SourceIP)
+		}
 		if srv.LogInteractions {
-			logData = append(logData, slog.Group("event_details", eventDetails...))
+			logData := append(evt.LogAttrs(srv, reported), slog.Group("event_details", eventDetails...))
 			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "http", logData...)
 
 			console.Debug(console.HTTP, "%s → %s %q", evt.SourceIP, r.Method, r.URL.RequestURI())
-		}
-		if shouldUpdateThreatFeed(srv, r) {
-			feed.Update(evt.SourceIP)
 		}
 
 		// Apply custom headers from the configuration to the HTTP response.
@@ -317,13 +316,14 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	evt := eventdata.FromConn(c)
 
-	// Log and report the connection.
-	if srv.LogConnections {
-		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv)...)
-		console.Debug(console.HTTP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
-	}
+	// Report and log the connection.
+	reported := false
 	if srv.ReportConnections {
-		feed.Update(evt.SourceIP)
+		reported = feed.Update(evt.SourceIP)
+	}
+	if srv.LogConnections {
+		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)
+		console.Debug(console.HTTP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
 }
 

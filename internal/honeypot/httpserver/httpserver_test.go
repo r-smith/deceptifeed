@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -160,4 +161,37 @@ func TestStartErrors(t *testing.T) {
 			t.Error("honeypot started with an invalid certificate")
 		}
 	})
+}
+
+// TestLogThreatfeed verifies that log entries record whether the request was
+// reported to the threatfeed.
+func TestLogThreatfeed(t *testing.T) {
+	srv, logs := newTestServer(t, config.HTTP)
+	srv.LogConnections = false
+	srv.ReportInteractions = true
+	srv.SourceIPHeader = "X-Real-Ip"
+	srv.Rules.Exclude = []config.Rule{{Target: "Path", Re: regexp.MustCompile("^/ignored$")}}
+
+	honeypot, err := Start(srv, threatfeed.NewDB(config.ThreatFeed{Enabled: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer honeypot.Close()
+
+	for path, want := range map[string]string{
+		"/reported": `"threatfeed":true`,
+		"/ignored":  `"threatfeed":false`,
+	} {
+		r, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", srv.Port, path), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("X-Real-Ip", "203.0.113.5")
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		waitForLog(t, logs, want)
+	}
 }

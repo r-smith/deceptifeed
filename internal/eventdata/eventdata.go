@@ -79,8 +79,9 @@ func FromConn(conn net.Conn) Connection {
 
 // LogAttrs returns the connection details as structured log fields. Proxy
 // fields are included when the honeypot is configured to run behind a proxy.
-func (c *Connection) LogAttrs(srv *config.Server) []slog.Attr {
-	d := make([]slog.Attr, 0, 8)
+// reported is whether the event was reported to the threatfeed.
+func (c *Connection) LogAttrs(srv *config.Server, reported bool) []slog.Attr {
+	d := make([]slog.Attr, 0, 9)
 	d = append(d,
 		slog.Any("source_ip", c.SourceIP),
 	)
@@ -95,6 +96,7 @@ func (c *Connection) LogAttrs(srv *config.Server) []slog.Attr {
 		slog.Any("server_ip", c.ServerIP),
 		slog.Uint64("server_port", uint64(c.ServerPort)),
 		slog.String("server_name", config.Hostname),
+		slog.Bool("threatfeed", reported),
 	)
 	return d
 }

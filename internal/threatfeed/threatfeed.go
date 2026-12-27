@@ -167,13 +167,14 @@ func (tdb *DB) Apply(settings config.ThreatFeed) {
 }
 
 // Update records a honeypot interaction for the given IP address. IPs that
-// don't belong in the threatfeed are ignored.
-func (tdb *DB) Update(ip netip.Addr) {
+// don't belong in the threatfeed are ignored. It returns whether the threatfeed
+// was updated.
+func (tdb *DB) Update(ip netip.Addr) bool {
 	const maxObservations = 999_999_999
 
 	settings := tdb.settings.Load()
 	if !settings.Enabled {
-		return
+		return false
 	}
 
 	// Filter out invalid, loopback, private (if configured), and excluded IPs.
@@ -182,7 +183,7 @@ func (tdb *DB) Update(ip netip.Addr) {
 		ip.IsLoopback() ||
 		(!settings.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
 		tdb.exclude.contains(ip) {
-		return
+		return false
 	}
 
 	now := time.Now()
@@ -214,6 +215,7 @@ func (tdb *DB) Update(ip netip.Addr) {
 
 	tdb.hourlyHits++
 	tdb.hasChanged.Store(true)
+	return true
 }
 
 // checkActivity counts a new hit and queues an alert if the IP has reached

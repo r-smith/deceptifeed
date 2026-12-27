@@ -66,6 +66,7 @@ func serve(conn *net.UDPConn, srv *config.Server) {
 				slog.String("server_ip", srvIP),
 				slog.Int("server_port", int(port)),
 				slog.String("server_name", config.Hostname),
+				slog.Bool("threatfeed", false),
 				slog.Group("event_details",
 					slog.String("data", data),
 				),
