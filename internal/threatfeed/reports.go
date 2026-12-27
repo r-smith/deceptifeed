@@ -445,30 +445,11 @@ func (rpt *Reporter) startAlerts() {
 	}
 }
 
-// ServeReport serves reports in either Atom or JSON format. It routes requests
-// to the appropriate handler based on the requested path.
-func (rpt *Reporter) ServeReport(w http.ResponseWriter, r *http.Request) {
-	// Extract the {type} wildcard from the path.
-	path := r.PathValue("type")
-
-	// Branch based on the extension.
-	if strings.HasSuffix(path, ".json") {
-		rpt.serveJSON(w, path)
-		return
-	}
-
-	if strings.HasSuffix(path, ".xml") {
-		rpt.serveAtom(w, r, path)
-		return
-	}
-
-	http.Error(w, "Not Found", http.StatusNotFound)
-}
-
-// serveAtom generates an Atom XML feed from the reporting history (statistics
+// ServeAtom generates an Atom XML feed from the reporting history (statistics
 // and alerts). It identifies the report type by path and is the endpoint used
 // by clients to subscribe to Atom feeds.
-func (rpt *Reporter) serveAtom(w http.ResponseWriter, r *http.Request, path string) {
+func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
+	path := r.PathValue("type")
 	var records any
 	var id string
 	var tmpl string
@@ -476,7 +457,6 @@ func (rpt *Reporter) serveAtom(w http.ResponseWriter, r *http.Request, path stri
 	var interval reportInterval
 
 	rpt.RLock()
-	id = rpt.history.AtomID
 	switch path {
 	case "hourly.xml":
 		records = slices.Clone(rpt.history.Hourly)
@@ -498,6 +478,7 @@ func (rpt *Reporter) serveAtom(w http.ResponseWriter, r *http.Request, path stri
 		http.Error(w, "Not Found", http.StatusNotFound)
 		return
 	}
+	id = rpt.history.AtomID
 	rpt.RUnlock()
 
 	// Reverse the slices. Atom feeds typically list newest entries first.
@@ -542,39 +523,6 @@ func (rpt *Reporter) serveAtom(w http.ResponseWriter, r *http.Request, path stri
 
 	w.Header().Set("Content-Type", "application/atom+xml")
 	_ = atomTemplates.ExecuteTemplate(w, tmpl, data)
-}
-
-// serveJSON serves report records in JSON format. The records returned depend
-// on the requested path.
-func (rpt *Reporter) serveJSON(w http.ResponseWriter, path string) {
-	var data any
-
-	rpt.RLock()
-	switch path {
-	case "hourly.json":
-		data = slices.Clone(rpt.history.Hourly)
-	case "daily.json":
-		data = slices.Clone(rpt.history.Daily)
-	case "weekly.json":
-		data = slices.Clone(rpt.history.Weekly)
-	case "alerts.json":
-		data = slices.Clone(rpt.history.Alerts)
-	case "all.json":
-		data = *rpt.history
-	default:
-		rpt.RUnlock()
-		http.Error(w, "Report not found", http.StatusNotFound)
-		return
-	}
-	rpt.RUnlock()
-
-	encoder := json.NewEncoder(w)
-	encoder.SetIndent("", "  ")
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := encoder.Encode(data); err != nil {
-		console.Error(console.Feed, "Couldn't send the JSON report: %v", err)
-	}
 }
 
 // durationUntil calculates the time remaining until the next occurrence of a

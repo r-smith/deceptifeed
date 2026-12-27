@@ -20,9 +20,9 @@ func (s *webServer) enforceFeedAccess(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Access }, next)
 }
 
-// enforceReportAccess restricts access to the IP addresses that can read the
+// enforceAtomAccess restricts access to the IP addresses that can read the
 // Atom reports.
-func (s *webServer) enforceReportAccess(next http.HandlerFunc) http.HandlerFunc {
+func (s *webServer) enforceAtomAccess(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }, next)
 }
 
