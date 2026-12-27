@@ -573,7 +573,7 @@ func (rpt *Reporter) serveJSON(w http.ResponseWriter, path string) {
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := encoder.Encode(data); err != nil {
-		console.Error(console.Feed, "Failed to serve JSON report: %v", err)
+		console.Error(console.Feed, "Couldn't send the JSON report: %v", err)
 	}
 }
 

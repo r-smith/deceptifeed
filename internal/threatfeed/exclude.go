@@ -211,7 +211,7 @@ func (e *excludeList) reload(path string) {
 	// File has changed. Parse the file and update the in-memory list.
 	ips, cidrs, err := parseExcludeList(path)
 	if err != nil {
-		console.Error(console.Feed, "Error reloading exclude list: %v", err)
+		console.Error(console.Feed, "Couldn't reload the exclude list: %v", err)
 		return
 	}
 
@@ -221,7 +221,11 @@ func (e *excludeList) reload(path string) {
 	e.mu.Unlock()
 
 	if !e.modTime.IsZero() {
-		console.Info(console.Feed, "Exclude list refreshed (exclusions: %d IPs, %d CIDRs)", len(ips), len(cidrs))
+		count, unit := len(ips)+len(cidrs), "entries"
+		if count == 1 {
+			unit = "entry"
+		}
+		console.Info(console.Feed, "Exclude list updated (%d %s)", count, unit)
 	}
 
 	// Update last modified timestamp.

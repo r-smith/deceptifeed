@@ -162,7 +162,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 	if srv.UseProxyProtocol {
 		l = &proxyproto.Listener{Listener: l}
 	}
-	console.Info(console.HTTP, "Honeypot is active and listening on port %d", srv.Port)
+	console.Info(console.HTTP, "Honeypot running on port %d", srv.Port)
 
 	go serve(s, l, srv)
 	return &honeypot{server: s, listener: l, response: response}, nil
@@ -188,13 +188,13 @@ func configureTLS(s *http.Server, srv *config.Server) error {
 	cert, status, err := certutil.GetCertificate(srv.CertPath, srv.KeyPath)
 
 	if status == certutil.Generated {
-		console.Info(console.HTTP, "Generated self-signed TLS certificate")
+		console.Info(console.HTTP, "Created a self-signed certificate")
 	}
 
 	if err != nil {
 		if _, ok := errors.AsType[*certutil.SaveError](err); ok {
 			// If failed to save, print a warning and continue.
-			console.Warning(console.HTTP, "Failed to save certificate to disk; generated cert will not persist: %v", err)
+			console.Warning(console.HTTP, "Couldn't save the certificate, so a new one will be created on the next start: %v", err)
 		} else {
 			return err
 		}

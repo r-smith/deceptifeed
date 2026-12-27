@@ -56,7 +56,7 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 	// Load the web interface password.
 	pw := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))
 	if pw.loadErr != nil {
-		console.Error(console.Feed, "Failed to load the web interface password: %v", pw.loadErr)
+		console.Error(console.Feed, "Couldn't load the web interface password: %v", pw.loadErr)
 	}
 
 	web := &webServer{db: db, auth: pw, honeypots: honeypots, failed: make(chan struct{})}
@@ -65,7 +65,7 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 
 	l, err := web.listen(c.ThreatFeed)
 	if err != nil {
-		console.Error(console.Feed, "Failed to start threatfeed on port %d: %v", c.ThreatFeed.Port, err)
+		console.Error(console.Feed, "Couldn't start the threat feed on port %d: %v", c.ThreatFeed.Port, err)
 		return
 	}
 	web.serve(l)

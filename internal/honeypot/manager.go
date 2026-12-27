@@ -85,7 +85,7 @@ func (m *Manager) Apply(servers []config.Server) error {
 		}
 		h, err := m.start(srv)
 		if err != nil {
-			console.Error(component(srv.Type), "Failed to start honeypot on port %d: %v", srv.Port, err)
+			console.Error(component(srv.Type), "Couldn't start the honeypot on port %d: %v", srv.Port, err)
 			m.failed[srv.Port] = err
 			errs = append(errs, fmt.Errorf("couldn't start honeypot on port %d: %w", srv.Port, err))
 			continue

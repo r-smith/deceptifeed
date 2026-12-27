@@ -45,7 +45,7 @@
         <tr><td style="padding: 1.25px 0;">Active IPs: {{ .ActiveIPs }}</td></tr>
         <tr><td style="padding: 1.25px 0;">New sightings: {{ .NewIPs }}</td></tr>
         <tr><td style="padding: 1.25px 0;">Interactions: {{ .Hits }} hits</td></tr>
-        <tr><td style="padding: 1.25px 0;">Threatfeed size: {{ .FeedSize }} entr{{ if ne .FeedSize 1}}ies{{ else }}y{{ end }}</td></tr>
+        <tr><td style="padding: 1.25px 0;">Threat feed size: {{ .FeedSize }} entr{{ if ne .FeedSize 1}}ies{{ else }}y{{ end }}</td></tr>
       </table>
 
       {{- if not $.Interval.IsHourly }}
@@ -105,7 +105,7 @@
             our honeypots recorded {{ .Hits }} interaction{{ if ne .Hits 1 }}s{{ end }}
             from {{ .ActiveIPs }} unique IP address{{ if ne .ActiveIPs 1 }}es{{ end }},
             {{ .NewIPs }} of which {{ if ne .NewIPs 1 }}were{{ else }}was{{ end }} previously unseen.
-            The threatfeed now contains {{ .FeedSize }} entr{{ if ne .FeedSize 1}}ies{{ else }}y{{ end }}.
+            The threat feed now contains {{ .FeedSize }} entr{{ if ne .FeedSize 1}}ies{{ else }}y{{ end }}.
           </td>
         </tr>
       </table>

@@ -53,7 +53,7 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	if srv.UseProxyProtocol {
 		listener = &proxyproto.Listener{Listener: listener}
 	}
-	console.Info(console.SSH, "Honeypot is active and listening on port %d", srv.Port)
+	console.Info(console.SSH, "Honeypot running on port %d", srv.Port)
 
 	go serve(listener, sshConfig, srv, feed)
 	return listener, nil
@@ -197,12 +197,12 @@ func loadKey(path string) (ssh.Signer, error) {
 // createKey generates a new Ed25519 key and converts it to an ssh.Signer. If a
 // path is given, it attempts to save the key to disk.
 func createKey(path string) (ssh.Signer, error) {
-	console.Info(console.SSH, "Generating Ed25519 private key...")
+	console.Info(console.SSH, "Creating a private key...")
 
 	priv, err := certutil.GenerateEd25519Key(path)
 	if err != nil {
 		if _, ok := errors.AsType[*certutil.SaveError](err); ok {
-			console.Warning(console.SSH, "Failed to save SSH key to disk; generated key will not persist after restart: %v", err)
+			console.Warning(console.SSH, "Couldn't save the private key, so a new one will be created on the next start: %v", err)
 			return ssh.NewSignerFromKey(priv)
 		}
 		return nil, err

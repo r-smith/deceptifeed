@@ -148,7 +148,7 @@ func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limi
 		}
 	}
 	if err := s.Err(); err != nil {
-		console.Error(console.Feed, "Failed to read honeypot logs: %v", err)
+		console.Error(console.Feed, "Couldn't read the honeypot logs: %v", err)
 	}
 
 	slices.Reverse(data)
@@ -235,7 +235,7 @@ func fieldCount[T eventTyper](r io.Reader, target string, extractor func(T) stri
 		counts[extractor(entry)]++
 	}
 	if err := s.Err(); err != nil {
-		console.Error(console.Feed, "Failed to read honeypot logs: %v", err)
+		console.Error(console.Feed, "Couldn't read the honeypot logs: %v", err)
 	}
 
 	return counts

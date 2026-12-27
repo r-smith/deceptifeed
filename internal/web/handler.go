@@ -47,7 +47,7 @@ func (s *webServer) handlePlain(w http.ResponseWriter, r *http.Request) {
 	for _, entry := range s.db.Snapshot(opt.Options) {
 		_, err := fmt.Fprintln(w, entry.IP)
 		if err != nil {
-			console.Debug(console.Feed, "Failed to serve plain-text threatfeed: %v", err)
+			console.Debug(console.Feed, "Couldn't send the plain text threat feed: %v", err)
 			return
 		}
 	}
@@ -65,7 +65,7 @@ func (s *webServer) handleJSON(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := jsonv2.MarshalWrite(w, map[string]any{"threat_feed": s.db.Snapshot(opt.Options)}, jsontext.WithIndent("  ")); err != nil {
-		console.Error(console.Feed, "Failed to serve JSON threatfeed: %v", err)
+		console.Error(console.Feed, "Couldn't send the JSON threat feed: %v", err)
 		return
 	}
 }
@@ -85,7 +85,7 @@ func (s *webServer) handleCSV(w http.ResponseWriter, r *http.Request) {
 
 	c := csv.NewWriter(w)
 	if err := c.Write(csvHeader); err != nil {
-		console.Error(console.Feed, "Failed to write CSV header: %v", err)
+		console.Error(console.Feed, "Couldn't send the CSV threat feed: %v", err)
 		return
 	}
 
@@ -96,14 +96,14 @@ func (s *webServer) handleCSV(w http.ResponseWriter, r *http.Request) {
 			entry.LastSeen.Format(time.RFC3339Nano),
 			strconv.Itoa(entry.Observations),
 		}); err != nil {
-			console.Error(console.Feed, "Failed to serve CSV threatfeed: %v", err)
+			console.Error(console.Feed, "Couldn't send the CSV threat feed: %v", err)
 			return
 		}
 	}
 
 	c.Flush()
 	if err := c.Error(); err != nil {
-		console.Error(console.Feed, "Failed to flush CSV threatfeed: %v", err)
+		console.Error(console.Feed, "Couldn't send the CSV threat feed: %v", err)
 	}
 }
 
@@ -127,7 +127,7 @@ func (s *webServer) handleSTIX(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", stix.ContentType)
 	if err := json.NewEncoder(w).Encode(result); err != nil {
-		console.Error(console.Feed, "Failed to serve STIX threatfeed: %v", err)
+		console.Error(console.Feed, "Couldn't send the STIX threat feed: %v", err)
 	}
 }
 

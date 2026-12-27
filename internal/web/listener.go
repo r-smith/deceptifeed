@@ -85,7 +85,7 @@ func (s *webServer) serve(l *listener) {
 	}
 	console.Info(
 		console.Feed,
-		"Threatfeed is active and listening on port %d (%s://%s:%d)",
+		"Threat feed running on port %d (%s://%s:%d)",
 		l.port, protocol, config.GetHostIP(), l.port,
 	)
 
@@ -99,7 +99,7 @@ func (s *webServer) serve(l *listener) {
 		close(l.stopped)
 
 		if !errors.Is(err, http.ErrServerClosed) {
-			console.Error(console.Feed, "Threatfeed stopped on port %d: %v", l.port, err)
+			console.Error(console.Feed, "Threat feed stopped on port %d: %v", l.port, err)
 			close(s.failed)
 		}
 	}()
@@ -111,7 +111,7 @@ func loadCertificate(certPath string, keyPath string) (*tls.Certificate, error) 
 	cert, status, err := certutil.GetCertificate(certPath, keyPath)
 
 	if status == certutil.Generated {
-		console.Info(console.Feed, "Generated self-signed TLS certificate")
+		console.Info(console.Feed, "Created a self-signed certificate")
 	}
 
 	if err != nil {
@@ -119,7 +119,7 @@ func loadCertificate(certPath string, keyPath string) (*tls.Certificate, error) 
 			return nil, err
 		}
 		// If failed to save, print a warning and continue.
-		console.Warning(console.Feed, "Failed to save certificate to disk; generated cert will not persist: %v", err)
+		console.Warning(console.Feed, "Couldn't save the certificate, so a new one will be created on the next start: %v", err)
 	} else if status == certutil.Generated && certPath != "" && keyPath != "" {
 		console.Info(console.Feed, "Certificate saved to '%s'", certPath)
 		console.Info(console.Feed, "Private key saved to '%s'", keyPath)

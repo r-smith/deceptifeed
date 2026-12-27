@@ -106,13 +106,13 @@ func NewDB(settings config.ThreatFeed) *DB {
 
 	// Initialize and load exclude list.
 	if err := initExcludeList(settings.ExcludeListPath); err != nil {
-		console.Error(console.Feed, "Failed to initialize exclude list: %v", err)
+		console.Error(console.Feed, "Couldn't create the exclude list: %v", err)
 	}
 	tdb.exclude.reload(settings.ExcludeListPath)
 
 	// Load saved entries.
 	if err := tdb.loadCSV(); err != nil {
-		console.Error(console.Feed, "Failed to load threatfeed database '%s': %v", settings.DatabasePath, err)
+		console.Error(console.Feed, "Couldn't load the threat feed from '%s': %v", settings.DatabasePath, err)
 		return tdb
 	}
 	tdb.isLoaded.Store(true)
@@ -153,7 +153,7 @@ func (tdb *DB) Apply(settings config.ThreatFeed) {
 
 	if settings.ExcludeListPath != old.ExcludeListPath {
 		if err := initExcludeList(settings.ExcludeListPath); err != nil {
-			console.Error(console.Feed, "Failed to initialize exclude list: %v", err)
+			console.Error(console.Feed, "Couldn't create the exclude list: %v", err)
 		}
 	}
 	tdb.exclude.reload(settings.ExcludeListPath)
@@ -429,7 +429,7 @@ func (tdb *DB) Save() {
 	if tdb.hasChanged.CompareAndSwap(true, false) {
 		tdb.deleteExpired()
 		if err := tdb.saveCSV(); err != nil {
-			console.Error(console.Feed, "Failed to save threatfeed database '%s': %v", tdb.settings.Load().DatabasePath, err)
+			console.Error(console.Feed, "Couldn't save the threat feed to '%s': %v", tdb.settings.Load().DatabasePath, err)
 		}
 	}
 }

@@ -112,7 +112,7 @@ func (c *Config) Prepare() error {
 	if c.ThreatFeed.Port == 0 {
 		errs = append(errs, fmt.Errorf("invalid <port> number for <threatFeed>; assign a port number between 1 and 65535"))
 	} else {
-		seenPorts[c.ThreatFeed.Port] = "threatfeed"
+		seenPorts[c.ThreatFeed.Port] = "the threat feed"
 	}
 
 	for i := range c.Servers {

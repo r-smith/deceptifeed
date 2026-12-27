@@ -38,7 +38,7 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	if srv.UseProxyProtocol {
 		listener = &proxyproto.Listener{Listener: listener}
 	}
-	console.Info(console.TCP, "Honeypot is active and listening on port %d", srv.Port)
+	console.Info(console.TCP, "Honeypot running on port %d", srv.Port)
 
 	// Replace occurrences of "\n" with "\r\n". The configuration file uses
 	// "\n", but CRLF is expected for TCP protocols. The prompts are copied so the

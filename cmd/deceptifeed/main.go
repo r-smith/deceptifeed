@@ -34,29 +34,29 @@ func main() {
 	if config.Version != "undefined" {
 		version = " v" + config.Version
 	}
-	console.Info(console.Main, "Initializing Deceptifeed%s", version)
+	console.Info(console.Main, "Starting Deceptifeed%s", version)
 
 	// Create the configuration file, if needed.
 	if _, err := os.Stat(*configPath); errors.Is(err, fs.ErrNotExist) {
 		if err := config.Create(*configPath); err != nil {
-			console.Error(console.Cfg, "Failed to create the configuration file: %v", err)
+			console.Error(console.Cfg, "Couldn't create the config file: %v", err)
 			return
 		}
-		console.Info(console.Main, "Created configuration file '%v'", *configPath)
+		console.Info(console.Main, "Created config file '%v'", *configPath)
 	}
 
 	// Load the configuration.
-	console.Info(console.Main, "Reading configuration file '%v'", *configPath)
+	console.Info(console.Main, "Using config file '%v'", *configPath)
 	cfg, err := config.Load(*configPath)
 	if err != nil {
-		console.Errors(console.Cfg, "Config error → ", err)
+		console.Errors(console.Cfg, "Problem in the config file: ", err)
 		console.Info(console.Main, "Shutting down...")
 		return
 	}
 
 	// Resolve paths and create missing directories.
 	if err := cfg.Init(); err != nil {
-		console.Error(console.Main, "Failed to initialize: %v", err)
+		console.Error(console.Main, "Couldn't start: %v", err)
 		return
 	}
 

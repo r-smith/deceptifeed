@@ -44,7 +44,7 @@ func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.auth.setup(password); err != nil {
-		console.Error(console.Feed, "Failed to save the web interface password: %v", err)
+		console.Error(console.Feed, "Couldn't save the web interface password: %v", err)
 		s.showSetup(w, fmt.Sprintf("The password couldn't be saved: %v", err))
 		return
 	}

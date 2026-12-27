@@ -29,7 +29,7 @@ func Start(srv *config.Server) (io.Closer, error) {
 	if err != nil {
 		return nil, err
 	}
-	console.Info(console.UDP, "Honeypot is active and listening on port %d", srv.Port)
+	console.Info(console.UDP, "Honeypot running on port %d", srv.Port)
 
 	go serve(conn, srv)
 	return conn, nil
