@@ -21,6 +21,15 @@
       </section>
 
       <section>
+        <h3>Feed access</h3>
+        <div>
+          <label for="allowedIPs">Allowed IPs</label>
+          <textarea id="allowedIPs" name="allowedIPs" rows="3" spellcheck="false" aria-describedby="allowedIPs-hint">{{ .AllowedIPs }}</textarea>
+          <p id="allowedIPs-hint" class="form-hint">Restrict access to the threat feed. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/plain</code>, <code>/csv</code>, <code>/json</code>, <code>/stix</code>, and <code>/taxii2</code>. It doesn't affect the web UI.</p>
+        </div>
+      </section>
+
+      <section>
         <h3>Reports</h3>
         <div>
           <label for="dailyTime">Daily report time</label>
@@ -35,6 +44,10 @@
 
           <label for="weeklyTime">Weekly report time</label>
           <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
+
+          <label for="atomAllowedIPs">Allowed IPs for RSS</label>
+          <textarea id="atomAllowedIPs" name="atomAllowedIPs" rows="3" spellcheck="false" aria-describedby="atomAllowedIPs-hint">{{ .AtomAllowedIPs }}</textarea>
+          <p id="atomAllowedIPs-hint" class="form-hint">Restrict access to the RSS reports. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/reports/</code>. It doesn't affect the web UI.</p>
         </div>
       </section>
 

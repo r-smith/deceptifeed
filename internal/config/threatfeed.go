@@ -18,6 +18,9 @@ type ThreatFeed struct {
 	CertPath          string    `xml:"certPath,omitempty"`
 	KeyPath           string    `xml:"keyPath,omitempty"`
 	Reporting         Reporting `xml:"reporting"`
+
+	// Access defines who can read the threatfeed.
+	Access
 }
 
 // Reporting defines the settings for the threatfeed Reporting and alerting
@@ -26,6 +29,9 @@ type Reporting struct {
 	HistoryPath string         `xml:"historyPath,omitempty"`
 	Daily       dailySchedule  `xml:"daily"`
 	Weekly      weeklySchedule `xml:"weekly"`
+
+	// Access defines who can read the Atom reports.
+	Access
 }
 
 // dailySchedule stores the configuration for a recurring daily event.

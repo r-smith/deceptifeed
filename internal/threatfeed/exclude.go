@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
@@ -77,16 +78,16 @@ func parseExcludeList(path string) (map[netip.Addr]struct{}, []netip.Prefix, err
 		}
 
 		// Skip invalid lines.
-		prefix, err := parseExcludeEntry(line)
+		network, err := config.ParseNetwork(line)
 		if err != nil {
 			continue
 		}
 
 		// Store single IPs separately from networks.
-		if prefix.IsSingleIP() {
-			ips[prefix.Addr().Unmap()] = struct{}{}
+		if network.IsSingleIP() {
+			ips[network.Addr().Unmap()] = struct{}{}
 		} else {
-			cidr = append(cidr, prefix)
+			cidr = append(cidr, network.Prefix)
 		}
 	}
 
@@ -102,21 +103,6 @@ func stripComment(line string) string {
 	return strings.TrimSpace(line)
 }
 
-// parseExcludeEntry parses an IP address or a network in CIDR notation. A
-// single IP is returned as a network with one address.
-func parseExcludeEntry(entry string) (netip.Prefix, error) {
-	if prefix, err := netip.ParsePrefix(entry); err == nil {
-		// Ensure canonical form (eg: 192.168.1.7/24 -> 192.168.1.0/24).
-		return prefix.Masked(), nil
-	}
-
-	addr, err := netip.ParseAddr(entry)
-	if err != nil {
-		return netip.Prefix{}, fmt.Errorf("'%s' isn't an IP address or network", entry)
-	}
-	return netip.PrefixFrom(addr, addr.BitLen()), nil
-}
-
 // CheckExcludeList returns an error for the first line in the text that isn't
 // a valid exclude list entry.
 func CheckExcludeList(text string) error {
@@ -127,7 +113,7 @@ func CheckExcludeList(text string) error {
 		if entry == "" {
 			continue
 		}
-		if _, err := parseExcludeEntry(entry); err != nil {
+		if _, err := config.ParseNetwork(entry); err != nil {
 			return fmt.Errorf("line %d: %w", n, err)
 		}
 	}

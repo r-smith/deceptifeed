@@ -1,24 +1,37 @@
 package web
 
 import (
-	"net"
 	"net/http"
 	"net/netip"
+
+	"github.com/r-smith/deceptifeed/internal/config"
 )
 
 // enforcePrivateIP restricts access to private, loopback, and link-local IP
 // addresses. Note: This restriction can be bypassed if the threatfeed is
 // behind a proxy.
 func enforcePrivateIP(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
-			return
-		}
+	return enforceAccess(func() config.Access { return config.Access{} }, next)
+}
 
-		addr, err := netip.ParseAddr(host)
-		if err != nil || (!addr.IsPrivate() && !addr.IsLoopback() && !addr.IsLinkLocalUnicast()) {
+// enforceFeedAccess restricts access to the IP addresses that can read the
+// threatfeed.
+func (s *webServer) enforceFeedAccess(next http.HandlerFunc) http.HandlerFunc {
+	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Access }, next)
+}
+
+// enforceReportAccess restricts access to the IP addresses that can read the
+// Atom reports.
+func (s *webServer) enforceReportAccess(next http.HandlerFunc) http.HandlerFunc {
+	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }, next)
+}
+
+// enforceAccess restricts access using the settings returned by the access
+// function. It's called for every request, so new settings apply right away.
+func enforceAccess(access func() config.Access, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		client, err := netip.ParseAddrPort(r.RemoteAddr)
+		if err != nil || !access().Allows(client.Addr()) {
 			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 			return
 		}

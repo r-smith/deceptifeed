@@ -22,6 +22,8 @@ type threatFeedPage struct {
 
 	ExpiryHours       string
 	IsPrivateIncluded bool
+	AllowedIPs        string
+	AtomAllowedIPs    string
 	DailyTime         string
 	WeeklyDay         string
 	WeeklyTime        string
@@ -52,6 +54,8 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 	showThreatFeed(w, threatFeedPage{
 		ExpiryHours:       strconv.Itoa(max(feed.ExpiryHours, 0)),
 		IsPrivateIncluded: feed.IsPrivateIncluded,
+		AllowedIPs:        formatNetworks(feed.AllowedIPs),
+		AtomAllowedIPs:    formatNetworks(feed.Reporting.AllowedIPs),
 		DailyTime:         fmt.Sprintf("%02d:%02d", daily.Hour, daily.Minute),
 		WeeklyDay:         weekly.Weekday.String(),
 		WeeklyTime:        fmt.Sprintf("%02d:%02d", weekly.Hour, weekly.Minute),
@@ -71,6 +75,8 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 	p := threatFeedPage{
 		ExpiryHours:       text("expiryHours"),
 		IsPrivateIncluded: r.PostFormValue("includePrivate") != "",
+		AllowedIPs:        text("allowedIPs"),
+		AtomAllowedIPs:    text("atomAllowedIPs"),
 		DailyTime:         text("dailyTime"),
 		WeeklyDay:         text("weeklyDay"),
 		WeeklyTime:        text("weeklyTime"),
@@ -96,6 +102,14 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		}
 		feed.ExpiryHours = hours
 		feed.IsPrivateIncluded = p.IsPrivateIncluded
+		feed.AllowedIPs, err = parseNetworks(p.AllowedIPs)
+		if err != nil {
+			return formError(fmt.Sprintf("Allowed IPs: %v.", err))
+		}
+		feed.Reporting.AllowedIPs, err = parseNetworks(p.AtomAllowedIPs)
+		if err != nil {
+			return formError(fmt.Sprintf("Allowed IPs for RSS: %v.", err))
+		}
 		feed.Reporting.Daily.Time = p.DailyTime
 		feed.Reporting.Weekly.Day = p.WeeklyDay
 		feed.Reporting.Weekly.Time = p.WeeklyTime
@@ -139,6 +153,33 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		s.serve(newListener)
 	}
 	http.Redirect(w, r, address, http.StatusSeeOther)
+}
+
+// parseNetworks converts a form value with one IP address or network per line.
+func parseNetworks(value string) ([]config.Network, error) {
+	var networks []config.Network
+	for line := range strings.Lines(value) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		network, err := config.ParseNetwork(line)
+		if err != nil {
+			return nil, err
+		}
+		networks = append(networks, network)
+	}
+	return networks, nil
+}
+
+// formatNetworks returns the text to show in the form, with one IP address or
+// network per line.
+func formatNetworks(networks []config.Network) string {
+	lines := make([]string, len(networks))
+	for i, network := range networks {
+		lines[i] = network.String()
+	}
+	return strings.Join(lines, "\n")
 }
 
 // parseListenSettings updates the port and HTTPS settings with the submitted

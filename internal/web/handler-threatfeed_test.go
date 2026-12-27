@@ -76,6 +76,8 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		{"hours", map[string]string{"expiryHours": "-1"}},
 		{"time", map[string]string{"dailyTime": "25:00"}},
 		{"day", map[string]string{"weeklyDay": "Someday"}},
+		{"allowed IPs", map[string]string{"allowedIPs": "10.0.0.0/8\r\n10.0.0"}},
+		{"Atom allowed IPs", map[string]string{"atomAllowedIPs": "office"}},
 		{"no port", map[string]string{"port": ""}},
 		{"honeypot port", map[string]string{"port": "8080"}},
 		{"no private key", map[string]string{"enableTLS": "on", "certPath": path + ".crt"}},
