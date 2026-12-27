@@ -203,6 +203,13 @@ h3 {
     margin: 0;
 }
 
+/* A label for a group of fields */
+h4 {
+    font-size: 1rem;
+    font-weight: 400;
+    margin: 1.25rem 0 0 0;
+}
+
 ul+h3,
 p+h3 {
     margin-top: 1.5rem;

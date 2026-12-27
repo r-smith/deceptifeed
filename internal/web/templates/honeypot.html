@@ -116,25 +116,51 @@
         </div>
       </section>
       {{- end }}
+      {{- if eq $type "tcp" }}
 
       <section>
-        <h3>Responses</h3>
+        <h3>Conversation</h3>
         <div>
-          {{- if or (eq $type "ssh") (eq $type "tcp") }}
+          <p class="form-hint">What clients see when they connect. Both are optional. Use \n for a new line.</p>
+
           <label for="banner">Banner</label>
-          <input id="banner" name="banner" type="text" value="{{ .S.Banner }}" {{- if eq $type "ssh" }} placeholder="{{ .DefaultBanner }}"{{ else }} aria-describedby="banner-hint"{{ end }}>
-          {{- if eq $type "tcp" }}
-          <p id="banner-hint" class="form-hint">Use \n for a new line.</p>
-          {{- end }}
-          {{- end }}
-          {{- if $isHTTP }}
-          <label for="headers">Headers</label>
-          <textarea id="headers" name="headers" rows="4" placeholder="Server: nginx" aria-describedby="headers-hint">{{ range .S.Headers }}{{ . }}
-{{ end }}</textarea>
-          <p id="headers-hint" class="form-hint">One per line.</p>
-          {{- end }}
+          <input id="banner" name="banner" type="text" value="{{ .S.Banner }}" aria-describedby="banner-hint">
+          <p id="banner-hint" class="form-hint">Sent as soon as a client connects.</p>
+
+          <h4>Prompts</h4>
+          <p class="form-hint">Sent one at a time after the banner, waiting for a reply to each. The log name is how the reply appears in the log. If it's "none", the reply isn't logged.</p>
+          <div class="rows">
+            {{- range .S.Prompts }}{{ template "prompt-row" . }}{{ end }}
+            <template>{{ template "prompt-row" }}</template>
+            <button type="button" class="add-row">Add prompt</button>
+          </div>
         </div>
       </section>
+      {{- else }}
+
+      <section>
+        {{- if eq $type "ssh" }}
+        <h3>SSH banner</h3>
+        <div>
+          <label for="banner">Version string</label>
+          <input id="banner" name="banner" type="text" value="{{ .S.Banner }}" placeholder="{{ .DefaultBanner }}" aria-describedby="banner-hint">
+          <p id="banner-hint" class="form-hint">The software and version to show to clients. Must start with <code>SSH-2.0-</code>.<br>Default: <code>{{ .DefaultBanner }}</code></p>
+        </div>
+        {{- else }}
+        <h3>Response headers</h3>
+        <div>
+          <label for="headers">Headers</label>
+          <textarea id="headers" name="headers" rows="4" aria-describedby="headers-hint">{{ range .S.Headers }}{{ . }}
+{{ end }}</textarea>
+          <p id="headers-hint" class="form-hint">
+            Optional. Enter one header per line to send with every response. Use them to make the honeypot look like a certain web server or app. Examples:<br>
+            <code>Server: Microsoft-IIS/8.5</code><br>
+            <code>X-Powered-By: ASP.NET</code>
+          </p>
+        </div>
+        {{- end }}
+      </section>
+      {{- end }}
       {{- end }}
       {{- if eq $type "https" }}
 
@@ -165,20 +191,6 @@
             <p id="key-files-hint" class="form-hint">If the file doesn't exist, a key is created there.</p>
           </div>
           <label class="check"><input name="ownKeyFiles" type="checkbox" {{- if .S.KeyPath }} checked{{ end }}> Use a different key file</label>
-        </div>
-      </section>
-      {{- end }}
-      {{- if eq $type "tcp" }}
-
-      <section>
-        <h3>Prompts</h3>
-        <div>
-          <p class="form-hint">Shown one at a time, waiting for a reply to each. The log name is how the reply appears in the log. Use "none" to leave it out.</p>
-          <div class="rows">
-            {{- range .S.Prompts }}{{ template "prompt-row" . }}{{ end }}
-            <template>{{ template "prompt-row" }}</template>
-            <button type="button" class="add-row">Add prompt</button>
-          </div>
         </div>
       </section>
       {{- end }}
