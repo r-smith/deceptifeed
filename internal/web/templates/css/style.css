@@ -751,6 +751,11 @@ label.check {
     margin-top: 1.5rem;
 }
 
+/* Explains the checkbox above it, and lines up with its text. */
+.check+.check-hint {
+    margin: 0 0 0 1.7rem;
+}
+
 .form-error {
     border-left: 3px solid var(--red);
     margin: 0 0 1.5rem 0;

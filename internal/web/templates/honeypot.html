@@ -78,17 +78,16 @@
       {{- if ne $type "udp" }}
 
       <section>
-        <h3>Connections</h3>
+        <h3>Proxy</h3>
         <div>
-          <label for="sessionTimeout">Session timeout, in seconds</label>
-          <input id="sessionTimeout" name="sessionTimeout" type="number" min="{{ if eq $type "tcp" }}0{{ else }}1{{ end }}" max="60" {{- if ge .S.SessionTimeout 0 }} value="{{ .S.SessionTimeout }}"{{ end }} placeholder="{{ .DefaultTimeout }}">
-
-          <label class="check"><input name="useProxyProtocol" type="checkbox" {{- if .S.UseProxyProtocol }} checked{{ end }}> Use Proxy Protocol</label>
+          <p class="form-hint">Set this up if the honeypot is behind a proxy. Without it, all traffic appears to come from the proxy's IP address. {{- if $isHTTP }} Use only one of these options.{{ end }}</p>
+          <label class="check"><input name="useProxyProtocol" type="checkbox" {{- if .S.UseProxyProtocol }} checked{{ end }} aria-describedby="useProxyProtocol-hint"> Use Proxy Protocol</label>
+          <p id="useProxyProtocol-hint" class="form-hint check-hint">Must also be turned on in your proxy. Versions 1 and 2 are supported.</p>
           {{- if $isHTTP }}
 
           <label for="sourceIpHeader">Source IP header</label>
           <input id="sourceIpHeader" name="sourceIpHeader" type="text" value="{{ .S.SourceIPHeader }}" aria-describedby="sourceIpHeader-hint">
-          <p id="sourceIpHeader-hint" class="form-hint">Only for honeypots behind a proxy. Example: X-Forwarded-For</p>
+          <p id="sourceIpHeader-hint" class="form-hint">The header your proxy puts the source IP in. Example: X-Forwarded-For</p>
           {{- end }}
         </div>
       </section>
@@ -148,6 +147,23 @@
             <template>{{ template "prompt-row" }}</template>
             <button type="button" class="add-row">Add prompt</button>
           </div>
+        </div>
+      </section>
+      {{- end }}
+      {{- if ne $type "udp" }}
+
+      <section>
+        <h3>Session timeout</h3>
+        <div>
+          <label for="sessionTimeout">Seconds</label>
+          <input id="sessionTimeout" name="sessionTimeout" type="number" min="{{ if eq $type "tcp" }}0{{ else }}1{{ end }}" max="60" {{- if ge .S.SessionTimeout 0 }} value="{{ .S.SessionTimeout }}"{{ end }} placeholder="{{ .DefaultTimeout }}" aria-describedby="sessionTimeout-hint">
+          {{- if $isHTTP }}
+          <p id="sessionTimeout-hint" class="form-hint">Clients are disconnected if they take longer than this to send a request.</p>
+          {{- else if eq $type "tcp" }}
+          <p id="sessionTimeout-hint" class="form-hint">Clients are disconnected after this long. Set to 0 to drop clients as soon as they connect.</p>
+          {{- else }}
+          <p id="sessionTimeout-hint" class="form-hint">Clients are disconnected after this long.</p>
+          {{- end }}
         </div>
       </section>
       {{- end }}
