@@ -137,6 +137,8 @@ func TestInitCustomPaths(t *testing.T) {
   <honeypotServers>
     <server type="tcp"><enabled>true</enabled><port>23</port></server>
     <server type="ssh"><enabled>true</enabled><port>24</port><logPath>`+other+`</logPath></server>
+    <server type="tcp"><enabled>false</enabled><port>25</port></server>
+    <server type="ssh"><enabled>false</enabled><port>26</port><logPath>old/ssh.log</logPath></server>
   </honeypotServers>
 </config>`)
 
@@ -149,6 +151,8 @@ func TestInitCustomPaths(t *testing.T) {
 		{"threatfeed", cfg.ThreatFeed.DatabasePath, filepath.Join(dir, "my", "feed.csv")},
 		{"honeypot without a log path", cfg.Servers[0].LogPath, filepath.Join(dir, "my.log")},
 		{"honeypot with a log path", cfg.Servers[1].LogPath, other},
+		{"disabled honeypot without a log path", cfg.Servers[2].LogPath, filepath.Join(dir, "my.log")},
+		{"disabled honeypot with a log path", cfg.Servers[3].LogPath, filepath.Join(dir, "old", "ssh.log")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

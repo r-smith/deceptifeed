@@ -237,12 +237,21 @@ func (c *Config) setDefaultPaths() {
 
 // ResolvePaths updates all config paths with the cleaned and absolute
 // representation of the path. Relative paths start from the folder that has the
-// configuration file. Disabled components and empty paths are skipped.
+// configuration file. Empty paths and disabled components are skipped, except
+// for the logs of disabled honeypots.
 func (c *Config) ResolvePaths() error {
 	dir := filepath.Dir(c.FilePath)
 
+	// The logs of disabled honeypots can still be viewed in the web interface.
+	paths := c.ActivePaths()
+	for i := range c.Servers {
+		if s := &c.Servers[i]; !s.Enabled {
+			paths = append(paths, &s.LogPath)
+		}
+	}
+
 	// Update the config struct with the cleaned and absolute paths.
-	for _, p := range c.ActivePaths() {
+	for _, p := range paths {
 		if *p == "" {
 			continue
 		}
