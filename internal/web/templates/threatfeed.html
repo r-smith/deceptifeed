@@ -16,7 +16,8 @@
           <input id="expiryHours" name="expiryHours" type="number" min="0" max="100000" value="{{ .ExpiryHours }}" required aria-describedby="expiryHours-hint">
           <p id="expiryHours-hint" class="form-hint">Use 0 to keep them forever.</p>
 
-          <label class="check"><input name="includePrivate" type="checkbox" {{- if .IsPrivateIncluded }} checked{{ end }}> Include private IPs</label>
+          <label class="check"><input name="includePrivate" type="checkbox" {{- if .IsPrivateIncluded }} checked{{ end }} aria-describedby="includePrivate-hint"> Include private IPs</label>
+          <p id="includePrivate-hint" class="form-hint check-hint">Private IPs are addresses on your own network, such as 192.168.1.10. If unchecked, they're never added to the threat feed.</p>
         </div>
       </section>
 
@@ -28,7 +29,7 @@
           <p id="allowedIPs-hint" class="form-hint">Restrict access to the threat feed. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/plain</code>, <code>/csv</code>, <code>/json</code>, <code>/stix</code>, and <code>/taxii2</code>. It doesn't affect the web UI.</p>
 
           <label class="check"><input name="requireToken" type="checkbox" {{- if .RequireToken }} checked{{ end }}> Require a token</label>
-          <div class="token">
+          <div class="token check-fields">
             <label for="token">Token</label>
             <div class="row">
               <input id="token" name="token" type="text" value="{{ .Token }}" readonly autocomplete="off" aria-describedby="token-hint">
@@ -55,14 +56,14 @@
           <label for="weeklyTime">Weekly report time</label>
           <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
 
-          <label class="check"><input name="enableAtom" type="checkbox" {{- if .EnableAtom }} checked{{ end }}> Publish reports as RSS</label>
+          <label class="check spaced"><input name="enableAtom" type="checkbox" {{- if .EnableAtom }} checked{{ end }}> Publish reports as an RSS feed</label>
 
           <label for="atomAllowedIPs">Allowed IPs for RSS</label>
           <textarea id="atomAllowedIPs" name="atomAllowedIPs" rows="3" spellcheck="false" aria-describedby="atomAllowedIPs-hint">{{ .AtomAllowedIPs }}</textarea>
           <p id="atomAllowedIPs-hint" class="form-hint">Restrict access to the RSS reports. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/reports/*.xml</code>. It doesn't affect the web UI.</p>
 
           <label class="check"><input name="requireAtomToken" type="checkbox" {{- if .RequireAtomToken }} checked{{ end }}> Require a token for RSS</label>
-          <div class="token">
+          <div class="token check-fields">
             <label for="atomToken">Token for RSS</label>
             <div class="row">
               <input id="atomToken" name="atomToken" type="text" value="{{ .AtomToken }}" readonly autocomplete="off" aria-describedby="atomToken-hint">
@@ -90,13 +91,14 @@
           <p id="port-hint" class="form-hint">Used by the threat feed and these pages. In Docker, also publish the new port.</p>
 
           <label class="check"><input name="enableTLS" type="checkbox" {{- if .EnableTLS }} checked{{ end }}> Use HTTPS</label>
+          <div class="check-fields">
+            <label for="certPath">Certificate file</label>
+            <input id="certPath" name="certPath" type="text" value="{{ .CertPath }}" aria-describedby="certPath-hint">
+            <p id="certPath-hint" class="form-hint">If blank, a self-signed certificate is used.</p>
 
-          <label for="certPath">Certificate file</label>
-          <input id="certPath" name="certPath" type="text" value="{{ .CertPath }}" aria-describedby="certPath-hint">
-          <p id="certPath-hint" class="form-hint">If blank, a self-signed certificate is used.</p>
-
-          <label for="keyPath">Private key file</label>
-          <input id="keyPath" name="keyPath" type="text" value="{{ .KeyPath }}">
+            <label for="keyPath">Private key file</label>
+            <input id="keyPath" name="keyPath" type="text" value="{{ .KeyPath }}">
+          </div>
         </div>
       </section>
 

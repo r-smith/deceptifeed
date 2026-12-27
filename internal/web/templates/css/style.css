@@ -751,6 +751,20 @@ label.check {
     margin-top: 1.5rem;
 }
 
+/* A checkbox sits closer to its own settings than to the setting above it. */
+.settings section>div>input+.check,
+.settings section>div>.form-hint:not(:first-child)+.check {
+    margin-top: 2rem;
+}
+
+.check+.check-fields>:first-child {
+    margin-top: 0.75rem;
+}
+
+.check.spaced {
+    margin-bottom: 2rem;
+}
+
 /* Explains the checkbox above it, and lines up with its text. */
 .check+.check-hint {
     margin: 0 0 0 1.7rem;
