@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -190,4 +191,36 @@ func TestSaveInvalid(t *testing.T) {
 	if after, _ := os.ReadFile(loaded.FilePath); string(after) != string(original) {
 		t.Error("the file was changed")
 	}
+}
+
+// TestFileMode verifies that only the user running Deceptifeed can read the
+// config file and its backup.
+func TestFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows doesn't use file modes")
+	}
+	path := filepath.Join(t.TempDir(), "config.xml")
+	checkMode := func(path string) {
+		t.Helper()
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != fileMode {
+			t.Errorf("mode of %s = %o, want %o", filepath.Base(path), got, fileMode)
+		}
+	}
+
+	if err := Create(path); err != nil {
+		t.Fatal(err)
+	}
+	checkMode(path)
+
+	// Saving also changes the mode of an existing file.
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	saveTestFile(t, path)
+	checkMode(path)
+	checkMode(path + ".bak")
 }

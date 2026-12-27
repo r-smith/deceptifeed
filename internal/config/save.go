@@ -8,6 +8,10 @@ import (
 	"os"
 )
 
+// fileMode is the mode of the configuration file. Only the user running
+// Deceptifeed can read it, since it can have tokens.
+const fileMode = 0600
+
 // Save writes the settings to the configuration file and returns a Config
 // that's ready to use. The settings are validated first, and nothing is written
 // if they're invalid. The first time a file is saved, the original is kept with
@@ -25,18 +29,14 @@ func (c *Config) Save() (*Config, error) {
 		return nil, err
 	}
 
-	info, err := os.Stat(c.FilePath)
-	if err != nil {
-		return nil, err
-	}
-	if err := backup(c.FilePath, info.Mode()); err != nil {
+	if err := backup(c.FilePath); err != nil {
 		return nil, err
 	}
 
 	// Write to a temporary file, then replace the original.
 	tmpFile := c.FilePath + ".tmp"
 	defer os.Remove(tmpFile)
-	if err := os.WriteFile(tmpFile, data, info.Mode()); err != nil {
+	if err := os.WriteFile(tmpFile, data, fileMode); err != nil {
 		return nil, err
 	}
 	if err := os.Rename(tmpFile, c.FilePath); err != nil {
@@ -86,7 +86,7 @@ func (c *Config) encode() ([]byte, error) {
 
 // backup copies a file to the same name with a .bak extension. An existing
 // backup is left alone.
-func backup(path string, mode fs.FileMode) error {
+func backup(path string) error {
 	backupPath := path + ".bak"
 	if _, err := os.Stat(backupPath); !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -96,5 +96,5 @@ func backup(path string, mode fs.FileMode) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(backupPath, data, mode)
+	return os.WriteFile(backupPath, data, fileMode)
 }

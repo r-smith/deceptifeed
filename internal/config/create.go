@@ -35,7 +35,7 @@ func Create(filename string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filename, data, 0644); err != nil {
+	if err := os.WriteFile(filename, data, fileMode); err != nil {
 		// Don't leave an incomplete file.
 		_ = os.Remove(filename)
 		return err
