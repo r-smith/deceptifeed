@@ -6,7 +6,9 @@
 install_dir="/opt/deceptifeed"
 username="deceptifeed"
 target_bin="${install_dir}/bin/deceptifeed"
-target_cfg="${install_dir}/config.xml"
+data_dir="${install_dir}/data"
+target_cfg="${data_dir}/config.xml"
+log_dir="${data_dir}/logs"
 source_bin="deceptifeed"
 script_dir=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 systemd_check_dir="/run/systemd/system"
@@ -120,7 +122,7 @@ upgrade_app() {
     fi
 
     # Set file permissions.
-    chown root:root "${install_dir}/bin" "${target_bin}"
+    chown root:root "${install_dir}" "${install_dir}/bin" "${target_bin}"
     chmod 755 "${target_bin}"
     setcap cap_net_bind_service=+ep "${target_bin}"
 
@@ -132,7 +134,7 @@ upgrade_app() {
     echo
     echo -e " ${green}✓  ${white}Upgrade complete${clear}\n"
     echo -e "${yellow} Check service status: ${cyan}systemctl status ${service_short_name}${clear}"
-    echo -e "${yellow}         Log location: ${cyan}${install_dir}/logs/${clear}"
+    echo -e "${yellow}         Log location: ${cyan}${log_dir}/${clear}"
     echo -e "${yellow}   Configuration file: ${cyan}${target_cfg}${clear}\n\n"
 }
 
@@ -140,10 +142,11 @@ upgrade_app() {
 # install_app:
 # Executes the installation process. This includes:
 #   1. Run the upgrade_app function if a previous installation is detected.
-#   2. Create the installation directory.
+#   2. Create the directory structure.
 #   3. Copy the binary to the installation directory.
 #   4. Create a service account user for running the application.
-#   5. Assign the user ownership of everything except the binary.
+#   5. Assign the user ownership of everything except the installation
+#      directory and the binary.
 #   6. Run setcap on the binary to allow it to bind to ports < 1024 when
 #      running as a non-root user.
 #   7. Create a systemd service, start the service, and configure for automatic
@@ -165,7 +168,9 @@ install_app() {
 
     # Version 0.70.0 and earlier put config.xml in etc/. Keep using it, if found.
     if [[ -f "${install_dir}/etc/config.xml" ]]; then
-        target_cfg="${install_dir}/etc/config.xml"
+        data_dir="${install_dir}/etc"
+        target_cfg="${data_dir}/config.xml"
+        log_dir="${install_dir}/logs"
     fi
 
     # Upgrade check.
@@ -178,9 +183,9 @@ install_app() {
     print_logo
     echo -e " ${msg_info}  ${gray}Installing to: ${cyan}${install_dir}/"
 
-    # Create the installation directory. The app creates everything else when it
-    # starts.
-    mkdir -p "${install_dir}/bin/"
+    # Create the directory structure. The app creates everything else in the data
+    # directory when it starts.
+    mkdir -p "${install_dir}/bin/" "${data_dir}/"
 
     # Copy the binary.
     if ! cp -f "${source_bin}" "${target_bin}"; then
@@ -215,6 +220,7 @@ install_app() {
     # Set file and directory permissions.
     echo -e " ${msg_info}  ${gray}Setting file and directory permissions.${clear}"
     chown -R "${username}":"${username}" "${install_dir}"
+    chown root:root "${install_dir}"
     chown -R root:root "${install_dir}/bin"
     chmod 755 "${target_bin}"
 
@@ -254,7 +260,7 @@ EOF
     echo
     echo -e " ${green}✓  ${white}Installation complete${clear}\n"
     echo -e "${yellow} Check service status: ${cyan}systemctl status ${service_short_name}${clear}"
-    echo -e "${yellow}         Log location: ${cyan}${install_dir}/logs/${clear}"
+    echo -e "${yellow}         Log location: ${cyan}${log_dir}/${clear}"
     echo -e "${yellow}   Configuration file: ${cyan}${target_cfg}${clear}\n"
     if [[ "${is_new_config}" = true ]]; then
         echo -e " ${white}To set a password and finish setup, open: ${cyan}http://${ip_address:-localhost}:9000${clear}\n"
