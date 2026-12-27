@@ -385,6 +385,14 @@ main th a:hover {
     margin-top: 1rem;
 }
 
+.honeypots tbody tr {
+    cursor: pointer;
+}
+
+.honeypots tbody tr:hover {
+    background: var(--bg-hover);
+}
+
 /* Sort arrows */
 .sort-arrow {
     color: var(--accent-hover);
@@ -758,8 +766,7 @@ label.check {
 }
 
 .check+.form-hint,
-.rows+.form-hint,
-.form-hint+.form-actions {
+.rows+.form-hint {
     margin-top: 1.5rem;
 }
 
@@ -954,12 +961,27 @@ button.delete:hover {
     margin-top: 0.6rem;
 }
 
+/* The buttons stay at the bottom of the screen, lined up with the page. */
 .form-actions {
     align-items: center;
+    background: var(--bg-hover);
     border-top: 1px solid var(--line);
+    bottom: 0;
     display: flex;
     gap: 0.75rem;
-    padding-top: 1.5rem;
+    left: 0;
+    padding: 1rem max(2rem, 50% - 33rem);
+    position: fixed;
+    right: 0;
+}
+
+/* Leave room for the buttons. */
+main:has(.form-actions) {
+    padding-bottom: 7rem;
+}
+
+html:has(.form-actions) {
+    scroll-padding-bottom: 6rem;
 }
 
 .inline-form {
@@ -1052,6 +1074,17 @@ main.login {
         padding-right: 3rem;
     }
 
+    /* Space above the first row that isn't part of the row. */
+    .honeypots tbody::before {
+        content: '';
+        display: block;
+        height: 0.25rem;
+    }
+
+    .honeypots.compact tr:first-child td {
+        padding-top: 0.35rem;
+    }
+
     .compact .ip:not(:last-child) {
         min-width: calc(15ch + 3.6rem);
     }
@@ -1130,7 +1163,8 @@ main.login {
 
 @media (max-width: 860px) {
     main,
-    header ul {
+    header ul,
+    .form-actions {
         padding-left: 1.1rem;
         padding-right: 1.1rem;
     }
