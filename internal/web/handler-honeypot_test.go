@@ -183,6 +183,33 @@ func TestChangeKeyFiles(t *testing.T) {
 	}
 }
 
+// TestSSHVersionString verifies that SSH version strings are checked.
+func TestSSHVersionString(t *testing.T) {
+	for _, tt := range []struct {
+		banner string
+		valid  bool
+	}{
+		{"", true},
+		{"SSH-2.0-OpenSSH_9.9", true},
+		{" SSH-2.0-dropbear ", true},
+		{"SSH-2.0-", false},
+		{"OpenSSH_9.9", false},
+		{"ssh-2.0-OpenSSH_9.9", false},
+	} {
+		form := url.Values{"port": {"22"}, "banner": {tt.banner}}
+		r := httptest.NewRequest(http.MethodPost, "/config/honeypot/22", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		srv := config.Server{Type: config.SSH}
+		if err := parseHoneypot(r, &srv); (err == nil) != tt.valid {
+			t.Errorf("%q: got error %v, want valid = %v", tt.banner, err, tt.valid)
+		}
+		if want := strings.TrimSpace(tt.banner); srv.Banner != want {
+			t.Errorf("%q: got banner %q, want %q", tt.banner, srv.Banner, want)
+		}
+	}
+}
+
 // TestCreatedFiles verifies that automatically created files are only listed once
 // they exist.
 func TestCreatedFiles(t *testing.T) {

@@ -288,10 +288,11 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 			srv.KeyPath = text("keyPath")
 		}
 	}
-	if srv.Type == config.SSH || srv.Type == config.TCP {
-		srv.Banner = r.PostFormValue("banner")
+	if srv.Type == config.SSH {
+		srv.Banner = text("banner")
 	}
 	if srv.Type == config.TCP {
+		srv.Banner = r.PostFormValue("banner")
 		srv.Prompts = parsePrompts(r)
 	}
 
@@ -302,6 +303,11 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 	}
 	srv.Port = uint16(port)
 
+	if srv.Type == config.SSH && srv.Banner != "" {
+		if software, ok := strings.CutPrefix(srv.Banner, "SSH-2.0-"); !ok || software == "" {
+			return formError(`The version string must start with "SSH-2.0-", followed by the software name.`)
+		}
+	}
 	if srv.Type == config.HTTPS {
 		if err := checkCertPaths(srv.CertPath, srv.KeyPath); err != nil {
 			return err
