@@ -7,19 +7,7 @@
     <div class="title"><h1>Config</h1></div>
 
     <section>
-      <div class="section-title">
-        <h2>Honeypots</h2>
-        <form class="inline-form" method="get" action="/config/honeypot/new">
-          <select name="type" aria-label="Honeypot type">
-            <option value="ssh">SSH</option>
-            <option value="http">HTTP</option>
-            <option value="https">HTTPS</option>
-            <option value="tcp">TCP</option>
-            <option value="udp">UDP</option>
-          </select>
-          <button type="submit">Add honeypot</button>
-        </form>
-      </div>
+      <div class="section-title"><h2>Honeypots</h2></div>
       {{- if .C.Servers }}
       <table>
         <thead>
@@ -37,15 +25,22 @@
         </tbody>
       </table>
       {{- else }}
-      <p class="empty">No honeypots yet. Choose a type above to add one.</p>
+      <p class="empty">No honeypots yet. Choose a type below to add one.</p>
       {{- end }}
+      <form class="inline-form section-end" method="get" action="/config/honeypot/new">
+        <select name="type" aria-label="Honeypot type">
+          <option value="ssh">SSH</option>
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+        </select>
+        <button type="submit">Add honeypot</button>
+      </form>
     </section>
 
     <section>
-      <div class="section-title">
-        <h2>Threat feed</h2>
-        <a class="button" href="/config/threatfeed">Edit settings</a>
-      </div>
+      <div class="section-title"><h2>Threat feed</h2></div>
       {{- with .C.ThreatFeed }}
       <dl class="facts">
         <dt>Port<dd class="port">{{ .Port }}
@@ -55,6 +50,7 @@
         <dt>Exclude list<dd><a class="action" href="/config/exclude-list">Edit</a>{{ $.ExcludeCount }} {{ if eq $.ExcludeCount 1 }}entry{{ else }}entries{{ end }}
       </dl>
       {{- end }}
+      <a class="button section-end" href="/config/threatfeed">Edit settings</a>
     </section>
 
     <section>
