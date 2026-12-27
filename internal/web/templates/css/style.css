@@ -429,6 +429,27 @@ main th a:hover {
     width: 1%;
 }
 
+/* Status on the home page */
+.status {
+    color: var(--text-dim);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+    margin: -0.9rem 0 1.5rem 0;
+}
+
+.status a:not(.failed) {
+    color: inherit;
+}
+
+.status a:not(.failed):hover {
+    color: var(--highlight);
+}
+
+.status a {
+    text-decoration: none;
+}
+
 /* Feed addresses on the home page */
 .feeds a {
     overflow-wrap: anywhere;

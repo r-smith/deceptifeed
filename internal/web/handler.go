@@ -285,15 +285,49 @@ func (s *webServer) handleTAXIIObjects(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleHome serves as the default landing page for the threatfeed. It
-// delivers a static HTML document with information on accessing the
-// threatfeed.
-func handleHome(w http.ResponseWriter, r *http.Request) {
+// handleHome serves as the default landing page for the threatfeed. It shows
+// the current status and how to access the threatfeed.
+func (s *webServer) handleHome(w http.ResponseWriter, r *http.Request) {
+	type templateData struct {
+		URL        string
+		Running    int
+		Failed     int
+		Threats    int
+		LastThreat string
+	}
+
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	_ = parsedTemplates.ExecuteTemplate(w, "home.html", map[string]string{"URL": scheme + "://" + r.Host})
+	threats := s.db.Snapshot(threatfeed.Options{SortBy: threatfeed.ByLastSeen, Descending: true})
+	d := templateData{
+		URL:     scheme + "://" + r.Host,
+		Running: s.honeypots.Count(),
+		Failed:  len(s.honeypots.Failed()),
+		Threats: len(threats),
+	}
+	if len(threats) > 0 {
+		d.LastThreat = timeAgo(time.Since(threats[0].LastSeen))
+	}
+	_ = parsedTemplates.ExecuteTemplate(w, "home.html", d)
+}
+
+// timeAgo describes how long ago something happened, such as "5 min ago".
+func timeAgo(d time.Duration) string {
+	const day = 24 * time.Hour
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%d min ago", d/time.Minute)
+	case d < day:
+		return fmt.Sprintf("%d hr ago", d/time.Hour)
+	case d < 2*day:
+		return "1 day ago"
+	default:
+		return fmt.Sprintf("%d days ago", d/day)
+	}
 }
 
 // handleDocs serves a static page with documentation for accessing the

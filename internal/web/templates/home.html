@@ -6,6 +6,17 @@
 
   <main>
     <div class="title"><h1>Threat feed</h1></div>
+    <p class="status">
+      {{- if .Failed }}
+      <a class="state failed" href="/config">{{ .Failed }} honeypot{{ if ne .Failed 1 }}s{{ end }} couldn't start</a>
+      {{- else }}
+      <a class="state {{ if .Running }}on{{ else }}off{{ end }}" href="/config">{{ .Running }} honeypot{{ if ne .Running 1 }}s{{ end }} running</a>
+      {{- end }}
+      <a href="/webfeed">{{ .Threats }} threat{{ if ne .Threats 1 }}s{{ end }}</a>
+      {{- if .LastThreat }}
+      <span>Last threat {{ .LastThreat }}</span>
+      {{- end }}
+    </p>
     <p class="lead">These are the IP addresses that have interacted with your honeypots. Point your firewall or other
       security tools at one of the addresses below, or <a href="/webfeed">view the feed</a> here.</p>
 
