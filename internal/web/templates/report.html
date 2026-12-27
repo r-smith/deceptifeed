@@ -19,7 +19,7 @@
         <div class="columns">
           <section>
             <h2>Most hits</h2>
-            <table class="reports">
+            <table class="compact reports">
               <thead><tr><th>IP address<th class="number">Hits</thead>
               <tbody>
                 {{- range .Report.MostHits }}
@@ -30,7 +30,7 @@
           </section>
           <section>
             <h2>Longest in the feed</h2>
-            <table class="reports">
+            <table class="compact reports">
               <thead><tr><th>IP address<th class="number">Days</thead>
               <tbody>
                 {{- range .Report.OldestActive }}

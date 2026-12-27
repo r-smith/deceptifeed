@@ -344,6 +344,22 @@ main th a:hover {
     color: var(--text);
 }
 
+/* Tables with only a line under the header */
+.compact td {
+    border: 0;
+    padding-bottom: 0.35rem;
+    padding-top: 0.35rem;
+    vertical-align: baseline;
+}
+
+.compact tr:first-child td {
+    padding-top: 0.6rem;
+}
+
+.compact+p {
+    margin-top: 1rem;
+}
+
 /* Sort arrows */
 .sort-arrow {
     color: var(--accent-hover);
@@ -461,18 +477,19 @@ main th a:hover {
 
 /* Settings shown as a list */
 .facts {
+    align-items: baseline;
     border-top: 1px solid var(--line-strong);
     display: grid;
     grid-template-columns: 14rem 1fr;
     margin: 0;
+    padding-top: 0.25rem;
 }
 
 .facts dt,
 .facts dd {
-    border-bottom: 1px solid var(--line);
     margin: 0;
     overflow-wrap: anywhere;
-    padding: 0.55rem 0.6rem;
+    padding: 0.35rem 0.6rem;
 }
 
 .facts dt {
@@ -573,10 +590,6 @@ main th a:hover {
 /* ======= */
 /* Reports */
 /* ======= */
-.reports td {
-    vertical-align: baseline;
-}
-
 .reports .number {
     font-variant-numeric: tabular-nums;
 }
@@ -1022,6 +1035,35 @@ main.login {
 }
 
 @media (max-width: 600px) {
+    /* Rows wrap on phones, so keep the lines between them. */
+    .compact td,
+    .compact tr:first-child td {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 0.5rem;
+        padding-top: 0.5rem;
+    }
+
+    .compact tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .facts {
+        align-items: stretch;
+        padding-top: 0;
+    }
+
+    .facts dt,
+    .facts dd {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 0.5rem;
+        padding-top: 0.5rem;
+    }
+
+    .facts dt:last-of-type,
+    .facts dd:last-of-type {
+        border-bottom: 0;
+    }
+
     .feeds th:first-child {
         width: 1%;
     }

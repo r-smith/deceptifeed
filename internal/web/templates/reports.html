@@ -10,7 +10,7 @@
       {{- template "reports-menu" .Type }}
       <div>
         {{- if .Reports }}
-        <table class="reports">
+        <table class="compact reports">
           <thead>
             <tr><th>{{ if eq .Type "hourly" }}Time{{ else }}Date{{ end }}<th class="number">Hits<th class="number">Active IPs<th class="number">New IPs<th class="number hide-small">Feed size
           </thead>
