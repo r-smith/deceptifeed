@@ -26,15 +26,85 @@ func saveTestFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// TestSaveIncludedConfig verifies that saving the config file included with
-// Deceptifeed doesn't change any settings.
-func TestSaveIncludedConfig(t *testing.T) {
-	original, err := os.ReadFile(filepath.Join("..", "..", "configs", "docker-config.xml"))
-	if err != nil {
-		t.Fatal(err)
-	}
+// TestSaveKeepsSettings verifies that saving a config file that uses most of
+// the settings doesn't change any of them.
+func TestSaveKeepsSettings(t *testing.T) {
+	const original = `<config>
+  <defaultLogPath>honeypot.log</defaultLogPath>
+  <threatFeed>
+    <enabled>true</enabled>
+    <port>9000</port>
+    <databasePath>threatfeed.csv</databasePath>
+    <excludeListPath>exclude.txt</excludeListPath>
+    <threatExpiryHours>48</threatExpiryHours>
+    <includePrivateIPs>true</includePrivateIPs>
+    <enableTLS>true</enableTLS>
+    <certPath>threatfeed.crt</certPath>
+    <keyPath>threatfeed.key</keyPath>
+    <reporting>
+      <enableRSS>false</enableRSS>
+      <historyPath>reports.json</historyPath>
+      <daily><time>8:30</time></daily>
+      <weekly><time>7:15</time><day>friday</day></weekly>
+      <token>rss-token</token>
+    </reporting>
+    <allowedIP>192.168.1.0/24</allowedIP>
+    <allowedIP>10.0.0.5</allowedIP>
+    <token>feed-token</token>
+  </threatFeed>
+  <honeypotServers>
+    <!-- Comments aren't kept. -->
+    <server type="ssh">
+      <enabled>true</enabled>
+      <port>22</port>
+      <logConnections>true</logConnections>
+      <reportConnections>true</reportConnections>
+      <reportInteractions>true</reportInteractions>
+      <sessionTimeout>45</sessionTimeout>
+      <useProxyProtocol>true</useProxyProtocol>
+      <keyPath>ssh.key</keyPath>
+      <banner>SSH-2.0-Test</banner>
+    </server>
+    <server type="http">
+      <enabled>true</enabled>
+      <port>80</port>
+      <logPath>http.log</logPath>
+      <logInteractions>true</logInteractions>
+      <sourceIpHeader>X-Real-Ip</sourceIpHeader>
+      <homePagePath>index.html</homePagePath>
+      <errorPagePath>error.html</errorPagePath>
+      <errorCode>403</errorCode>
+      <headers><header>Server: test</header></headers>
+      <rules>
+        <include target="path" negate="true">^/$</include>
+        <exclude target="user-agent">(?i)test</exclude>
+      </rules>
+    </server>
+    <server type="https">
+      <enabled>true</enabled>
+      <port>443</port>
+      <certPath>https.crt</certPath>
+      <keyPath>https.key</keyPath>
+    </server>
+    <server type="tcp">
+      <enabled>false</enabled>
+      <port>23</port>
+      <sessionTimeout>0</sessionTimeout>
+      <banner>\nWelcome\n</banner>
+      <prompts>
+        <prompt log="username">Username: </prompt>
+        <prompt log="password">Password: </prompt>
+      </prompts>
+    </server>
+    <server type="udp">
+      <enabled>false</enabled>
+      <port>5060</port>
+    </server>
+  </honeypotServers>
+</config>`
+
 	path := filepath.Join(t.TempDir(), "config.xml")
-	if err := os.WriteFile(path, original, 0644); err != nil {
+	if err := os.WriteFile(path, []byte(original), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,7 +125,7 @@ func TestSaveIncludedConfig(t *testing.T) {
 	if second := saveTestFile(t, path); second != first {
 		t.Error("file changed after saving again")
 	}
-	if backup, _ := os.ReadFile(path + ".bak"); string(backup) != string(original) {
+	if backup, _ := os.ReadFile(path + ".bak"); string(backup) != original {
 		t.Error("backup doesn't match the original file")
 	}
 }

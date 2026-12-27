@@ -53,7 +53,7 @@ cd deceptifeed
 ./deceptifeed
 ```
 
-A `default-config.xml` file is included with the release but is not used by default. Instead, Deceptifeed starts with sensible defaults, and you can customize options using command-line flags. Run `./deceptifeed --help` to view the available options. If you want to use a configuration file, rename `default-config.xml` to `config.xml`, and Deceptifeed will automatically use it. You'll need to update several paths in the configuration. Search for occurrences of `/opt/deceptifeed/` in the file and adjust the paths as needed.
+Deceptifeed creates a `config.xml` file the first time it runs. To set a password and change the settings, open `http://<your-ip-address>:9000` in a web browser.
 
 ### Option 2: Docker
 
@@ -135,12 +135,7 @@ Once installed:
 ```shell
 mkdir /opt/deceptifeed/
 ```
-2. Download the default configuration file to the directory you created in step 1. The configuration file must be named `config.xml`.
-```
-curl https://raw.githubusercontent.com/r-smith/deceptifeed/main/configs/docker-config.xml -o /opt/deceptifeed/config.xml
-```
-3. Edit the configuration file to suit your needs. The default configuration file is production-ready.
-4. Run the Deceptifeed Docker container.
+2. Run the Deceptifeed Docker container. It creates a `config.xml` file in the directory from step 1 the first time it runs.
 ```shell
 docker run --detach --name deceptifeed \
 --env "TZ=America/Los_Angeles" \
@@ -152,8 +147,9 @@ docker run --detach --name deceptifeed \
 --volume /opt/deceptifeed/:/data/ \
 deceptifeed/server:latest
 ```
+3. Open `http://<your-ip-address>:9000` in a web browser to set a password and change the settings.
 
-Here is a breakdown of the arguments:
+Here is a breakdown of the `docker run` arguments:
 - `--detach` instructs Docker to run the Deceptifeed container in the background.
 - `--env "TZ=xxx/yyy"` sets the time zone. Replace `xxx/yyy` with the TZ identifier for your local time zone. If you prefer UTC time, don't include this argument. Refer to this [list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) for valid TZ identifiers.
 - `--publish ####:####` opens a network port on your host machine and maps it to Deceptifeed's Docker container. The first number specifies the port your host system listens on. You can set it to any open port. The second number specifies the port used by Deceptifeed inside the Docker container, which should match the ports configured in `config.xml`. There are multiple `--publish` arguments because Deceptifeed runs multiple network services. The default configuration includes an SSH honeypot on port 2222, an HTTP honeypot on port 8080, an HTTPS honeypot on port 8443, and the threat feed on port 9000. If you want your host machine to listen on port 443 for the HTTPS honeypot, for example, you would use the following line `--publish 443:8443 \`. This makes your host system listen on port 443 and maps it to the HTTPS honeypot defined for port 8443 in `config.xml`.

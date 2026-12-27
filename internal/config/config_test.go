@@ -39,13 +39,6 @@ func loadTestServer(t *testing.T, server string) Server {
 	return cfg.Servers[0]
 }
 
-// The config file included with Deceptifeed must always load.
-func TestLoadIncludedConfig(t *testing.T) {
-	if _, err := Load(filepath.Join("..", "..", "configs", "docker-config.xml")); err != nil {
-		t.Error(err)
-	}
-}
-
 func TestLoadSessionTimeout(t *testing.T) {
 	tests := []struct {
 		name   string
