@@ -195,3 +195,49 @@ func TestLogThreatfeed(t *testing.T) {
 		waitForLog(t, logs, want)
 	}
 }
+
+// TestAllRequestsHandled verifies that requests with unusual paths and methods
+// are logged and reported like any other request.
+func TestAllRequestsHandled(t *testing.T) {
+	tests := []struct {
+		request string
+		wantLog string
+	}{
+		{"GET /a/../b", `"method":"GET","path":"/a/../b"`},
+		{"GET //a", `"method":"GET","path":"//a"`},
+		{"POST //a", `"method":"POST","path":"//a"`},
+		{"GET http://example.com", `"method":"GET","path":""`},
+		{"CONNECT example.com:443", `"method":"CONNECT","path":""`},
+		{"OPTIONS *", `"method":"OPTIONS","path":"*"`},
+	}
+
+	for _, test := range tests {
+		t.Run(test.request, func(t *testing.T) {
+			srv, logs := newTestServer(t, config.HTTP)
+			srv.ReportInteractions = true
+			srv.SourceIPHeader = "X-Real-Ip"
+			feed := threatfeed.NewDB(config.ThreatFeed{Enabled: true})
+
+			honeypot, err := Start(srv, feed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer honeypot.Close()
+
+			conn := connect(t, srv, logs)
+			fmt.Fprintf(conn, "%s HTTP/1.1\r\nHost: example.com\r\nX-Real-Ip: 203.0.113.5\r\n\r\n", test.request)
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusNotFound {
+				t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+			}
+			waitForLog(t, logs, test.wantLog)
+			if n := len(feed.Snapshot(threatfeed.Options{})); n != 1 {
+				t.Errorf("threat feed has %d IPs, want 1", n)
+			}
+		})
+	}
+}

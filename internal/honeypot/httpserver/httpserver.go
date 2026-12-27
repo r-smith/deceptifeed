@@ -125,11 +125,9 @@ func (h *honeypot) Close() error {
 // listen configures the HTTP or HTTPS server and begins serving clients in the
 // background.
 func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (*honeypot, error) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", handleRequest(srv, response, feed))
 	s := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(int(srv.Port))),
-		Handler:           mux,
+		Handler:           handleRequest(srv, response, feed),
 		ErrorLog:          log.New(io.Discard, "", log.LstdFlags),
 		ReadTimeout:       time.Duration(srv.SessionTimeout) * time.Second,
 		WriteTimeout:      time.Duration(srv.SessionTimeout) * time.Second * 2,
@@ -143,6 +141,9 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 				go handleConnection(c, srv, feed)
 			}
 		},
+
+		// Send every request to the handler, including "OPTIONS *".
+		DisableGeneralOptionsHandler: true,
 	}
 
 	// Setup certificates if using HTTPS.
