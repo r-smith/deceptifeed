@@ -12,13 +12,15 @@ import (
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
-// TestReportPages verifies that the pages show the saved reports and alerts.
+// TestReportPages verifies that the pages show the saved reports and alerts, and
+// that the Atom feeds link to them.
 func TestReportPages(t *testing.T) {
 	const saved = `{
   "daily_history": [
     {"timestamp": "2026-12-25T09:00:00Z", "hits": 11, "most_hits": [{"ip": "203.0.113.1", "count": 9}]},
     {"timestamp": "2026-12-26T09:00:00Z", "hits": 22, "most_hits": [{"ip": "203.0.113.2", "count": 8}]}
   ],
+  "hourly_history": [{"timestamp": "2026-12-26T11:00:00Z", "hits": 5}],
   "alerts": [{"timestamp": "2026-12-26T10:00:00Z", "ip": "203.0.113.3", "category": 1, "data": {"hits": 1000, "duration": "7m30s"}}]
 }`
 	cfg := &config.Config{FilePath: filepath.Join(t.TempDir(), "config.xml")}
@@ -35,6 +37,9 @@ func TestReportPages(t *testing.T) {
 	mux.HandleFunc("GET /reports/{type}", handleReports(rpt))
 	mux.HandleFunc("GET /reports/{type}/{id}", handleReport(rpt))
 	mux.HandleFunc("GET /reports/alerts", handleAlerts(rpt))
+	mux.HandleFunc("GET /reports/daily.xml", rpt.ServeAtom)
+	mux.HandleFunc("GET /reports/hourly.xml", rpt.ServeAtom)
+	mux.HandleFunc("GET /reports/alerts.xml", rpt.ServeAtom)
 
 	tests := []struct {
 		path string
@@ -46,6 +51,9 @@ func TestReportPages(t *testing.T) {
 		{"/reports/daily/20261225T0900Z", http.StatusOK, "203.0.113.1"},
 		{"/reports/daily/20261226T0900Z", http.StatusOK, "203.0.113.2"},
 		{"/reports/alerts", http.StatusOK, "hits in 7m30s"},
+		{"/reports/daily.xml", http.StatusOK, `/reports/daily/20261225T0900Z"`},
+		{"/reports/hourly.xml", http.StatusOK, `/reports/hourly?time=20261226T1100Z"`},
+		{"/reports/alerts.xml", http.StatusOK, `/reports/alerts?ip=203.0.113.3&amp;time=20261226T1000Z"`},
 		{"/reports/none", http.StatusNotFound, ""},
 		{"/reports/weekly/20261225T0900Z", http.StatusNotFound, ""},
 	}

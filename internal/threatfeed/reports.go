@@ -551,6 +551,10 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 		proto = "https://"
 	}
 
+	// Each feed links to the web page with the same name. For example, daily.xml
+	// links to /reports/daily.
+	page := strings.TrimSuffix(path, ".xml")
+
 	// The feed's own address includes the token, if there is one.
 	if token := rpt.settings().Token; token != "" {
 		path += "?token=" + url.QueryEscape(token)
@@ -562,6 +566,7 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 		Updated  time.Time
 		Link     string
 		Path     string
+		Page     string
 		Interval reportInterval
 	}{
 		Records:  records,
@@ -569,6 +574,7 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 		Updated:  updated,
 		Link:     proto + r.Host,
 		Path:     path,
+		Page:     page,
 		Interval: interval,
 	}
 

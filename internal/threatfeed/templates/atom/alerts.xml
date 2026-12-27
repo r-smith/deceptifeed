@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <id>tag:deceptifeed.com,2025:{{ .ID }}:alerts</id>
-  <link rel="alternate" href="{{ .Link }}/" />
+  <link rel="alternate" href="{{ .Link }}/reports/{{ .Page }}" />
   <link rel="self" href="{{ .Link }}/reports/{{ .Path }}" />
   <title>Deceptifeed Alerts</title>
   <subtitle>Alerts based on honeypot activity</subtitle>
@@ -15,7 +15,8 @@
     <id>tag:deceptifeed.com,2025:{{ $.ID }}:alert:{{ .Timestamp.UTC.Format "20060102T1504Z" }}:{{ .IP }}</id>
     <updated>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</updated>
     <published>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</published>
-    <link href="{{ $.Link }}/?alert={{ .IP }}#timestamp={{ .Timestamp.UTC.Format "20060102T1504Z" }}" />
+    {{- /* Some feed readers need a different link for each entry. */}}
+    <link href="{{ $.Link }}/reports/{{ $.Page }}?ip={{ .IP }}&amp;time={{ .Timestamp.UTC.Format "20060102T1504Z" }}" />
     <title>Alert: {{ .Category }} from {{ .IP }}</title>
     <content type="html">
     <![CDATA[
