@@ -40,7 +40,7 @@ func main() {
 	if _, err := os.Stat(*configPath); errors.Is(err, fs.ErrNotExist) {
 		if err := config.Create(*configPath); err != nil {
 			console.Error(console.Cfg, "Couldn't create the config file: %v", err)
-			return
+			os.Exit(1)
 		}
 		console.Info(console.Main, "Created config file '%v'", *configPath)
 	}
@@ -51,13 +51,13 @@ func main() {
 	if err != nil {
 		console.Errors(console.Cfg, "Problem in the config file: ", err)
 		console.Info(console.Main, "Shutting down...")
-		return
+		os.Exit(1)
 	}
 
 	// Resolve paths and create missing directories.
 	if err := cfg.Init(); err != nil {
 		console.Error(console.Main, "Couldn't start: %v", err)
-		return
+		os.Exit(1)
 	}
 
 	// Resolve the system's hostname for identification in logs.
