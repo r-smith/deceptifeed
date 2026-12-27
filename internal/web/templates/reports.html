@@ -17,7 +17,7 @@
           <tbody>
             {{- range .Reports }}
             <tr>
-              <td class="time">{{ if eq $.Type "hourly" }}{{ .Timestamp.Format "Jan 2, 3:04 PM" }}{{ else }}<a href="/reports/{{ $.Type }}/{{ .ID }}">{{ .Timestamp.Format "Jan 2, 2006" }}</a>{{ end }}
+              <td class="time">{{ if eq $.Type "hourly" }}{{ .Timestamp.Format "Jan 2, 3:04 PM" }}{{ else }}<a href="/reports/{{ $.Type }}/{{ .ID }}">{{ .Timestamp.Format "Jan 2, 2006" }}</a>{{ end }}</td>
               <td class="number">{{ .Hits }}
               <td class="number">{{ .ActiveIPs }}
               <td class="number">{{ .NewIPs }}

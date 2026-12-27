@@ -16,7 +16,7 @@
           </thead>
           <tbody>
             {{- range .Data }}
-            <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .SourceIP }}<td class="main">{{ .Details.Username }}<td class="extra">{{ .Details.Password }}
+            <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .SourceIP }}<td class="main">{{ .Details.Username }}<td class="extra">{{ .Details.Password }}</td>
             {{- end }}
           </tbody>
         </table>

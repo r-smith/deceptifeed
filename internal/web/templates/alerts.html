@@ -17,9 +17,9 @@
           <tbody>
             {{- range . }}
             <tr>
-              <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span>
+              <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
               <td class="ip">{{ .IP }}</td>
-              <td><span class="count">{{ .Data.hits }}</span> hits in {{ .Data.duration }}
+              <td><span class="count">{{ .Data.hits }}</span> hits in {{ .Data.duration }}</td>
             {{- end }}
           </tbody>
         </table>
