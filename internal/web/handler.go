@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"embed"
 	"encoding/csv"
 	"encoding/json"
@@ -336,14 +335,12 @@ func handleDocs(w http.ResponseWriter, r *http.Request) {
 	_ = parsedTemplates.ExecuteTemplate(w, "docs.html", "docs")
 }
 
-// handleCSS serves a CSS stylesheet for styling HTML templates.
-func handleCSS(w http.ResponseWriter, r *http.Request) {
-	data, err := templateFS.ReadFile("templates/css/style.css")
-	if err != nil {
-		http.NotFound(w, r)
-		return
+// serveFile returns a handler that serves a file from the templates directory,
+// such as the stylesheet.
+func serveFile(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, templateFS, "templates/"+name)
 	}
-	http.ServeContent(w, r, "style.css", time.Time{}, bytes.NewReader(data))
 }
 
 // handleConfig serves a page that displays the Deceptifeed configuration.

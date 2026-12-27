@@ -231,7 +231,7 @@ func TestRequireLogin(t *testing.T) {
 			t.Errorf("%s: got status %d when logged in, want %d", path, code, http.StatusOK)
 		}
 	}
-	for _, path := range []string{"/plain", "/text", "/csv", "/json", "/stix", "/taxii2/", "/css/style.css"} {
+	for _, path := range []string{"/plain", "/text", "/csv", "/json", "/stix", "/taxii2/", "/css/style.css", "/favicon.svg"} {
 		if code, location := get(path, nil); location != "" {
 			t.Errorf("%s: got status %d and a redirect to %s, want no login", path, code, location)
 		}

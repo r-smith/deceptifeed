@@ -79,7 +79,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 
 	// Pages that don't need a login.
 	mux.HandleFunc("GET /", enforcePrivateIP(handleNotFound))
-	mux.HandleFunc("GET /css/style.css", enforcePrivateIP(handleCSS))
+	mux.HandleFunc("GET /css/style.css", enforcePrivateIP(serveFile("css/style.css")))
+	mux.HandleFunc("GET /favicon.svg", enforcePrivateIP(serveFile("favicon.svg")))
 	mux.HandleFunc("GET /setup", enforcePrivateIP(s.handleSetup))
 	mux.HandleFunc("POST /setup", enforcePrivateIP(s.handleSetupSubmit))
 	mux.HandleFunc("GET /login", enforcePrivateIP(s.handleLogin))
