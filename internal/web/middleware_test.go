@@ -56,3 +56,28 @@ func TestAllowedIPs(t *testing.T) {
 		check(tt.ip, pages, tt.pages)
 	}
 }
+
+// TestRequireAtom verifies that the Atom reports are hidden if they're turned
+// off.
+func TestRequireAtom(t *testing.T) {
+	s := newConfigServer(t)
+	report := s.requireAtom(func(w http.ResponseWriter, r *http.Request) {})
+
+	tests := []struct {
+		enableAtom string
+		want       int
+	}{
+		{"on", http.StatusOK},
+		{"", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		if w := submitThreatFeed(s, map[string]string{"enableAtom": tt.enableAtom}); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		w := httptest.NewRecorder()
+		report(w, httptest.NewRequest(http.MethodGet, "/reports/weekly.xml", nil))
+		if w.Code != tt.want {
+			t.Errorf("enableAtom = %q: got status %d, want %d", tt.enableAtom, w.Code, tt.want)
+		}
+	}
+}

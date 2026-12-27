@@ -93,6 +93,9 @@ func Read(filename string) (*Config, error) {
 	}
 	cfg.FilePath = abs
 
+	// These settings are on unless the file turns them off.
+	cfg.ThreatFeed.Reporting.EnableAtom = true
+
 	// Decode the XML.
 	decoder := xml.NewDecoder(file)
 	if err := decoder.Decode(&cfg); err != nil {

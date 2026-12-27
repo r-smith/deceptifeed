@@ -26,6 +26,7 @@ type ThreatFeed struct {
 // Reporting defines the settings for the threatfeed Reporting and alerting
 // system.
 type Reporting struct {
+	EnableAtom  bool           `xml:"enableRSS"`
 	HistoryPath string         `xml:"historyPath,omitempty"`
 	Daily       dailySchedule  `xml:"daily"`
 	Weekly      weeklySchedule `xml:"weekly"`

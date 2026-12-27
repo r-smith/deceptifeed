@@ -45,6 +45,8 @@
           <label for="weeklyTime">Weekly report time</label>
           <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
 
+          <label class="check"><input name="enableAtom" type="checkbox" {{- if .EnableAtom }} checked{{ end }}> Publish reports as RSS</label>
+
           <label for="atomAllowedIPs">Allowed IPs for RSS</label>
           <textarea id="atomAllowedIPs" name="atomAllowedIPs" rows="3" spellcheck="false" aria-describedby="atomAllowedIPs-hint">{{ .AtomAllowedIPs }}</textarea>
           <p id="atomAllowedIPs-hint" class="form-hint">Restrict access to the RSS reports. One IP or network per line. Leave blank to allow all private IPs.<br>Only applies to <code>/reports/</code>. It doesn't affect the web UI.</p>

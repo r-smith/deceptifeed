@@ -121,7 +121,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/{$}", s.enforceFeedAccess(handleTAXIICollections))
 	mux.HandleFunc("GET /taxii2/api/collections/{id}/objects/{$}", s.enforceFeedAccess(disableCache(s.handleTAXIIObjects)))
 	// Atom reports.
-	mux.HandleFunc("GET /reports/{type}", s.enforceAtomAccess(rpt.ServeAtom))
+	mux.HandleFunc("GET /reports/{type}", s.enforceAtomAccess(s.requireAtom(rpt.ServeAtom)))
 
 	// Reject forms submitted from other websites.
 	return http.NewCrossOriginProtection().Handler(mux)

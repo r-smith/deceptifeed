@@ -23,6 +23,7 @@ type threatFeedPage struct {
 	ExpiryHours       string
 	IsPrivateIncluded bool
 	AllowedIPs        string
+	EnableAtom        bool
 	AtomAllowedIPs    string
 	DailyTime         string
 	WeeklyDay         string
@@ -55,6 +56,7 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		ExpiryHours:       strconv.Itoa(max(feed.ExpiryHours, 0)),
 		IsPrivateIncluded: feed.IsPrivateIncluded,
 		AllowedIPs:        formatNetworks(feed.AllowedIPs),
+		EnableAtom:        feed.Reporting.EnableAtom,
 		AtomAllowedIPs:    formatNetworks(feed.Reporting.AllowedIPs),
 		DailyTime:         fmt.Sprintf("%02d:%02d", daily.Hour, daily.Minute),
 		WeeklyDay:         weekly.Weekday.String(),
@@ -76,6 +78,7 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		ExpiryHours:       text("expiryHours"),
 		IsPrivateIncluded: r.PostFormValue("includePrivate") != "",
 		AllowedIPs:        text("allowedIPs"),
+		EnableAtom:        r.PostFormValue("enableAtom") != "",
 		AtomAllowedIPs:    text("atomAllowedIPs"),
 		DailyTime:         text("dailyTime"),
 		WeeklyDay:         text("weeklyDay"),
@@ -106,6 +109,7 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return formError(fmt.Sprintf("Allowed IPs: %v.", err))
 		}
+		feed.Reporting.EnableAtom = p.EnableAtom
 		feed.Reporting.AllowedIPs, err = parseNetworks(p.AtomAllowedIPs)
 		if err != nil {
 			return formError(fmt.Sprintf("Allowed IPs for RSS: %v.", err))

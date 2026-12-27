@@ -26,6 +26,18 @@ func (s *webServer) enforceAtomAccess(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }, next)
 }
 
+// requireAtom hides the Atom reports if they're turned off.
+func (s *webServer) requireAtom(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.cfg.Load().ThreatFeed.Reporting.EnableAtom {
+			handleNotFound(w, r)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
 // enforceAccess restricts access using the settings returned by the access
 // function. It's called for every request, so new settings apply right away.
 func enforceAccess(access func() config.Access, next http.HandlerFunc) http.HandlerFunc {

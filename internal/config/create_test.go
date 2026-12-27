@@ -25,6 +25,9 @@ func TestCreate(t *testing.T) {
 	if !cfg.ThreatFeed.Enabled || cfg.ThreatFeed.Port != 9000 {
 		t.Errorf("got threatfeed enabled = %t on port %d", cfg.ThreatFeed.Enabled, cfg.ThreatFeed.Port)
 	}
+	if !cfg.ThreatFeed.Reporting.EnableAtom {
+		t.Error("the Atom reports are off")
+	}
 	want := map[ServerType]uint16{SSH: 2222, HTTP: 8080, HTTPS: 8443}
 	if len(cfg.Servers) != len(want) {
 		t.Errorf("got %d honeypots, want %d", len(cfg.Servers), len(want))

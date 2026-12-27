@@ -19,6 +19,7 @@ func submitThreatFeed(s *webServer, changes map[string]string) *httptest.Respons
 		"dailyTime":   {"06:30"},
 		"weeklyDay":   {"Friday"},
 		"weeklyTime":  {"07:45"},
+		"enableAtom":  {"on"},
 		"port":        {"9000"},
 	}
 	for name, value := range changes {

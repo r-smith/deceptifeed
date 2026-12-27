@@ -12,6 +12,7 @@ func Create(filename string) error {
 			ExpiryHours: 336, // 14 days.
 		},
 	}
+	c.ThreatFeed.Reporting.EnableAtom = true
 	c.ThreatFeed.Reporting.Daily.Time = "09:00"
 	c.ThreatFeed.Reporting.Weekly.Time = "09:00"
 	c.ThreatFeed.Reporting.Weekly.Day = "Monday"

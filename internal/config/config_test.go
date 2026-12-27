@@ -190,6 +190,33 @@ func TestLoadOldSettingNames(t *testing.T) {
 	}
 }
 
+// TestLoadEnableAtom verifies that the Atom reports are on unless the config
+// file turns them off.
+func TestLoadEnableAtom(t *testing.T) {
+	tests := []struct {
+		setting string
+		want    bool
+	}{
+		{"", true},
+		{"<enableRSS>true</enableRSS>", true},
+		{"<enableRSS>false</enableRSS>", false},
+	}
+	path := filepath.Join(t.TempDir(), "config.xml")
+	for _, tt := range tests {
+		text := "<config><threatFeed><port>9000</port><reporting>" + tt.setting + "</reporting></threatFeed></config>"
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.ThreatFeed.Reporting.EnableAtom; got != tt.want {
+			t.Errorf("%q: got %t, want %t", tt.setting, got, tt.want)
+		}
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	tests := []struct {
 		name    string
