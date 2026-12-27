@@ -1,8 +1,10 @@
 package web
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"net/netip"
+	"net/url"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 )
@@ -14,16 +16,16 @@ func enforcePrivateIP(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return config.Access{} }, next)
 }
 
-// enforceFeedAccess restricts access to the IP addresses that can read the
-// threatfeed.
+// enforceFeedAccess restricts access to the threatfeed.
 func (s *webServer) enforceFeedAccess(next http.HandlerFunc) http.HandlerFunc {
-	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Access }, next)
+	access := func() config.Access { return s.cfg.Load().ThreatFeed.Access }
+	return enforceAccess(access, s.requireToken(access, next))
 }
 
-// enforceAtomAccess restricts access to the IP addresses that can read the
-// Atom reports.
+// enforceAtomAccess restricts access to the Atom reports.
 func (s *webServer) enforceAtomAccess(next http.HandlerFunc) http.HandlerFunc {
-	return enforceAccess(func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }, next)
+	access := func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }
+	return enforceAccess(access, s.requireToken(access, next))
 }
 
 // requireAtom hides the Atom reports if they're turned off.
@@ -38,8 +40,8 @@ func (s *webServer) requireAtom(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// enforceAccess restricts access using the settings returned by the access
-// function. It's called for every request, so new settings apply right away.
+// enforceAccess restricts access to the allowed IP addresses. The access
+// function is called for every request, so new settings apply right away.
 func enforceAccess(access func() config.Access, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		client, err := netip.ParseAddrPort(r.RemoteAddr)
@@ -50,6 +52,37 @@ func enforceAccess(access func() config.Access, next http.HandlerFunc) http.Hand
 
 		next.ServeHTTP(w, r)
 	}
+}
+
+// requireToken restricts access to clients that have the feed's token. Browsers
+// that are logged in don't need it.
+func (s *webServer) requireToken(access func() config.Access, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token := access().Token
+		if token != "" && !hasToken(r, token) && !s.isLoggedIn(r) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="Deceptifeed"`)
+			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
+// hasToken returns whether the token is in the address or is the password.
+func hasToken(r *http.Request, token string) bool {
+	_, password, _ := r.BasicAuth()
+	return subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("token")), []byte(token)) == 1 ||
+		subtle.ConstantTimeCompare([]byte(password), []byte(token)) == 1
+}
+
+// tokenQuery returns the text that adds a token to an address. It's blank if
+// there isn't a token.
+func tokenQuery(token string) string {
+	if token == "" {
+		return ""
+	}
+	return "?token=" + url.QueryEscape(token)
 }
 
 // requireLogin sends browsers that aren't logged in to the login page.

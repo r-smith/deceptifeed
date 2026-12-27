@@ -294,19 +294,24 @@ func (s *webServer) handleHome(w http.ResponseWriter, r *http.Request) {
 		Threats    int
 		LastThreat string
 		EnableAtom bool
+		FeedQuery  string
+		AtomQuery  string
 	}
 
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
+	feed := s.cfg.Load().ThreatFeed
 	threats := s.db.Snapshot(threatfeed.Options{SortBy: threatfeed.ByLastSeen, Descending: true})
 	d := templateData{
 		URL:        scheme + "://" + r.Host,
 		Running:    s.honeypots.Count(),
 		Failed:     len(s.honeypots.Failed()),
 		Threats:    len(threats),
-		EnableAtom: s.cfg.Load().ThreatFeed.Reporting.EnableAtom,
+		EnableAtom: feed.Reporting.EnableAtom,
+		FeedQuery:  tokenQuery(feed.Token),
+		AtomQuery:  tokenQuery(feed.Reporting.Token),
 	}
 	if len(threats) > 0 {
 		d.LastThreat = timeAgo(time.Since(threats[0].LastSeen))

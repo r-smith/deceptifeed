@@ -45,21 +45,21 @@ func TestAllows(t *testing.T) {
 	}
 }
 
-// TestSaveAllowedIPs verifies that the threatfeed and the reports keep their
-// own allowed IPs.
-func TestSaveAllowedIPs(t *testing.T) {
+// TestSaveAccess verifies that the threatfeed and the reports keep their own
+// allowed IPs and tokens.
+func TestSaveAccess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.xml")
 	const text = `<config><threatFeed><port>9000</port>
-<allowedIP> 10.0.0.9/8 </allowedIP><allowedIP>203.0.113.5</allowedIP>
-<reporting><allowedIP>192.168.1.4</allowedIP></reporting></threatFeed></config>`
+<allowedIP> 10.0.0.9/8 </allowedIP><allowedIP>203.0.113.5</allowedIP><token>one</token>
+<reporting><allowedIP>192.168.1.4</allowedIP><token>two</token></reporting></threatFeed></config>`
 	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}
 
 	saved := saveTestFile(t, path)
 	for _, want := range []string{
-		"\n    <allowedIP>10.0.0.0/8</allowedIP>\n    <allowedIP>203.0.113.5</allowedIP>\n",
-		"\n      <allowedIP>192.168.1.4</allowedIP>\n",
+		"\n    <allowedIP>10.0.0.0/8</allowedIP>\n    <allowedIP>203.0.113.5</allowedIP>\n    <token>one</token>\n",
+		"\n      <allowedIP>192.168.1.4</allowedIP>\n      <token>two</token>\n",
 	} {
 		if !strings.Contains(saved, want) {
 			t.Errorf("saved file doesn't have %q:\n%s", want, saved)

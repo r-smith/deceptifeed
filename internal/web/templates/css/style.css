@@ -748,6 +748,15 @@ button.delete:hover {
     min-width: 0;
 }
 
+/* The token is only shown if it's required. */
+.check:has(input:not(:checked))+.token {
+    display: none;
+}
+
+.settings .row input[readonly] {
+    max-width: 34rem;
+}
+
 .settings .row input.wide {
     flex-grow: 4;
     font-family: var(--mono);

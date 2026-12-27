@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -503,6 +504,11 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 	proto := "http://"
 	if r.TLS != nil {
 		proto = "https://"
+	}
+
+	// The feed's own address includes the token, if there is one.
+	if token := rpt.settings().Token; token != "" {
+		path += "?token=" + url.QueryEscape(token)
 	}
 
 	data := struct {

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
@@ -79,5 +80,66 @@ func TestRequireAtom(t *testing.T) {
 		if w.Code != tt.want {
 			t.Errorf("enableAtom = %q: got status %d, want %d", tt.enableAtom, w.Code, tt.want)
 		}
+	}
+}
+
+// TestRequireToken verifies that the threatfeed and the Atom reports each need
+// their own token.
+func TestRequireToken(t *testing.T) {
+	s := newConfigServer(t)
+	s.auth = &auth{sessions: make(map[string]time.Time)}
+	handler := s.newHandler(&threatfeed.Reporter{})
+	get := func(path string, password string) int {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.RemoteAddr = "192.168.1.20:50000"
+		if password != "" {
+			r.SetBasicAuth("anyone", password)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	changes := map[string]string{"requireToken": "on", "requireAtomToken": "on"}
+	if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	feed := s.cfg.Load().ThreatFeed
+	token, atomToken := feed.Token, feed.Reporting.Token
+	if token == "" || atomToken == "" || token == atomToken {
+		t.Fatalf("got tokens %q and %q", token, atomToken)
+	}
+
+	// The report doesn't exist, so the result is 404 if the token is accepted.
+	const report = "/reports/none"
+	tests := []struct {
+		path     string
+		password string
+		want     int
+	}{
+		{"/plain", "", http.StatusUnauthorized},
+		{"/plain?token=", "", http.StatusUnauthorized},
+		{"/plain?token=" + atomToken, "", http.StatusUnauthorized},
+		{"/plain", atomToken, http.StatusUnauthorized},
+		{"/plain?token=" + token, "", http.StatusOK},
+		{"/plain", token, http.StatusOK},
+		{"/taxii2/", "", http.StatusUnauthorized},
+		{"/taxii2/", token, http.StatusOK},
+		{report, "", http.StatusUnauthorized},
+		{report, token, http.StatusUnauthorized},
+		{report + "?token=" + atomToken, "", http.StatusNotFound},
+		{report, atomToken, http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		if got := get(tt.path, tt.password); got != tt.want {
+			t.Errorf("%s with password %q: got status %d, want %d", tt.path, tt.password, got, tt.want)
+		}
+	}
+
+	// The allowed IPs still apply.
+	changes["allowedIPs"] = "10.0.0.0/8"
+	submitThreatFeed(s, changes)
+	if got := get("/plain", token); got != http.StatusForbidden {
+		t.Errorf("IP that isn't allowed: got status %d, want %d", got, http.StatusForbidden)
 	}
 }

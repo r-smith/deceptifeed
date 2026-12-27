@@ -1,6 +1,6 @@
 {{ template "head-start" }}
   {{- if .EnableAtom }}
-  {{- template "atom-links" }}
+  {{- template "atom-links" .AtomQuery }}
   {{- end }}
 </head>
 <body>
@@ -30,11 +30,11 @@
         <tr><th>Format<th>Address<th class="hide-small">Best for
       </thead>
       <tbody>
-        <tr><td>Plain text<td><a class="mono" href="/plain">{{ .URL }}/plain</a><td class="hide-small">Firewalls (one IP address per line)
-        <tr><td>JSON<td><a class="mono" href="/json">{{ .URL }}/json</a><td class="hide-small">Scripts and other tools
-        <tr><td>CSV<td><a class="mono" href="/csv">{{ .URL }}/csv</a><td class="hide-small">Spreadsheets and other tools
-        <tr><td>STIX<td><a class="mono" href="/stix">{{ .URL }}/stix</a><td class="hide-small">Security tools that read STIX files
-        <tr><td>TAXII<td><a class="mono" href="/taxii2/api/">{{ .URL }}/taxii2/api/</a><td class="hide-small">Threat intelligence platforms
+        <tr><td>Plain text<td><a class="mono" href="/plain{{ .FeedQuery }}">{{ .URL }}/plain{{ .FeedQuery }}</a><td class="hide-small">Firewalls (one IP address per line)
+        <tr><td>JSON<td><a class="mono" href="/json{{ .FeedQuery }}">{{ .URL }}/json{{ .FeedQuery }}</a><td class="hide-small">Scripts and other tools
+        <tr><td>CSV<td><a class="mono" href="/csv{{ .FeedQuery }}">{{ .URL }}/csv{{ .FeedQuery }}</a><td class="hide-small">Spreadsheets and other tools
+        <tr><td>STIX<td><a class="mono" href="/stix{{ .FeedQuery }}">{{ .URL }}/stix{{ .FeedQuery }}</a><td class="hide-small">Security tools that read STIX files
+        <tr><td>TAXII<td><a class="mono" href="/taxii2/api/{{ .FeedQuery }}">{{ .URL }}/taxii2/api/{{ .FeedQuery }}</a><td class="hide-small">Threat intelligence platforms
       </tbody>
     </table>
     <p class="lead">The feed can also be sorted and filtered. <a href="/docs">See the docs</a> for the options.</p>

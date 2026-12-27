@@ -101,3 +101,26 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestChangeToken verifies that the submitted token is saved if it's required.
+func TestChangeToken(t *testing.T) {
+	s := newConfigServer(t)
+	save := func(required string, token string) string {
+		t.Helper()
+		changes := map[string]string{"requireToken": required, "token": token}
+		if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		return s.cfg.Load().ThreatFeed.Token
+	}
+
+	if token := save("", "ABC"); token != "" {
+		t.Errorf("got token %q, but it isn't required", token)
+	}
+	if token := save("on", "ABC"); token != "ABC" {
+		t.Errorf("got token %q, want ABC", token)
+	}
+	if token := save("on", ""); token == "" {
+		t.Error("a token wasn't created")
+	}
+}

@@ -67,9 +67,12 @@ func (s *webServer) showLogin(w http.ResponseWriter, errMsg string) {
 	if errMsg != "" {
 		w.WriteHeader(http.StatusForbidden)
 	}
+
+	// Don't link to the Atom reports if they need a token.
+	reports := s.cfg.Load().ThreatFeed.Reporting
 	_ = parsedTemplates.ExecuteTemplate(w, "login.html", loginPage{
 		Error:      errMsg,
-		EnableAtom: s.cfg.Load().ThreatFeed.Reporting.EnableAtom,
+		EnableAtom: reports.EnableAtom && reports.Token == "",
 	})
 }
 

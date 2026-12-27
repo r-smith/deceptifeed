@@ -1,6 +1,7 @@
 package web
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,8 +24,12 @@ type threatFeedPage struct {
 	ExpiryHours       string
 	IsPrivateIncluded bool
 	AllowedIPs        string
+	RequireToken      bool
+	Token             string
 	EnableAtom        bool
 	AtomAllowedIPs    string
+	RequireAtomToken  bool
+	AtomToken         string
 	DailyTime         string
 	WeeklyDay         string
 	WeeklyTime        string
@@ -56,8 +61,12 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		ExpiryHours:       strconv.Itoa(max(feed.ExpiryHours, 0)),
 		IsPrivateIncluded: feed.IsPrivateIncluded,
 		AllowedIPs:        formatNetworks(feed.AllowedIPs),
+		RequireToken:      feed.Token != "",
+		Token:             updateToken(feed.Token, true),
 		EnableAtom:        feed.Reporting.EnableAtom,
 		AtomAllowedIPs:    formatNetworks(feed.Reporting.AllowedIPs),
+		RequireAtomToken:  feed.Reporting.Token != "",
+		AtomToken:         updateToken(feed.Reporting.Token, true),
 		DailyTime:         fmt.Sprintf("%02d:%02d", daily.Hour, daily.Minute),
 		WeeklyDay:         weekly.Weekday.String(),
 		WeeklyTime:        fmt.Sprintf("%02d:%02d", weekly.Hour, weekly.Minute),
@@ -78,8 +87,12 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		ExpiryHours:       text("expiryHours"),
 		IsPrivateIncluded: r.PostFormValue("includePrivate") != "",
 		AllowedIPs:        text("allowedIPs"),
+		RequireToken:      r.PostFormValue("requireToken") != "",
+		Token:             text("token"),
 		EnableAtom:        r.PostFormValue("enableAtom") != "",
 		AtomAllowedIPs:    text("atomAllowedIPs"),
+		RequireAtomToken:  r.PostFormValue("requireAtomToken") != "",
+		AtomToken:         text("atomToken"),
 		DailyTime:         text("dailyTime"),
 		WeeklyDay:         text("weeklyDay"),
 		WeeklyTime:        text("weeklyTime"),
@@ -109,11 +122,13 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return formError(fmt.Sprintf("Allowed IPs: %v.", err))
 		}
+		feed.Token = updateToken(p.Token, p.RequireToken)
 		feed.Reporting.EnableAtom = p.EnableAtom
 		feed.Reporting.AllowedIPs, err = parseNetworks(p.AtomAllowedIPs)
 		if err != nil {
 			return formError(fmt.Sprintf("Allowed IPs for RSS: %v.", err))
 		}
+		feed.Reporting.Token = updateToken(p.AtomToken, p.RequireAtomToken)
 		feed.Reporting.Daily.Time = p.DailyTime
 		feed.Reporting.Weekly.Day = p.WeeklyDay
 		feed.Reporting.Weekly.Time = p.WeeklyTime
@@ -157,6 +172,18 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		s.serve(newListener)
 	}
 	http.Redirect(w, r, address, http.StatusSeeOther)
+}
+
+// updateToken returns the token, or creates one if it's blank. It returns blank
+// if a token isn't required.
+func updateToken(token string, required bool) string {
+	if !required {
+		return ""
+	}
+	if token == "" {
+		return rand.Text()
+	}
+	return token
 }
 
 // parseNetworks converts a form value with one IP address or network per line.

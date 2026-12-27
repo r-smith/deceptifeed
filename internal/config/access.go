@@ -11,6 +11,9 @@ type Access struct {
 	// AllowedIPs are the only IP addresses and networks that can read the feed.
 	// If empty, any private IP address can.
 	AllowedIPs []Network `xml:"allowedIP,omitempty"`
+
+	// Token is needed to read the feed. If blank, the feed doesn't need one.
+	Token string `xml:"token,omitempty"`
 }
 
 // Allows returns whether the IP address can read the feed.

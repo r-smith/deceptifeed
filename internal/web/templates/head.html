@@ -14,9 +14,9 @@
   <link rel="stylesheet" href="/css/style.css">
 {{- end }}
 
-{{- /* These let feed readers find the reports. */ -}}
+{{- /* These let feed readers find the reports. The value is added to each address. */ -}}
 {{- define "atom-links" }}
-  <link rel="alternate" title="Deceptifeed: Weekly Reports" type="application/atom+xml" href="/reports/weekly.xml">
-  <link rel="alternate" title="Deceptifeed: Daily Reports" type="application/atom+xml" href="/reports/daily.xml">
-  <link rel="alternate" title="Deceptifeed: Alerts" type="application/atom+xml" href="/reports/alerts.xml">
+  <link rel="alternate" title="Deceptifeed: Weekly Reports" type="application/atom+xml" href="/reports/weekly.xml{{ . }}">
+  <link rel="alternate" title="Deceptifeed: Daily Reports" type="application/atom+xml" href="/reports/daily.xml{{ . }}">
+  <link rel="alternate" title="Deceptifeed: Alerts" type="application/atom+xml" href="/reports/alerts.xml{{ . }}">
 {{- end }}
