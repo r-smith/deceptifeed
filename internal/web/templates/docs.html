@@ -14,28 +14,34 @@
           <tr>
             <th>Endpoint</th>
             <th>Description</th>
+            <th>Best for</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><a class="mono" href="/plain">/plain</a></td>
-            <td>One IP address per line. Suitable for firewall integration.</td>
-          </tr>
-          <tr>
-            <td><a class="mono" href="/csv">/csv</a></td>
-            <td>CSV format containing full threat feed details.</td>
+            <td>IP addresses, one per line</td>
+            <td>Firewalls</td>
           </tr>
           <tr>
             <td><a class="mono" href="/json">/json</a></td>
-            <td>JSON format containing full threat feed details.</td>
+            <td>IP addresses, dates, and counts</td>
+            <td>Scripts</td>
+          </tr>
+          <tr>
+            <td><a class="mono" href="/csv">/csv</a></td>
+            <td>Same as JSON</td>
+            <td>Spreadsheets</td>
           </tr>
           <tr>
             <td><a class="mono" href="/stix">/stix</a></td>
-            <td>STIX <em>Indicators</em> containing full threat feed details.</td>
+            <td>STIX indicators</td>
+            <td>Security tools</td>
           </tr>
           <tr>
             <td><a class="mono" href="/taxii2">/taxii2</a></td>
-            <td>TAXII server. See the <em>TAXII</em> section for usage instructions.</td>
+            <td>TAXII server</td>
+            <td>Threat intelligence platforms</td>
           </tr>
         </tbody>
       </table>

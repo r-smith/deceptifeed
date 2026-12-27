@@ -488,6 +488,10 @@ main th a:hover {
     overflow-wrap: anywhere;
 }
 
+.feeds th:first-child {
+    width: 10rem;
+}
+
 .feeds td:first-child {
     white-space: nowrap;
 }
