@@ -88,7 +88,7 @@ func checkOrigin(c *websocket.Config, r *http.Request) error {
 }
 
 // handleWebSocket establishes and maintains WebSocket connections.
-func handleWebSocket(ws *websocket.Conn) {
+func (s *webServer) handleWebSocket(ws *websocket.Conn) {
 	// Restrict access to private and link-local IP addresses.
 	host, _, err := net.SplitHostPort(ws.Request().RemoteAddr)
 	if err != nil {
@@ -142,6 +142,11 @@ func handleWebSocket(ws *websocket.Conn) {
 		for {
 			select {
 			case msg := <-client.send:
+				// Disconnect if the user logged out or their login expired.
+				if !s.isLoggedIn(ws.Request()) {
+					_ = ws.Close()
+					return
+				}
 				if err := websocket.Message.Send(client.conn, msg); err != nil {
 					return
 				}

@@ -100,7 +100,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /config/honeypot/new", enforcePrivateIP(s.requireLogin(s.handleNewHoneypot)))
 	mux.HandleFunc("POST /config/honeypot/new", enforcePrivateIP(s.requireLogin(s.handleNewHoneypotSubmit)))
 	mux.HandleFunc("GET /live", enforcePrivateIP(s.requireLogin(handleLiveIndex)))
-	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
+	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: s.handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(s.requireLogin(disableCache(s.handleHTML))))
 	mux.HandleFunc("GET /reports", enforcePrivateIP(s.requireLogin(http.RedirectHandler("/reports/daily", http.StatusSeeOther).ServeHTTP)))
 	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(s.requireLogin(handleReports(rpt))))
