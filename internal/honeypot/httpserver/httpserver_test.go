@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/tls"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -282,5 +283,62 @@ func TestHeaderLimit(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestErrorPage verifies that the custom error page is served for every path
+// that isn't found.
+func TestErrorPage(t *testing.T) {
+	const page = "<html>Page not found</html>"
+	pagePath := filepath.Join(t.TempDir(), "error.html")
+	if err := os.WriteFile(pagePath, []byte(page), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name      string
+		home      string
+		errorPage string
+		path      string
+		want      string
+	}{
+		{"default home page", "", pagePath, "/missing", page},
+		{"path ends in index.html", "", pagePath, "/missing/index.html", page},
+		{"path has dots", "", pagePath, "/missing/../other", page},
+		{"home page is a file", pagePath, pagePath, "/missing/../other", page},
+		{"home page is a folder", ".", pagePath, "/missing/../other", page},
+		{"no error page", "", "", "/missing", ""},
+		{"error page doesn't exist", "", pagePath + ".missing", "/missing", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, logs := newTestServer(t, config.HTTP)
+			srv.HomePagePath = tt.home
+			srv.ErrorPagePath = tt.errorPage
+			srv.ErrorCode = http.StatusForbidden
+			honeypot, err := Start(srv, threatfeed.NewDB(config.ThreatFeed{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer honeypot.Close()
+
+			conn := connect(t, srv, logs)
+			fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: localhost\r\n\r\n", tt.path)
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != srv.ErrorCode {
+				t.Errorf("status = %d, want %d", resp.StatusCode, srv.ErrorCode)
+			}
+			if string(body) != tt.want {
+				t.Errorf("body = %q, want %q", body, tt.want)
+			}
+		})
 	}
 }

@@ -302,14 +302,14 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 				w.Header()["WWW-Authenticate"] = []string{"Basic"}
 				w.WriteHeader(http.StatusUnauthorized)
 			} else {
-				serveErrorPage(w, r, srv)
+				serveErrorPage(w, srv)
 			}
 		case modeFile:
 			// Serve a single file.
 			if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 				http.ServeFile(w, r, srv.HomePagePath)
 			} else {
-				serveErrorPage(w, r, srv)
+				serveErrorPage(w, srv)
 			}
 		case modeDirectory:
 			// Serve files from a directory.
@@ -334,7 +334,7 @@ func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 }
 
 // serveErrorPage serves an error HTTP response code and optional html page.
-func serveErrorPage(w http.ResponseWriter, r *http.Request, srv *config.Server) {
+func serveErrorPage(w http.ResponseWriter, srv *config.Server) {
 	code := srv.ErrorCode
 	if code == 0 {
 		code = config.DefaultHTTPErrorCode
@@ -346,8 +346,10 @@ func serveErrorPage(w http.ResponseWriter, r *http.Request, srv *config.Server) 
 		w.Header()["WWW-Authenticate"] = []string{"Basic"}
 	}
 
-	// If no custom HTML file is provided, just send the status code.
-	if srv.ErrorPagePath == "" {
+	// If there's no custom HTML file, or it can't be read, just send the status
+	// code.
+	page, err := os.ReadFile(srv.ErrorPagePath)
+	if err != nil {
 		w.WriteHeader(code)
 		return
 	}
@@ -355,7 +357,7 @@ func serveErrorPage(w http.ResponseWriter, r *http.Request, srv *config.Server) 
 	// Serve custom HTML file with content type and status code set.
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	http.ServeFile(w, r, srv.ErrorPagePath)
+	_, _ = w.Write(page)
 }
 
 // shouldUpdateThreatFeed determines if the threatfeed should be updated based
