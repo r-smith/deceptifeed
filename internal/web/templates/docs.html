@@ -86,6 +86,10 @@
             <td><code>last_seen_hours</code></td>
             <td>Filter results to only include entries seen within the last specified number of hours.</td>
           </tr>
+          <tr>
+            <td><code>token</code></td>
+            <td>The threat feed's token. Only needed if the threat feed requires one.</td>
+          </tr>
         </tbody>
       </table>
 
@@ -103,9 +107,9 @@
       <div class="section-title"><h2>TAXII</h2></div>
       <p>The threat feed is accessible via TAXII 2.1.
         This allows for integration with Threat Intelligence Platforms (TIPs) like <i>OpenCTI</i> and <i>Microsoft Sentinel</i>.</p>
-      <p>To access via TAXII, clients require the API root URL and a collection ID.
-        The API root URL is available at the path <b>/taxii2/api/</b>.
+      <p>To connect a TAXII client, you'll need the API root URL and a collection ID, which are both listed below.
         Three collections are available: <b>indicators</b>, <b>sightings</b>, and <b>observables</b>.</p>
+      <p>If the threat feed requires a token, use basic authentication with the token as the password and any username.</p>
       <h3>Key details</h3>
       <ul class="no-bullets">
         <li>API root URL: <code>{{ .URL }}/taxii2/api/</code></li>
