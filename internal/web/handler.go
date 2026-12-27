@@ -298,14 +298,10 @@ func (s *webServer) handleHome(w http.ResponseWriter, r *http.Request) {
 		AtomQuery  string
 	}
 
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	}
 	feed := s.cfg.Load().ThreatFeed
 	threats := s.db.Snapshot(threatfeed.Options{SortBy: threatfeed.ByLastSeen, Descending: true})
 	d := templateData{
-		URL:        scheme + "://" + r.Host,
+		URL:        siteURL(r),
 		Running:    s.honeypots.Count(),
 		Failed:     len(s.honeypots.Failed()),
 		Threats:    len(threats),
@@ -336,10 +332,21 @@ func timeAgo(d time.Duration) string {
 	}
 }
 
-// handleDocs serves a static page with documentation for accessing the
-// threatfeed.
-func handleDocs(w http.ResponseWriter, r *http.Request) {
-	_ = parsedTemplates.ExecuteTemplate(w, "docs.html", "docs")
+// siteURL returns the URL that the browser is using, such as
+// "http://192.168.0.5:9000".
+func siteURL(r *http.Request) string {
+	if r.TLS != nil {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
+}
+
+// handleDocs serves a page with documentation for accessing the threatfeed.
+func (s *webServer) handleDocs(w http.ResponseWriter, r *http.Request) {
+	_ = parsedTemplates.ExecuteTemplate(w, "docs.html", map[string]string{
+		"URL":   siteURL(r),
+		"Token": s.cfg.Load().ThreatFeed.Token,
+	})
 }
 
 // serveFile returns a handler that serves a file from the templates directory,

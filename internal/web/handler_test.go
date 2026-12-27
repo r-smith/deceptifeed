@@ -50,3 +50,24 @@ func TestAtomLinks(t *testing.T) {
 		}
 	}
 }
+
+// TestDocs verifies that the examples use the address of the site, and the
+// token if there is one.
+func TestDocs(t *testing.T) {
+	s := newConfigServer(t)
+	for _, required := range []string{"", "on"} {
+		submitThreatFeed(s, map[string]string{"requireToken": required, "token": "ABC"})
+		w := httptest.NewRecorder()
+		s.handleDocs(w, httptest.NewRequest(http.MethodGet, "http://192.0.2.1:9000/docs", nil))
+
+		first, last := `http://192.0.2.1:9000/plain"`, `last_seen_hours=24"`
+		if required != "" {
+			first, last = `http://192.0.2.1:9000/plain?token=ABC"`, `last_seen_hours=24&token=ABC"`
+		}
+		for _, want := range []string{first, last, "</html>"} {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Errorf("token required = %q: the page doesn't have %s", required, want)
+			}
+		}
+	}
+}

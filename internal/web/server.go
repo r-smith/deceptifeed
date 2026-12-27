@@ -88,7 +88,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("POST /logout", enforcePrivateIP(s.handleLogout))
 	// Web UI.
 	mux.HandleFunc("GET /{$}", enforcePrivateIP(s.requireLogin(s.handleHome)))
-	mux.HandleFunc("GET /docs", enforcePrivateIP(s.requireLogin(handleDocs)))
+	mux.HandleFunc("GET /docs", enforcePrivateIP(s.requireLogin(s.handleDocs)))
 	mux.HandleFunc("GET /config", enforcePrivateIP(s.requireLogin(s.handleConfig)))
 	mux.HandleFunc("GET /config/exclude-list", enforcePrivateIP(s.requireLogin(s.handleExcludeList)))
 	mux.HandleFunc("POST /config/exclude-list", enforcePrivateIP(s.requireLogin(s.handleExcludeListSubmit)))

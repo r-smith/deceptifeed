@@ -1,7 +1,7 @@
 {{ template "head" . }}
 <body>
   <header>
-    {{- template "nav" . }}
+    {{- template "nav" "docs" }}
   </header>
 
   <main>
@@ -42,11 +42,11 @@
 
       <figure>
         <figcaption>Retrieve the threat feed formatted as plain text:</figcaption>
-        <pre>curl "http://threatfeed.example.com:9000/plain"</pre>
+        <pre>curl "{{ .URL }}/plain{{ with .Token }}?token={{ urlquery . }}{{ end }}"</pre>
       </figure>
       <figure>
         <figcaption>Retrieve the threat feed formatted as JSON:</figcaption>
-        <pre>curl "http://threatfeed.example.com:9000/json"</pre>
+        <pre>curl "{{ .URL }}/json{{ with .Token }}?token={{ urlquery . }}{{ end }}"</pre>
       </figure>
     </section>
 
@@ -91,11 +91,11 @@
 
       <figure>
         <figcaption>Retrieve the JSON feed, sorted by the last seen date in descending order:</figcaption>
-        <pre>curl "http://threatfeed.example.com:9000/json?sort=last_seen&direction=desc"</pre>
+        <pre>curl "{{ .URL }}/json?sort=last_seen&direction=desc{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
       </figure>
       <figure>
         <figcaption>Retrieve the plain text feed, filtered to include only IP addresses seen within the last 24 hours:</figcaption>
-        <pre>curl "http://threatfeed.example.com:9000/plain?last_seen_hours=24"</pre>
+        <pre>curl "{{ .URL }}/plain?last_seen_hours=24{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
       </figure>
     </section>
 
@@ -108,7 +108,7 @@
         Three collections are available: <b>indicators</b>, <b>sightings</b>, and <b>observables</b>.</p>
       <h3>Key details</h3>
       <ul class="no-bullets">
-        <li>API root URL: <code>http://threatfeed.example.com:9000/taxii2/api/</code></li>
+        <li>API root URL: <code>{{ .URL }}/taxii2/api/</code></li>
         <li>Collection ID: <code>indicators</code></li>
         <li>Collection ID: <code>observables</code></li>
         <li>Collection ID: <code>sightings</code></li>
