@@ -229,7 +229,7 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 
 	// All honeypots.
 	srv.Enabled = checked("enabled")
-	srv.LogInteractions = checked("logInteractions")
+	srv.LogInteractions = srv.Type == config.UDP || checked("logInteractions")
 	srv.LogPath = ""
 	if checked("ownLogFile") {
 		srv.LogPath = text("logPath")

@@ -179,6 +179,14 @@ func TestLoadUDPNeverReports(t *testing.T) {
 	}
 }
 
+// UDP honeypots must always log.
+func TestLoadUDPAlwaysLogs(t *testing.T) {
+	s := loadTestServer(t, `<server type="udp"><port>5060</port><logInteractions>false</logInteractions></server>`)
+	if !s.LogInteractions {
+		t.Error("UDP honeypot is set to not log")
+	}
+}
+
 // Config files that use the old setting names must still work.
 func TestLoadOldSettingNames(t *testing.T) {
 	s := loadTestServer(t, `<server type="ssh"><port>22</port><logEnabled>true</logEnabled><sendToThreatFeed>true</sendToThreatFeed></server>`)

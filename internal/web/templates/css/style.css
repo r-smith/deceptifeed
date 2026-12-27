@@ -815,7 +815,8 @@ button.delete:hover {
 }
 
 .settings>label:first-child,
-.settings section>div>:first-child {
+.settings section>div>:first-child,
+.settings .log-file>:first-child {
     margin-top: 0;
 }
 

@@ -139,9 +139,11 @@ func (c *Config) Prepare() error {
 			s.Banner = DefaultBannerSSH
 		}
 
-		// Explicitly disable threatfeed for UDP honeypots.
+		// UDP honeypots always log what they receive, and they never report to
+		// the threatfeed.
 		if s.Type == UDP {
 			s.LogConnections = false
+			s.LogInteractions = true
 			s.ReportConnections = false
 			s.ReportInteractions = false
 		}

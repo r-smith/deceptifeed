@@ -64,8 +64,8 @@
         <div>
           {{- if ne $type "udp" }}
           <label class="check"><input name="logConnections" type="checkbox" {{- if .S.LogConnections }} checked{{ end }}> Log connections</label>
-          {{- end }}
           <label class="check"><input name="logInteractions" type="checkbox" {{- if .S.LogInteractions }} checked{{ end }}> Log interactions</label>
+          {{- end }}
 
           <div class="log-file">
             <label for="logPath">Log file</label>
