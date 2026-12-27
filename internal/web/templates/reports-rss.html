@@ -1,0 +1,33 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" "reports" }}
+  </header>
+
+  <main>
+    <div class="title"><h1>RSS feeds</h1></div>
+    <div class="with-menu">
+      {{- template "reports-menu" "rss" }}
+      <div>
+        {{- if .Enabled }}
+        <p>Add any of these URLs to your RSS reader.{{ if .Token }} Each one includes the token.{{ end }}</p>
+        <table class="compact reports">
+          <thead>
+            <tr><th>Reports<th>URL
+          </thead>
+          <tbody>
+            {{- range .Feeds }}
+            <tr>
+              <td>{{ .Name }}</td>
+              <td class="url"><a class="mono" href="{{ .URL }}">{{ .URL }}</a></td>
+            {{- end }}
+          </tbody>
+        </table>
+        {{- else }}
+        <p class="empty">RSS is turned off. You can turn it on in the <a href="/config/threatfeed">threat feed settings</a>.</p>
+        {{- end }}
+      </div>
+    </div>
+  </main>
+</body>
+</html>

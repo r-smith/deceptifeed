@@ -584,9 +584,10 @@ footer p {
 }
 
 /* Line up with the first row of the menu. */
-.with-menu .empty {
+.with-menu .empty,
+.with-menu>div>p:first-child {
     border-top: 0;
-    margin: 0;
+    margin-top: 0;
     padding-top: 0.22rem;
 }
 
@@ -622,6 +623,10 @@ footer p {
 /* ======= */
 /* Reports */
 /* ======= */
+.reports .url {
+    overflow-wrap: anywhere;
+}
+
 .reports .number {
     font-variant-numeric: tabular-nums;
 }

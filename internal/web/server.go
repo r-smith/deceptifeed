@@ -105,6 +105,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /reports", enforcePrivateIP(s.requireLogin(http.RedirectHandler("/reports/daily", http.StatusSeeOther).ServeHTTP)))
 	mux.HandleFunc("GET /reports/{type}", enforcePrivateIP(s.requireLogin(handleReports(rpt))))
 	mux.HandleFunc("GET /reports/alerts", enforcePrivateIP(s.requireLogin(handleAlerts(rpt))))
+	mux.HandleFunc("GET /reports/rss", enforcePrivateIP(s.requireLogin(s.handleAtomURLs)))
 	mux.HandleFunc("GET /reports/{type}/{id}", enforcePrivateIP(s.requireLogin(handleReport(rpt))))
 	mux.HandleFunc("GET /logs", enforcePrivateIP(s.requireLogin(handleLogsMain)))
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))

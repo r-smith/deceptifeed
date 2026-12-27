@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
@@ -55,4 +56,32 @@ func handleAlerts(rpt *threatfeed.Reporter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_ = parsedTemplates.ExecuteTemplate(w, "alerts.html", rpt.Alerts())
 	}
+}
+
+// handleAtomURLs serves a list of the URLs for the Atom reports.
+func (s *webServer) handleAtomURLs(w http.ResponseWriter, r *http.Request) {
+	type feed struct {
+		Name string
+		URL  string
+	}
+
+	reporting := s.cfg.Load().ThreatFeed.Reporting
+	query := ""
+	if reporting.Token != "" {
+		query = "?token=" + url.QueryEscape(reporting.Token)
+	}
+	address := func(name string) string {
+		return siteURL(r) + "/reports/" + name + ".xml" + query
+	}
+
+	_ = parsedTemplates.ExecuteTemplate(w, "reports-rss.html", map[string]any{
+		"Enabled": reporting.EnableAtom,
+		"Token":   reporting.Token,
+		"Feeds": []feed{
+			{"Daily", address("daily")},
+			{"Weekly", address("weekly")},
+			{"Hourly", address("hourly")},
+			{"Alerts", address("alerts")},
+		},
+	})
 }

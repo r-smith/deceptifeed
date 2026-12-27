@@ -71,3 +71,35 @@ func TestReportPages(t *testing.T) {
 		t.Errorf("got %+v, want the newest report first", reports)
 	}
 }
+
+// TestAtomURLs verifies that the page lists the URLs for the Atom reports, with
+// the token if one is required, and nothing if the reports are turned off.
+func TestAtomURLs(t *testing.T) {
+	tests := []struct {
+		name   string
+		enable bool
+		token  string
+		want   string
+	}{
+		{"on", true, "", `>http://example.com/reports/daily.xml</a>`},
+		{"token", true, "a+b", `>http://example.com/reports/daily.xml?token=a%2Bb</a>`},
+		{"off", false, "", "RSS is turned off"},
+	}
+	for _, tt := range tests {
+		cfg := &config.Config{}
+		cfg.ThreatFeed.Reporting.EnableAtom = tt.enable
+		cfg.ThreatFeed.Reporting.Token = tt.token
+		s := &webServer{}
+		s.cfg.Store(cfg)
+
+		w := httptest.NewRecorder()
+		s.handleAtomURLs(w, httptest.NewRequest(http.MethodGet, "/reports/rss", nil))
+		body := w.Body.String()
+		if !strings.Contains(body, tt.want) {
+			t.Errorf("%s: want %q on the page:\n%s", tt.name, tt.want, body)
+		}
+		if strings.Contains(body, ".xml") != tt.enable {
+			t.Errorf("%s: wrong URLs on the page:\n%s", tt.name, body)
+		}
+	}
+}
