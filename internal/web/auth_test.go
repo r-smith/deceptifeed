@@ -222,8 +222,8 @@ func TestRequireLogin(t *testing.T) {
 		return w.Code, w.Header().Get("Location")
 	}
 
-	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
-		if code, location := get(path, nil); code != http.StatusSeeOther || location != "/login" {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/reports", "/reports/daily", "/reports/alerts", "/reports/daily/20261226T0900Z", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
+		if code, location := get(path, nil); code != http.StatusSeeOther || !strings.HasPrefix(location, "/login") {
 			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
 		}
 	}
@@ -245,5 +245,31 @@ func TestRequireLogin(t *testing.T) {
 	handler.ServeHTTP(httptest.NewRecorder(), r)
 	if code, _ := get("/", session); code != http.StatusSeeOther {
 		t.Errorf("got status %d after logging out, want %d", code, http.StatusSeeOther)
+	}
+}
+
+// TestNextPage verifies that logging in returns to the page that was being
+// opened, but never to another site.
+func TestNextPage(t *testing.T) {
+	s := &webServer{auth: newAuth(filepath.Join(t.TempDir(), authFileName))}
+	login := s.requireLogin(func(http.ResponseWriter, *http.Request) {})
+
+	for _, page := range []string{"/", "/config", "/reports/hourly?time=20261226T1100Z", "/reports/alerts?ip=2001:db8::1&time=20261226T1000Z"} {
+		w := httptest.NewRecorder()
+		login(w, httptest.NewRequest(http.MethodGet, page, nil))
+		address := w.Header().Get("Location")
+		if got := nextPage(httptest.NewRequest(http.MethodPost, address, nil)); got != page {
+			t.Errorf("%s: got %s after logging in with %s", page, got, address)
+		}
+	}
+
+	for _, next := range []string{"", "config", "http://example.com/", "//example.com/", "///example.com/", "/%2Fexample.com/", "/\\example.com/", "\\\\example.com/", "/\t/example.com/", "javascript:alert(1)"} {
+		r := httptest.NewRequest(http.MethodPost, "/login?next="+url.QueryEscape(next), nil)
+		w := httptest.NewRecorder()
+		http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
+		location := w.Header().Get("Location")
+		if !strings.HasPrefix(location, "/") || strings.HasPrefix(location, "//") || strings.Contains(location, "\\") {
+			t.Errorf("%q: got a redirect to %q", next, location)
+		}
 	}
 }

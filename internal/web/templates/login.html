@@ -10,7 +10,7 @@
     {{- if .Error }}
     <p class="form-error" role="alert">{{ .Error }}</p>
     {{- end }}
-    <form method="post" action="/login">
+    <form method="post">
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
 

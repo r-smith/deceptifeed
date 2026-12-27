@@ -85,11 +85,16 @@ func tokenQuery(token string) string {
 	return "?token=" + url.QueryEscape(token)
 }
 
-// requireLogin sends browsers that aren't logged in to the login page.
+// requireLogin sends browsers that aren't logged in to the login page. The page
+// they were opening is added to the address, so they can return to it.
 func (s *webServer) requireLogin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.isLoggedIn(r) {
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			address := "/login"
+			if r.Method == http.MethodGet && r.URL.Path != "/" {
+				address += "?next=" + url.QueryEscape(r.URL.RequestURI())
+			}
+			http.Redirect(w, r, address, http.StatusSeeOther)
 			return
 		}
 

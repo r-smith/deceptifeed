@@ -3,6 +3,8 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/console"
 )
@@ -21,14 +23,14 @@ type loginPage struct {
 }
 
 // handleLogin serves the login page. It redirects to the setup page if a
-// password hasn't been set, or to the home page if already logged in.
+// password hasn't been set, or to the next page if already logged in.
 func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if s.auth.canSetup() {
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
 		return
 	}
 	if s.isLoggedIn(r) {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
 		return
 	}
 	s.showLogin(w, "")
@@ -44,7 +46,17 @@ func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.startSession(w, r)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
+}
+
+// nextPage returns the page to open after logging in. It's the home page unless
+// the address of the login page has another page from this site.
+func nextPage(r *http.Request) string {
+	next, err := url.Parse(r.URL.Query().Get("next"))
+	if err != nil || next.Scheme != "" || next.Host != "" || !strings.HasPrefix(next.Path, "/") || strings.HasPrefix(next.Path, "//") {
+		return "/"
+	}
+	return next.String()
 }
 
 // handleLogout logs out the browser.
