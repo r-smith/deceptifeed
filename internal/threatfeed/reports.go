@@ -413,10 +413,8 @@ func (rpt *Reporter) startWeekly() {
 func (rpt *Reporter) waitForDaily() {
 	for {
 		at := rpt.settings().Daily
-		select {
-		case <-time.After(durationUntil(-1, at.Hour, at.Minute)):
+		if waitUntil(nextTime(-1, at.Hour, at.Minute), rpt.dailyChanged) {
 			return
-		case <-rpt.dailyChanged:
 		}
 	}
 }
@@ -426,12 +424,25 @@ func (rpt *Reporter) waitForDaily() {
 func (rpt *Reporter) waitForWeekly() {
 	for {
 		at := rpt.settings().Weekly
-		select {
-		case <-time.After(durationUntil(at.Weekday, at.Hour, at.Minute)):
+		if waitUntil(nextTime(at.Weekday, at.Hour, at.Minute), rpt.weeklyChanged) {
 			return
-		case <-rpt.weeklyChanged:
 		}
 	}
+}
+
+// waitUntil waits until the target time. It returns false if the schedule is
+// changed first.
+func waitUntil(target time.Time, changed <-chan struct{}) bool {
+	// A long timer can go off slightly before the target time. If it does, wait
+	// again so a report is only made once.
+	for time.Now().Before(target) {
+		select {
+		case <-time.After(time.Until(target)):
+		case <-changed:
+			return false
+		}
+	}
+	return true
 }
 
 // startAlerts records alerts as they arrive in the alert queue. Only the most
@@ -565,9 +576,9 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 	_ = atomTemplates.ExecuteTemplate(w, tmpl, data)
 }
 
-// durationUntil calculates the time remaining until the next occurrence of a
-// specific weekday and hour. For daily tasks, pass -1 as the targetDay.
-func durationUntil(targetDay time.Weekday, targetHour int, targetMinute int) time.Duration {
+// nextTime returns the next occurrence of a specific weekday and time. For daily
+// tasks, pass -1 as the targetDay.
+func nextTime(targetDay time.Weekday, targetHour int, targetMinute int) time.Time {
 	now := time.Now()
 
 	// Start with today at the target hour.
@@ -588,7 +599,7 @@ func durationUntil(targetDay time.Weekday, targetHour int, targetMinute int) tim
 		}
 	}
 
-	return time.Until(next)
+	return next
 }
 
 // generateAtomID returns a 16-character hex ID to serve as a persistent
