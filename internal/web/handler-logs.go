@@ -19,6 +19,18 @@ import (
 // read by the log viewer.
 const maxLogLine = 16 * 1024 * 1024
 
+// maxLogEntries is the maximum number of log entries to show on a page.
+const maxLogEntries = 25_000
+
+// logEntry is an entry in a honeypot log. T has the details to read, which
+// depend on the type of honeypot.
+type logEntry[T any] struct {
+	Time      time.Time `json:"time"`
+	EventType string    `json:"event_type"`
+	SourceIP  string    `json:"source_ip"`
+	Details   T         `json:"event_details"`
+}
+
 // handleLogsMain serves a static page listing honeypot logs available for
 // viewing.
 func handleLogsMain(w http.ResponseWriter, r *http.Request) {
@@ -87,18 +99,11 @@ func (s *webServer) handleLogSSH(w http.ResponseWriter) {
 	}
 	defer l.close()
 
-	type Log struct {
-		Time      time.Time `json:"time"`
-		EventType string    `json:"event_type"`
-		SourceIP  string    `json:"source_ip"`
-		Details   struct {
-			Username string `json:"username"`
-			Password string `json:"password"`
-		} `json:"event_details"`
+	type details struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
 	}
-
-	const maxResults = 25_000
-	data := fetchEntries(reader, "ssh", func(e Log) string { return e.EventType }, maxResults)
+	data := fetchEntries[details](reader, "ssh", maxLogEntries)
 
 	_ = parsedTemplates.ExecuteTemplate(w, "logs-ssh.html", map[string]any{"Data": data, "Page": "/logs/ssh"})
 }
@@ -115,44 +120,49 @@ func (s *webServer) handleLogHTTP(w http.ResponseWriter) {
 	}
 	defer l.close()
 
-	type Log struct {
-		Time      time.Time `json:"time"`
-		EventType string    `json:"event_type"`
-		SourceIP  string    `json:"source_ip"`
-		Details   struct {
-			Method string `json:"method"`
-			Path   string `json:"path"`
-		} `json:"event_details"`
+	type details struct {
+		Method string `json:"method"`
+		Path   string `json:"path"`
 	}
-
-	const maxResults = 25_000
-	data := fetchEntries(reader, "http", func(e Log) string { return e.EventType }, maxResults)
+	data := fetchEntries[details](reader, "http", maxLogEntries)
 
 	_ = parsedTemplates.ExecuteTemplate(w, "logs-http.html", map[string]any{"Data": data, "Page": "/logs/http"})
 }
 
-// fetchEntries decodes the last N entries of a specific log type from r.
-func fetchEntries[T any](r io.Reader, target string, filter func(T) string, limit int) []T {
+// fetchEntries decodes log entries of a specific type from r. It returns the
+// newest entries first, up to the limit. The entries in r can be in any order,
+// since r may combine several log files.
+func fetchEntries[T any](r io.Reader, target string, limit int) []logEntry[T] {
 	s := bufio.NewScanner(r)
 	s.Buffer(nil, maxLogLine)
-	data := make([]T, 0, limit+1)
+	data := make([]logEntry[T], 0, limit*2)
 
 	for s.Scan() {
-		var entry T
-		if err := json.Unmarshal(s.Bytes(), &entry); err != nil || filter(entry) != target {
+		var entry logEntry[T]
+		if err := json.Unmarshal(s.Bytes(), &entry); err != nil || entry.EventType != target {
 			continue
 		}
 		data = append(data, entry)
-		if len(data) > limit {
-			data = data[1:]
+
+		// Drop older entries periodically to limit memory use.
+		if len(data) == limit*2 {
+			data = newestEntries(data, limit)
 		}
 	}
 	if err := s.Err(); err != nil {
 		console.Error(console.Feed, "Couldn't read the honeypot logs: %v", err)
 	}
 
-	slices.Reverse(data)
-	return data
+	return newestEntries(data, limit)
+}
+
+// newestEntries sorts log entries from newest to oldest and returns the newest,
+// up to the limit.
+func newestEntries[T any](entries []logEntry[T], limit int) []logEntry[T] {
+	slices.SortFunc(entries, func(a, b logEntry[T]) int {
+		return b.Time.Compare(a.Time)
+	})
+	return entries[:min(len(entries), limit)]
 }
 
 // displayStats handles the processing and rendering of statistics for a given
