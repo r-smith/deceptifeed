@@ -53,13 +53,10 @@
       <a class="button section-end" href="/config/threatfeed">Edit settings</a>
     </section>
 
-    <section>
-      <div class="section-title"><h2>About</h2></div>
-      <dl class="facts">
-        <dt>Version<dd class="port">{{ .Version }}
-        <dt>Config file<dd class="path">{{ .C.FilePath }}
-      </dl>
-    </section>
+    <footer>
+      <p>Deceptifeed {{ if eq .Version "undefined" }}(development build){{ else }}v{{ .Version }}{{ end }}</p>
+      <p>Config file: {{ .C.FilePath }}</p>
+    </footer>
   </main>
 </body>
 </html>

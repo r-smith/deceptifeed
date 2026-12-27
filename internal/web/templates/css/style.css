@@ -17,6 +17,7 @@
     --text: #fff;
     --text-soft: #d6d6e2;
     --text-dim: #a3a6b8;
+    --text-faint: #7a7d90;
 
     /* Controls */
     --accent: #9f92ff;
@@ -405,8 +406,11 @@ main th a:hover {
     padding-top: 0.08rem;
 }
 
-.data tr:first-child td {
-    padding-top: 0.5rem;
+/* Space above the first row that isn't part of the row. */
+.data tbody::before {
+    content: '';
+    display: block;
+    height: 0.4rem;
 }
 
 .threats td {
@@ -513,18 +517,24 @@ main th a:hover {
     float: right;
 }
 
-.port,
-.path {
+.port {
+    color: var(--yellow);
     font-family: var(--mono);
     font-size: 0.9375rem;
 }
 
-.port {
-    color: var(--yellow);
+/* Version and config file on the Config page */
+footer {
+    color: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 0.875rem;
+    margin-top: 3rem;
+    overflow-wrap: anywhere;
 }
 
-.path {
-    color: var(--text-soft);
+footer p {
+    margin: 0;
+    max-width: none;
 }
 
 /* Honeypot state */
@@ -568,13 +578,17 @@ main th a:hover {
     grid-template-columns: 9.5rem minmax(0, 1fr);
 }
 
+/* Line up with the first row of the menu. */
 .with-menu .empty {
     border-top: 0;
+    margin: 0;
+    padding-top: 0.22rem;
 }
 
 .menu h2 {
     font-size: 0.9375rem;
     margin: 0 0 0.35rem 0.8rem;
+    padding-top: 0.22rem;
 }
 
 .menu ul {
@@ -1129,9 +1143,9 @@ main.login {
         padding-top: 0;
     }
 
-    .logs tr:first-child td,
-    .live tr:first-child td {
-        padding-top: 0.05rem;
+    .logs tbody::before,
+    .live tbody::before {
+        display: none;
     }
 
     .logs td.time,
