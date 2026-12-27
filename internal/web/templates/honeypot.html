@@ -91,6 +91,31 @@
           {{- end }}
         </div>
       </section>
+      {{- if $isHTTP }}
+
+      <section>
+        <h3>Content</h3>
+        <div>
+          <p class="form-hint">Optional. Use these settings to serve your own web pages.</p>
+
+          <label for="homePagePath">Home page</label>
+          <input id="homePagePath" name="homePagePath" type="text" value="{{ .S.HomePagePath }}" aria-describedby="homePagePath-hint homePagePath-types">
+          <p id="homePagePath-hint" class="form-hint">Path to an HTML file or a folder. If blank, clients get a login prompt.</p>
+          <p id="homePagePath-types" class="form-hint">
+            <strong>HTML file:</strong> only that page is served.<br>
+            <strong>Folder:</strong> everything in it is served, including subfolders. If a folder has an index.html, that's the page clients see when they visit it.
+          </p>
+
+          <label for="errorPagePath">Error page</label>
+          <input id="errorPagePath" name="errorPagePath" type="text" value="{{ .S.ErrorPagePath }}" aria-describedby="errorPagePath-hint">
+          <p id="errorPagePath-hint" class="form-hint">Path to an HTML file to show when a page isn't found. If blank, the response is empty.</p>
+
+          <label for="errorCode">Error code</label>
+          <input id="errorCode" name="errorCode" type="number" min="200" max="599" {{- if .S.ErrorCode }} value="{{ .S.ErrorCode }}"{{ end }} placeholder="{{ .DefaultErrorCode }}" aria-describedby="errorCode-hint">
+          <p id="errorCode-hint" class="form-hint">HTTP status code to send when a page isn't found. With 401, clients get a login prompt.</p>
+        </div>
+      </section>
+      {{- end }}
 
       <section>
         <h3>Responses</h3>
@@ -103,17 +128,6 @@
           {{- end }}
           {{- end }}
           {{- if $isHTTP }}
-          <label for="homePagePath">Home page</label>
-          <input id="homePagePath" name="homePagePath" type="text" value="{{ .S.HomePagePath }}" aria-describedby="homePagePath-hint">
-          <p id="homePagePath-hint" class="form-hint">Path to an HTML file or a folder.</p>
-
-          <label for="errorPagePath">Error page</label>
-          <input id="errorPagePath" name="errorPagePath" type="text" value="{{ .S.ErrorPagePath }}" aria-describedby="errorPagePath-hint">
-          <p id="errorPagePath-hint" class="form-hint">Path to an HTML file.</p>
-
-          <label for="errorCode">Error code</label>
-          <input id="errorCode" name="errorCode" type="number" min="200" max="599" {{- if .S.ErrorCode }} value="{{ .S.ErrorCode }}"{{ end }} placeholder="{{ .DefaultErrorCode }}">
-
           <label for="headers">Headers</label>
           <textarea id="headers" name="headers" rows="4" placeholder="Server: nginx" aria-describedby="headers-hint">{{ range .S.Headers }}{{ . }}
 {{ end }}</textarea>
