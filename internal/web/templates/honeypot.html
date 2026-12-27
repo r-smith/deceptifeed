@@ -133,20 +133,31 @@
 {{ end }}</textarea>
           <p id="headers-hint" class="form-hint">One per line.</p>
           {{- end }}
-          {{- if eq $type "https" }}
+        </div>
+      </section>
+      {{- end }}
+      {{- if eq $type "https" }}
+
+      <section>
+        <h3>Certificate</h3>
+        <div>
+          <p id="certificate-hint" class="form-hint">Paths to your certificate and private key, in PEM format. If blank, a self-signed certificate is used.</p>
 
           <label for="certPath">Certificate file</label>
-          <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="certPath-hint">
-          <p id="certPath-hint" class="form-hint">If blank, a self-signed certificate is used.</p>
-          {{- end }}
-          {{- if or (eq $type "https") (eq $type "ssh") }}
+          <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="certificate-hint">
 
           <label for="keyPath">Private key file</label>
-          <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" {{- if eq $type "ssh" }} aria-describedby="keyPath-hint"{{ end }}>
-          {{- if eq $type "ssh" }}
-          <p id="keyPath-hint" class="form-hint">If blank, a key is created automatically.</p>
-          {{- end }}
-          {{- end }}
+          <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="certificate-hint">
+        </div>
+      </section>
+      {{- else if eq $type "ssh" }}
+
+      <section>
+        <h3>Private key</h3>
+        <div>
+          <label for="keyPath">Key file</label>
+          <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="keyPath-hint">
+          <p id="keyPath-hint" class="form-hint">Path to the SSH server's private key. If blank, a key is created automatically.</p>
         </div>
       </section>
       {{- end }}
