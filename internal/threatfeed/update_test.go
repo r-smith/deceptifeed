@@ -27,7 +27,15 @@ func TestUpdate(t *testing.T) {
 		{name: "excluded IP", ip: "203.0.113.5"},
 		{name: "private IP", ip: "192.168.1.10"},
 		{name: "private IP when included", ip: "192.168.1.10", private: true, want: true},
+		{name: "link-local IP", ip: "169.254.1.10"},
+		{name: "link-local IP when included", ip: "169.254.1.10", private: true, want: true},
+		{name: "new IPv6 address", ip: "2001:db8::1", want: true},
 		{name: "loopback IP", ip: "127.0.0.1", private: true},
+		{name: "unspecified IP", ip: "0.0.0.0", private: true},
+		{name: "unspecified IPv6 address", ip: "::", private: true},
+		{name: "broadcast IP", ip: "255.255.255.255", private: true},
+		{name: "multicast IP", ip: "224.0.0.1", private: true},
+		{name: "multicast IPv6 address", ip: "ff02::1", private: true},
 		{name: "threatfeed disabled", ip: "203.0.113.6", disabled: true},
 	}
 	for _, tt := range tests {

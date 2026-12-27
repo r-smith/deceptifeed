@@ -177,10 +177,10 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 		return false
 	}
 
-	// Filter out invalid, loopback, private (if configured), and excluded IPs.
+	// Filter out IPs that can't be a remote client (such as loopback, broadcast,
+	// and multicast), private IPs (if configured), and excluded IPs.
 	ip = ip.Unmap().WithZone("")
-	if !ip.IsValid() ||
-		ip.IsLoopback() ||
+	if (!ip.IsGlobalUnicast() && !ip.IsLinkLocalUnicast()) ||
 		(!settings.IsPrivateIncluded && (ip.IsPrivate() || ip.IsLinkLocalUnicast())) ||
 		tdb.exclude.contains(ip) {
 		return false
