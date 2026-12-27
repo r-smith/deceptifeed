@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -27,6 +29,10 @@ type honeypotPage struct {
 
 	// RuleGroups holds the include and exclude rules shown in the form.
 	RuleGroups []ruleGroup
+
+	// CreatedFiles has the paths of the key and certificate that were created
+	// automatically, one per line. It's empty if they don't exist yet.
+	CreatedFiles string
 
 	// These are shown for settings that aren't set.
 	DefaultLogPath   string
@@ -178,6 +184,7 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 		NavData:          "config",
 		URL:              "/config/honeypot/" + r.PathValue("port"),
 		S:                srv,
+		CreatedFiles:     createdFiles(s.cfg.Load(), &srv),
 		DefaultLogPath:   s.cfg.Load().LogPath,
 		DefaultBanner:    config.DefaultBannerSSH,
 		DefaultTimeout:   config.DefaultSessionTimeout,
@@ -207,6 +214,21 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 		w.WriteHeader(http.StatusBadRequest)
 	}
 	_ = parsedTemplates.ExecuteTemplate(w, "honeypot.html", d)
+}
+
+// createdFiles returns the paths of the key and certificate that were created
+// automatically for a honeypot, one per line. It returns an empty string if
+// they don't exist.
+func createdFiles(cfg *config.Config, srv *config.Server) string {
+	dir := filepath.Dir(cfg.FilePath)
+	files := filepath.Join(dir, srv.DefaultKeyPath())
+	if _, err := os.Stat(files); err != nil {
+		return ""
+	}
+	if srv.Type == config.HTTPS {
+		files = filepath.Join(dir, srv.DefaultCertPath()) + "\n" + files
+	}
+	return files
 }
 
 // checkPort returns an error if something else uses the honeypot's port.
@@ -257,11 +279,14 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 			}
 		}
 	}
-	if srv.Type == config.HTTPS {
-		srv.CertPath = text("certPath")
-	}
 	if srv.Type == config.HTTPS || srv.Type == config.SSH {
-		srv.KeyPath = text("keyPath")
+		// The form only has a certificate for HTTPS.
+		srv.CertPath = ""
+		srv.KeyPath = ""
+		if checked("ownKeyFiles") {
+			srv.CertPath = text("certPath")
+			srv.KeyPath = text("keyPath")
+		}
 	}
 	if srv.Type == config.SSH || srv.Type == config.TCP {
 		srv.Banner = r.PostFormValue("banner")

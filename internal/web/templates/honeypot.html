@@ -80,7 +80,7 @@
       <section>
         <h3>Proxy</h3>
         <div>
-          <p class="form-hint">Set this up if the honeypot is behind a proxy. Without it, all traffic appears to come from the proxy's IP address. {{- if $isHTTP }} Use only one of these options.{{ end }}</p>
+          <p class="form-hint">Use {{ if $isHTTP }}one of these{{ else }}this{{ end }} if the honeypot is behind a proxy, to get the real source IP.</p>
           <label class="check"><input name="useProxyProtocol" type="checkbox" {{- if .S.UseProxyProtocol }} checked{{ end }} aria-describedby="useProxyProtocol-hint"> Use Proxy Protocol</label>
           <p id="useProxyProtocol-hint" class="form-hint check-hint">Must also be turned on in your proxy. Versions 1 and 2 are supported.</p>
           {{- if $isHTTP }}
@@ -140,24 +140,31 @@
 
       <section>
         <h3>Certificate</h3>
-        <div>
-          <p id="certificate-hint" class="form-hint">Paths to your certificate and private key, in PEM format. If blank, a self-signed certificate is used.</p>
+        <div class="key-files">
+          <p {{- if .CreatedFiles }} class="created" title="{{ .CreatedFiles }}"{{ end }}>Self-signed, created automatically</p>
+          <div>
+            <label for="certPath">Certificate file</label>
+            <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="key-files-hint">
 
-          <label for="certPath">Certificate file</label>
-          <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="certificate-hint">
-
-          <label for="keyPath">Private key file</label>
-          <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="certificate-hint">
+            <label for="keyPath">Private key file</label>
+            <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="key-files-hint">
+            <p id="key-files-hint" class="form-hint">Both in PEM format. If neither file exists, a self-signed certificate is created there.</p>
+          </div>
+          <label class="check"><input name="ownKeyFiles" type="checkbox" {{- if or .S.CertPath .S.KeyPath }} checked{{ end }}> Use a different certificate</label>
         </div>
       </section>
       {{- else if eq $type "ssh" }}
 
       <section>
         <h3>Private key</h3>
-        <div>
-          <label for="keyPath">Key file</label>
-          <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="keyPath-hint">
-          <p id="keyPath-hint" class="form-hint">Path to the SSH server's private key. If blank, a key is created automatically.</p>
+        <div class="key-files">
+          <p {{- if .CreatedFiles }} class="created" title="{{ .CreatedFiles }}"{{ end }}>Created automatically</p>
+          <div>
+            <label for="keyPath">Key file</label>
+            <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="key-files-hint">
+            <p id="key-files-hint" class="form-hint">If the file doesn't exist, a key is created there.</p>
+          </div>
+          <label class="check"><input name="ownKeyFiles" type="checkbox" {{- if .S.KeyPath }} checked{{ end }}> Use a different key file</label>
         </div>
       </section>
       {{- end }}

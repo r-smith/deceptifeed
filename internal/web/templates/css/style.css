@@ -840,7 +840,8 @@ button.delete:hover {
 
 .settings>label:first-child,
 .settings section>div>:first-child,
-.settings .log-file>:first-child {
+.settings .log-file>:first-child,
+.settings .key-files>div>:first-child {
     margin-top: 0;
 }
 
@@ -903,6 +904,32 @@ button.delete:hover {
 
 .log-file:has(:checked) p,
 .log-file:not(:has(:checked)) #logPath {
+    display: none;
+}
+
+/* The key is created automatically, or the honeypot uses its own. */
+.key-files>p {
+    margin-bottom: 0.9rem;
+    width: fit-content;
+}
+
+/* Check mark */
+.created::before {
+    background: var(--green);
+    clip-path: polygon(14% 46%, 0 62%, 40% 100%, 100% 20%, 85% 7%, 39% 69%);
+    content: '';
+    display: inline-block;
+    height: 0.8rem;
+    margin-right: 0.55rem;
+    width: 0.8rem;
+}
+
+.key-files>div {
+    margin-bottom: 1rem;
+}
+
+.key-files:has(:checked)>p,
+.key-files:not(:has(:checked))>div {
     display: none;
 }
 

@@ -165,6 +165,47 @@ func TestChangeLogFile(t *testing.T) {
 	}
 }
 
+// TestChangeKeyFiles verifies that a honeypot only keeps its own certificate and
+// key files while that's turned on.
+func TestChangeKeyFiles(t *testing.T) {
+	for _, tt := range []struct{ ownKeyFiles, cert, key string }{{"on", "my.crt", "my.key"}, {"", "", ""}} {
+		form := url.Values{"port": {"8443"}, "ownKeyFiles": {tt.ownKeyFiles}, "certPath": {"my.crt"}, "keyPath": {"my.key"}}
+		r := httptest.NewRequest(http.MethodPost, "/config/honeypot/8443", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		srv := config.Server{Type: config.HTTPS, CertPath: "old.crt", KeyPath: "old.key"}
+		if err := parseHoneypot(r, &srv); err != nil {
+			t.Fatal(err)
+		}
+		if srv.CertPath != tt.cert || srv.KeyPath != tt.key {
+			t.Errorf("ownKeyFiles = %q: got %q and %q, want %q and %q", tt.ownKeyFiles, srv.CertPath, srv.KeyPath, tt.cert, tt.key)
+		}
+	}
+}
+
+// TestCreatedFiles verifies that automatically created files are only listed once
+// they exist.
+func TestCreatedFiles(t *testing.T) {
+	dir := t.TempDir()
+	cfg := &config.Config{FilePath: filepath.Join(dir, "config.xml")}
+	if err := os.Mkdir(filepath.Join(dir, "certs"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cert := filepath.Join(dir, "certs", "honeypot-https-443.crt")
+	key := filepath.Join(dir, "certs", "honeypot-https-443.key")
+	srv := &config.Server{Type: config.HTTPS, Port: 443}
+
+	if got := createdFiles(cfg, srv); got != "" {
+		t.Errorf("got %q before the files exist", got)
+	}
+	if err := os.WriteFile(key, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := createdFiles(cfg, srv), cert+"\n"+key; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // TestChangePrompts verifies that TCP prompts are saved, and that line breaks
 // are shown as \n in the form.
 func TestChangePrompts(t *testing.T) {

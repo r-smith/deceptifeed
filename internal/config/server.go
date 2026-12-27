@@ -41,6 +41,18 @@ type Rules struct {
 	Exclude []Rule `xml:"exclude,omitempty"`
 }
 
+// DefaultCertPath returns the certificate file used when a path isn't set. It
+// includes the port, so each honeypot has its own.
+func (s *Server) DefaultCertPath() string {
+	return fmt.Sprintf("certs/honeypot-%s-%d.crt", s.Type, s.Port)
+}
+
+// DefaultKeyPath returns the private key file used when a path isn't set. It
+// includes the port, so each honeypot has its own.
+func (s *Server) DefaultKeyPath() string {
+	return fmt.Sprintf("certs/honeypot-%s-%d.key", s.Type, s.Port)
+}
+
 // Rule represents a regex pattern.
 type Rule struct {
 	Target  string         `xml:"target,attr"`

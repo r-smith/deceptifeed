@@ -225,14 +225,12 @@ func (c *Config) setDefaultPaths() {
 		if s.LogPath == "" {
 			s.LogPath = c.LogPath
 		}
-
-		// Include the port, so each honeypot has its own key and certificate.
 		switch {
 		case s.Type == HTTPS && s.CertPath == "" && s.KeyPath == "":
-			setDefault(&s.CertPath, fmt.Sprintf("certs/honeypot-https-%d.crt", s.Port))
-			setDefault(&s.KeyPath, fmt.Sprintf("certs/honeypot-https-%d.key", s.Port))
+			setDefault(&s.CertPath, s.DefaultCertPath())
+			setDefault(&s.KeyPath, s.DefaultKeyPath())
 		case s.Type == SSH:
-			setDefault(&s.KeyPath, fmt.Sprintf("certs/honeypot-ssh-%d.key", s.Port))
+			setDefault(&s.KeyPath, s.DefaultKeyPath())
 		}
 	}
 }
