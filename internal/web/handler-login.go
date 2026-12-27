@@ -64,7 +64,13 @@ func (s *webServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 	for _, name := range []string{sessionCookie, sessionCookieHTTPS} {
 		if c, err := r.Cookie(name); err == nil {
 			s.auth.endSession(c.Value)
-			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1})
+			http.SetCookie(w, &http.Cookie{
+				Name:     name,
+				Path:     "/",
+				MaxAge:   -1,
+				HttpOnly: true,
+				Secure:   r.TLS != nil,
+			})
 		}
 	}
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
