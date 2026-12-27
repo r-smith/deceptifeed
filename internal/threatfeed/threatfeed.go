@@ -432,6 +432,9 @@ func (tdb *DB) Save() {
 		tdb.deleteExpired()
 		if err := tdb.saveCSV(); err != nil {
 			console.Error(console.Feed, "Couldn't save the threat feed to '%s': %v", tdb.settings.Load().DatabasePath, err)
+
+			// Try again on the next save.
+			tdb.hasChanged.Store(true)
 		}
 	}
 }
