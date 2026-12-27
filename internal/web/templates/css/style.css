@@ -488,10 +488,6 @@ main th a:hover {
     overflow-wrap: anywhere;
 }
 
-.feeds th:first-child {
-    width: 10rem;
-}
-
 .feeds td:first-child {
     white-space: nowrap;
 }
@@ -519,6 +515,7 @@ main th a:hover {
 
 .facts .action {
     float: right;
+    margin-left: 3rem;
 }
 
 .port {
@@ -927,6 +924,40 @@ main.login {
 @media (prefers-reduced-motion: reduce) {
     .live tr.new {
         animation: none;
+    }
+}
+
+/* ============ */
+/* Small tables */
+/* ============ */
+@media (min-width: 601px) {
+    /* These are only as wide as their data. On phones, they fill the screen. */
+    .compact {
+        width: auto;
+    }
+
+    .compact th:not(:last-child),
+    .compact td:not(:last-child) {
+        padding-right: 3rem;
+    }
+
+    .compact .ip:not(:last-child) {
+        min-width: calc(15ch + 3.6rem);
+    }
+
+    .facts {
+        grid-template-columns: auto auto;
+        width: fit-content;
+    }
+
+    .facts dt {
+        padding-right: 2.6rem;
+    }
+
+    .columns {
+        gap: 4rem;
+        grid-template-columns: auto auto;
+        justify-content: start;
     }
 }
 
