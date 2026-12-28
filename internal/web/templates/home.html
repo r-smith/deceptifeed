@@ -16,7 +16,7 @@
       {{- else }}
       <a class="state {{ if .Running }}on{{ else }}off{{ end }}" href="/config">{{ .Running }} honeypot{{ if ne .Running 1 }}s{{ end }} running</a>
       {{- end }}
-      <a href="/webfeed">{{ .Threats }} threat{{ if ne .Threats 1 }}s{{ end }}</a>
+      <a href="/webfeed"><span class="count">{{ .Threats }}</span> threat{{ if ne .Threats 1 }}s{{ end }}</a>
       {{- if .LastThreat }}
       <span>Last threat {{ .LastThreat }}</span>
       {{- end }}
@@ -39,5 +39,11 @@
     </table>
     <p class="lead">The feed can also be sorted and filtered. <a href="/docs">See the docs</a> for the options.</p>
   </main>
+
+  <script>
+    // Add a thousands separator to the number of threats.
+    const threats = document.querySelector('.status .count');
+    threats.textContent = new Intl.NumberFormat().format(threats.textContent);
+  </script>
 </body>
 </html>

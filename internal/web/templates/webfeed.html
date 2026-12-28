@@ -7,7 +7,7 @@
   <main>
     <div class="title">
       <h1>Threats</h1>
-      <p class="dim">{{ len .Data }} IP address{{ if ne (len .Data) 1 }}es{{ end }}</p>
+      <p class="dim"><span class="count">{{ len .Data }}</span> IP address{{ if ne (len .Data) 1 }}es{{ end }}</p>
     </div>
     {{- if .Data }}
     <table id="webfeed" class="data threats">
@@ -56,8 +56,12 @@
         hour12: false,
       });
 
-      // Format 'Hits' with a thousands separator based on user's locale.
+      // Format numbers with a thousands separator based on user's locale.
       const numberFormat = new Intl.NumberFormat();
+
+      // Apply format to the number of IP addresses.
+      const total = document.querySelector('.title .count');
+      total.textContent = numberFormat.format(total.textContent);
 
       // Apply formats to table.
       document.querySelectorAll("#webfeed tbody tr").forEach(row => {
