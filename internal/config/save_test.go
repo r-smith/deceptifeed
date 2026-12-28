@@ -102,6 +102,20 @@ func TestSaveKeepsSettings(t *testing.T) {
       <port>5060</port>
     </server>
   </honeypotServers>
+  <notifications>
+    <notification id="abc" type="email">
+      <name>IT team</name>
+      <enabled>true</enabled>
+      <from>deceptifeed@example.com</from>
+      <to>it@example.com</to>
+      <to>helpdesk@example.com</to>
+      <server>smtp.example.com</server>
+      <port>587</port>
+      <security>starttls</security>
+      <username>user</username>
+      <password>a&lt;b&amp;c d'</password>
+    </notification>
+  </notifications>
 </config>`
 
 	path := filepath.Join(t.TempDir(), "config.xml")

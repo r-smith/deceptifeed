@@ -1,0 +1,106 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" .NavData }}
+  </header>
+  <main>
+    <div class="title"><h1>{{ if .IsNew }}New email{{ else }}Email{{ end }} notification</h1></div>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form class="settings" method="post" action="{{ .URL }}" autocomplete="off">
+      <section>
+        <h3>General</h3>
+        <div>
+          <label class="check"><input name="enabled" type="checkbox" {{- if .Enabled }} checked{{ end }}> Enabled</label>
+
+          <label for="name">Name</label>
+          <input id="name" name="name" type="text" maxlength="50" value="{{ .Name }}" required>
+        </div>
+      </section>
+
+      <section>
+        <h3>Addresses</h3>
+        <div>
+          <label for="to">Send to</label>
+          <textarea id="to" name="to" rows="3" spellcheck="false" required aria-describedby="to-hint">{{ .To }}</textarea>
+          <p id="to-hint" class="form-hint">One address per line.</p>
+
+          <label for="from">From</label>
+          <input id="from" name="from" type="text" value="{{ .From }}" required>
+        </div>
+      </section>
+
+      <section>
+        <h3>Mail server</h3>
+        <div>
+          <label for="server">Server</label>
+          <input id="server" name="server" type="text" value="{{ .Server }}" placeholder="smtp.example.com" spellcheck="false" required>
+
+          <label for="security">Security</label>
+          <select id="security" name="security">
+            <option value="starttls" {{- if eq .Security "starttls" }} selected{{ end }}>STARTTLS</option>
+            <option value="tls" {{- if eq .Security "tls" }} selected{{ end }}>TLS</option>
+            <option value="none" {{- if eq .Security "none" }} selected{{ end }}>None</option>
+          </select>
+
+          <label for="port">Port</label>
+          <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required>
+
+          <label for="username">Username <span class="dim">(optional)</span></label>
+          <input id="username" name="username" type="text" value="{{ .Username }}" spellcheck="false">
+
+          <div {{- if .HasPassword }} class="saved-password"{{ end }}>
+            <label for="password">Password {{- if not .HasPassword }} <span class="dim">(optional)</span>{{ end }}</label>
+            {{- if .HasPassword }}
+            <p class="created">Saved</p>
+            {{- end }}
+            <input id="password" name="password" type="password" value="{{ .Password }}" autocomplete="new-password">
+            {{- if .HasPassword }}
+            <label class="check"><input name="newPassword" type="checkbox" {{- if .NewPassword }} checked{{ end }}> Enter a new password</label>
+            {{- end }}
+          </div>
+          <p id="unencrypted" class="form-hint form-warning" role="status" hidden>The username and password will be sent unencrypted.</p>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save</button>
+        <a class="button" href="/config">Cancel</a>
+        {{- if not .IsNew }}
+        <button type="submit" class="delete" formaction="{{ .URL }}/delete" formnovalidate>Delete</button>
+        {{- end }}
+      </div>
+    </form>
+  </main>
+  <script>
+    // Change the port to match the security, unless it's a custom port.
+    const ports = { starttls: '587', tls: '465', none: '25' };
+    const port = document.getElementById('port');
+    const security = document.getElementById('security');
+    security.addEventListener('change', () => {
+      if (port.value === '' || Object.values(ports).includes(port.value)) {
+        port.value = ports[security.value];
+      }
+    });
+
+    // Show a warning if the username and password won't be encrypted.
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    const form = document.querySelector('form.settings');
+    function updateWarning() {
+      const hasLogin = username.value !== '' || password.value !== '';
+      document.getElementById('unencrypted').hidden = security.value !== 'none' || !hasLogin;
+    }
+    form.addEventListener('input', updateWarning);
+    updateWarning();
+
+    // Confirm before deleting the notification.
+    document.querySelector('.delete')?.addEventListener('click', (event) => {
+      if (!confirm('Delete this notification?')) {
+        event.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>

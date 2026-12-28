@@ -392,11 +392,11 @@ main th a:hover {
     margin-top: 1rem;
 }
 
-.honeypots tbody tr {
+.clickable tbody tr {
     cursor: pointer;
 }
 
-.honeypots tbody tr:hover {
+.clickable tbody tr:hover {
     background: var(--bg-hover);
 }
 
@@ -799,6 +799,10 @@ label.check {
     margin: 0.35rem 0 0 0;
 }
 
+.form-warning {
+    color: var(--highlight);
+}
+
 .check+.form-hint,
 .rows+.form-hint {
     margin-top: 1.5rem;
@@ -952,6 +956,19 @@ button.delete:hover {
 
 .log-file:has(:checked) p,
 .log-file:not(:has(:checked)) #logPath {
+    display: none;
+}
+
+/* The password is the saved one, shown as text, or a new one. */
+.saved-password p {
+    align-items: center;
+    display: flex;
+    margin: 0;
+    min-height: 2.5rem;
+}
+
+.saved-password:has(:checked) p,
+.saved-password:not(:has(:checked)) #password {
     display: none;
 }
 
@@ -1112,13 +1129,13 @@ main.login {
     }
 
     /* Space above the first row that isn't part of the row. */
-    .honeypots tbody::before {
+    .clickable tbody::before {
         content: '';
         display: block;
         height: 0.25rem;
     }
 
-    .honeypots.compact tr:first-child td {
+    .clickable.compact tr:first-child td {
         padding-top: 0.35rem;
     }
 

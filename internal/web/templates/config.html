@@ -9,7 +9,7 @@
     <section>
       <div class="section-title"><h2>Honeypots</h2></div>
       {{- if .C.Servers }}
-      <table class="compact honeypots">
+      <table class="compact clickable">
         <thead>
           <tr><th>Type<th>Port<th>State<th class="hide-small">Reports to feed
         </thead>
@@ -52,17 +52,47 @@
       <a class="button section-end" href="/config/threatfeed">Edit settings</a>
     </section>
 
+    <section>
+      <div class="section-title"><h2>Notifications</h2></div>
+      {{- if .C.Notifications }}
+      <table class="compact clickable">
+        <thead>
+          <tr><th>Name<th>Type<th>State<th class="hide-small">Sends to
+        </thead>
+        <tbody>
+          {{- range .C.Notifications }}
+          <tr>
+            <td><a href="/config/notification/{{ .ID }}">{{ .Name }}</a>
+            <td>Email
+            <td>{{ if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}
+          {{- end }}
+        </tbody>
+      </table>
+      {{- else }}
+      <p class="empty">No notifications yet. Choose a type below to add one.</p>
+      {{- end }}
+      <form class="inline-form section-end" method="get" action="/config/notification/new">
+        <select name="type" aria-label="Notification type">
+          <option value="email">Email</option>
+        </select>
+        <button type="submit">Add notification</button>
+      </form>
+    </section>
+
     <footer>
       <p>Deceptifeed {{ if eq .Version "undefined" }}(development build){{ else }}v{{ .Version }}{{ end }}</p>
       <p>Config file: {{ .C.FilePath }}</p>
     </footer>
   </main>
   <script>
-    // Open a honeypot by clicking anywhere on its row, unless selecting text.
-    document.querySelector('.honeypots')?.addEventListener('click', (event) => {
-      if (!event.target.closest('a') && getSelection().isCollapsed) {
-        event.target.closest('tr').querySelector('td a')?.click();
-      }
+    // Open an item by clicking anywhere on its row, unless selecting text.
+    document.querySelectorAll('.clickable').forEach((table) => {
+      table.addEventListener('click', (event) => {
+        if (!event.target.closest('a') && getSelection().isCollapsed) {
+          event.target.closest('tr').querySelector('td a')?.click();
+        }
+      });
     });
   </script>
 </body>

@@ -46,13 +46,14 @@ var (
 	Hostname string
 )
 
-// Config stores the application's settings. It includes honeypot and threatfeed
-// configuration.
+// Config stores the application's settings. It includes honeypot, threatfeed,
+// and notification configuration.
 type Config struct {
-	LogPath    string     `xml:"defaultLogPath,omitempty"`
-	ThreatFeed ThreatFeed `xml:"threatFeed"`
-	Servers    []Server   `xml:"honeypotServers>server"`
-	FilePath   string     `xml:"-"`
+	LogPath       string         `xml:"defaultLogPath,omitempty"`
+	ThreatFeed    ThreatFeed     `xml:"threatFeed"`
+	Servers       []Server       `xml:"honeypotServers>server"`
+	Notifications []Notification `xml:"notifications>notification,omitempty"`
+	FilePath      string         `xml:"-"`
 }
 
 // Load reads an XML configuration file, applies defaults, and validates the
@@ -179,6 +180,10 @@ func (c *Config) Prepare() error {
 	}
 	if err := c.ThreatFeed.Reporting.Weekly.init(); err != nil {
 		errs = append(errs, fmt.Errorf("invalid <weekly> schedule: %w", err))
+	}
+
+	if err := validateNotifications(c.Notifications); err != nil {
+		errs = append(errs, err)
 	}
 
 	return errors.Join(errs...)
