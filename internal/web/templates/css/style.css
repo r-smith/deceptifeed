@@ -437,9 +437,8 @@ main th a:hover {
     padding-top: 0.22rem;
 }
 
-.threats th,
 .data.threats td {
-    width: 25%;
+    width: auto;
 }
 
 .data .time {
@@ -1065,12 +1064,15 @@ main.login {
 /* ============ */
 @media (min-width: 601px) {
     /* These are only as wide as their data. On phones, they fill the screen. */
-    .compact {
+    .compact,
+    .threats {
         width: auto;
     }
 
     .compact th:not(:last-child),
-    .compact td:not(:last-child) {
+    .compact td:not(:last-child),
+    .threats th:not(:last-child),
+    .threats td:not(:last-child) {
         padding-right: 3rem;
     }
 
@@ -1286,7 +1288,6 @@ main.login {
     .data.threats td {
         font-size: 0.75rem;
         padding-right: 0.25rem;
-        width: auto;
     }
 
     .threats .ip {
