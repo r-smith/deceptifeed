@@ -21,13 +21,13 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
-// atomFS holds the Atom feed templates.
+// templateFS holds the report templates.
 //
-//go:embed templates/atom
-var atomFS embed.FS
+//go:embed templates
+var templateFS embed.FS
 
-// atomTemplates is the global cache for pre-compiled Atom feed templates.
-var atomTemplates = template.Must(template.ParseFS(atomFS, "templates/atom/*.xml"))
+// reportTemplates is the global cache for pre-compiled report templates.
+var reportTemplates = template.Must(template.ParseFS(templateFS, "templates/*.html", "templates/atom/*.xml"))
 
 // Report represents a snapshot of threatfeed statistics for a specific time.
 type Report struct {
@@ -38,6 +38,21 @@ type Report struct {
 	Hits         int       `json:"hits"`
 	MostHits     []ipScore `json:"most_hits,omitempty"`
 	OldestActive []ipScore `json:"oldest_active,omitempty"`
+}
+
+// reportView is the data for the report templates.
+type reportView struct {
+	Report
+	Interval reportInterval
+}
+
+// newReportViews returns the data for a list of reports.
+func newReportViews(interval reportInterval, reports []Report) []reportView {
+	views := make([]reportView, len(reports))
+	for i, report := range reports {
+		views[i] = reportView{Report: report, Interval: interval}
+	}
+	return views
 }
 
 // ID returns the text that identifies the report in its address.
@@ -505,15 +520,15 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 	rpt.RLock()
 	switch path {
 	case "hourly.xml":
-		records = slices.Clone(rpt.history.Hourly)
+		records = newReportViews(hourly, rpt.history.Hourly)
 		interval = hourly
 		tmpl = "reports.xml"
 	case "daily.xml":
-		records = slices.Clone(rpt.history.Daily)
+		records = newReportViews(daily, rpt.history.Daily)
 		interval = daily
 		tmpl = "reports.xml"
 	case "weekly.xml":
-		records = slices.Clone(rpt.history.Weekly)
+		records = newReportViews(weekly, rpt.history.Weekly)
 		interval = weekly
 		tmpl = "reports.xml"
 	case "alerts.xml":
@@ -529,7 +544,7 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 
 	// Reverse the slices. Atom feeds typically list newest entries first.
 	switch v := records.(type) {
-	case []Report:
+	case []reportView:
 		if len(v) > 0 {
 			updated = v[len(v)-1].Timestamp
 			slices.Reverse(v)
@@ -579,7 +594,7 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/atom+xml")
-	_ = atomTemplates.ExecuteTemplate(w, tmpl, data)
+	_ = reportTemplates.ExecuteTemplate(w, tmpl, data)
 }
 
 // nextTime returns the next occurrence of a specific weekday and time. For daily
