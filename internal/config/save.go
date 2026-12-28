@@ -24,7 +24,11 @@ func (c *Config) Save() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := c.encode()
+	encrypted, err := c.encryptSecrets()
+	if err != nil {
+		return nil, err
+	}
+	data, err := encrypted.encode()
 	if err != nil {
 		return nil, err
 	}

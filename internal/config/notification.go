@@ -33,7 +33,7 @@ type Notification struct {
 	Port     uint16   `xml:"port,omitempty"`
 	Security string   `xml:"security,omitempty"`
 	Username string   `xml:"username,omitempty"`
-	Password string   `xml:"password,omitempty"`
+	Password Secret   `xml:"password"`
 }
 
 // validateNotifications returns an error if any notifications have settings

@@ -113,7 +113,6 @@ func TestSaveKeepsSettings(t *testing.T) {
       <port>587</port>
       <security>starttls</security>
       <username>user</username>
-      <password>a&lt;b&amp;c d'</password>
     </notification>
   </notifications>
 </config>`

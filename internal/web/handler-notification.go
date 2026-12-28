@@ -60,7 +60,7 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		handleNotFound(w, r)
 		return
 	}
-	showNotification(w, r, notificationPage{
+	p := notificationPage{
 		Enabled:     n.Enabled,
 		Name:        n.Name,
 		From:        n.From,
@@ -69,8 +69,12 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		Port:        strconv.Itoa(int(n.Port)),
 		Security:    n.Security,
 		Username:    n.Username,
-		HasPassword: n.Password != "",
-	}, nil)
+		HasPassword: n.Password.IsSet(),
+	}
+	if n.Password.Encrypted {
+		p.Error = "The saved password can't be read, so it needs to be entered again."
+	}
+	showNotification(w, r, p, nil)
 }
 
 // handleNotificationSubmit handles the submitted form for changing a
@@ -150,7 +154,7 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 		if err != nil {
 			return err
 		}
-		p.HasPassword = n.Password != ""
+		p.HasPassword = n.Password.IsSet()
 		for _, other := range cfg.Notifications {
 			if other.ID != n.ID && strings.EqualFold(other.Name, p.Name) {
 				return formError(fmt.Sprintf("Another notification is already named %q.", other.Name))
@@ -202,17 +206,17 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 
 	// The saved password is removed with the username, and it's only used with
 	// the server it was entered for.
-	password := p.Password
+	password := config.Secret{Value: p.Password}
 	if p.HasPassword && !p.NewPassword {
 		password = n.Password
 		if p.Username == "" {
-			password = ""
+			password = config.Secret{}
 		} else if !strings.EqualFold(p.Server, n.Server) {
 			p.NewPassword = true
 			return formError("The mail server was changed, so the password needs to be entered again.")
 		}
 	}
-	if p.Username == "" && password != "" {
+	if p.Username == "" && password.IsSet() {
 		return formError("Enter a username.")
 	}
 

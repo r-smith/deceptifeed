@@ -58,7 +58,7 @@ func addNotification(t *testing.T, s *webServer) config.Notification {
 func TestChangeNotification(t *testing.T) {
 	s := newConfigServer(t)
 	added := addNotification(t, s)
-	if added.ID == "" || !added.Enabled || added.Port != 587 || added.Password != "secret" ||
+	if added.ID == "" || !added.Enabled || added.Port != 587 || added.Password.Value != "secret" ||
 		!slices.Equal(added.To, []string{"it@example.com", "helpdesk@example.com"}) {
 		t.Errorf("wrong settings after adding: %+v", added)
 	}
@@ -75,27 +75,27 @@ func TestChangeNotification(t *testing.T) {
 	// The ID and the saved password are kept.
 	submitNotification(s, added.ID, map[string]string{"name": "Help desk", "enabled": "", "username": "user2", "password": ""})
 	changed := s.cfg.Load().Notifications[0]
-	if changed.ID != added.ID || changed.Name != "Help desk" || changed.Enabled || changed.Username != "user2" || changed.Password != "secret" {
+	if changed.ID != added.ID || changed.Name != "Help desk" || changed.Enabled || changed.Username != "user2" || changed.Password.Value != "secret" {
 		t.Errorf("wrong settings after changing: %+v", changed)
 	}
 
 	// The password is replaced, including for a new server.
 	submitNotification(s, added.ID, map[string]string{"server": "192.0.2.25", "security": "none", "password": "secret2", "newPassword": "on"})
-	if n := s.cfg.Load().Notifications[0]; n.Server != "192.0.2.25" || n.Password != "secret2" {
-		t.Errorf("got server %q and password %q, want the new ones", n.Server, n.Password)
+	if n := s.cfg.Load().Notifications[0]; n.Server != "192.0.2.25" || n.Password.Value != "secret2" {
+		t.Errorf("got server %q and password %q, want the new ones", n.Server, n.Password.Value)
 	}
 
 	// The new password can be blank.
 	submitNotification(s, added.ID, map[string]string{"password": "", "newPassword": "on"})
-	if n := s.cfg.Load().Notifications[0]; n.Username != "user" || n.Password != "" {
-		t.Errorf("got username %q and password %q, want a blank password", n.Username, n.Password)
+	if n := s.cfg.Load().Notifications[0]; n.Username != "user" || n.Password.Value != "" {
+		t.Errorf("got username %q and password %q, want a blank password", n.Username, n.Password.Value)
 	}
 
 	// The password is removed with the username.
 	submitNotification(s, added.ID, map[string]string{"newPassword": "on"})
 	submitNotification(s, added.ID, map[string]string{"username": "", "password": ""})
-	if n := s.cfg.Load().Notifications[0]; n.Username != "" || n.Password != "" {
-		t.Errorf("got username %q and password %q, want both blank", n.Username, n.Password)
+	if n := s.cfg.Load().Notifications[0]; n.Username != "" || n.Password.Value != "" {
+		t.Errorf("got username %q and password %q, want both blank", n.Username, n.Password.Value)
 	}
 
 	w = httptest.NewRecorder()

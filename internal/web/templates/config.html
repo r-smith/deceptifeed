@@ -64,7 +64,7 @@
           <tr>
             <td><a href="/config/notification/{{ .ID }}">{{ .Name }}</a>
             <td>Email
-            <td>{{ if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
             <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}
           {{- end }}
         </tbody>

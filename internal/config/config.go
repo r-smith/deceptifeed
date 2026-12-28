@@ -100,6 +100,7 @@ func Read(filename string) (*Config, error) {
 		return nil, err
 	}
 
+	cfg.decryptSecrets()
 	return &cfg, nil
 }
 
