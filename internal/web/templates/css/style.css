@@ -65,6 +65,13 @@ main {
     padding-top: 2.25rem;
 }
 
+/* Extends to the right edge of the window. The left edge stays lined up with
+   the header. */
+main.wide {
+    margin-left: max(0px, 50% - 35rem);
+    max-width: none;
+}
+
 .visually-hidden {
     clip-path: inset(50%);
     height: 1px;
@@ -457,8 +464,27 @@ main th a:hover {
 
 .logs .ip,
 .live .ip {
-    white-space: nowrap;
     width: 1%;
+}
+
+/* These are as wide as their longest value, up to a limit. Longer ones wrap, to
+   leave room for the other columns. */
+@media (min-width: 861px) {
+    .logs .ip,
+    .live .ip {
+        max-width: calc(20ch + 2.1rem);
+        overflow-wrap: break-word;
+    }
+
+    .logs .username {
+        width: 1%;
+    }
+
+    .logs .username span {
+        display: block;
+        max-width: min(24ch, 17vw);
+        width: max-content;
+    }
 }
 
 .data .main {
@@ -471,6 +497,15 @@ main th a:hover {
 
 .data .event {
     color: var(--magenta);
+}
+
+/* Trim long HTTP methods, since clients can send anything. */
+.logs .method {
+    max-width: calc(10ch + 2.1rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 1%;
 }
 
 .data .count {
@@ -1241,7 +1276,10 @@ main.login {
     /* Leave room for an IPv4 address. Long IPv6 addresses wrap. */
     .data .ip {
         min-width: calc(15ch + 1rem);
-        white-space: normal;
+    }
+
+    .logs .username {
+        width: 22%;
     }
 }
 

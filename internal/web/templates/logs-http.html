@@ -4,7 +4,7 @@
     {{- template "nav" "logs" }}
   </header>
 
-  <main>
+  <main class="wide">
     <div class="title"><h1>HTTP requests</h1></div>
     <div class="with-menu">
       {{- template "logs-menu" .Page }}
@@ -16,7 +16,7 @@
           </thead>
           <tbody>
             {{- range .Data }}
-            <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .SourceIP }}<td class="extra hide-small">{{ .Details.Method }}<td class="main">{{ .Details.Path }}</td>
+            <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .SourceIP }}<td class="extra method hide-small">{{ .Details.Method }}<td class="main">{{ .Details.Path }}</td>
             {{- end }}
           </tbody>
         </table>
