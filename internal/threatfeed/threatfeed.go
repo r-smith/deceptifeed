@@ -487,11 +487,12 @@ type (
 	Records []Record
 
 	// Options control which entries are included in a Snapshot and how they
-	// are sorted.
+	// are sorted. If IP is set, only that IP is included.
 	Options struct {
 		SortBy     SortMethod
 		Descending bool
 		After      time.Time
+		IP         netip.Addr
 	}
 
 	// SortMethod represents the method used for sorting the threatfeed.
@@ -516,6 +517,10 @@ func (tdb *DB) Snapshot(opt Options) Records {
 	threats := make(Records, 0, len(tdb.entries))
 
 	for ip, t := range tdb.entries {
+		if opt.IP.IsValid() && ip != opt.IP {
+			continue
+		}
+
 		if tdb.expired(t, asOf) || !t.lastSeen.After(opt.After) {
 			continue
 		}

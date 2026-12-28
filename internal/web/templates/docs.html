@@ -80,6 +80,10 @@
             <td>Only include IPs seen within this many hours</td>
           </tr>
           <tr>
+            <td><code>ip</code></td>
+            <td>Look up a single IP. The result is empty if it isn't in the threat feed.</td>
+          </tr>
+          <tr>
             <td><code>token</code></td>
             <td>The threat feed's token, if it requires one</td>
           </tr>
@@ -93,6 +97,10 @@
       <figure>
         <figcaption>Get the plain text feed, with only the IPs seen in the last 24 hours:</figcaption>
         <pre>curl "{{ .URL }}/plain?last_seen_hours=24{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
+      </figure>
+      <figure>
+        <figcaption>Check if an IP is in the threat feed:</figcaption>
+        <pre>curl "{{ .URL }}/json?ip=203.0.113.24{{ with .Token }}&token={{ urlquery . }}{{ end }}"</pre>
       </figure>
     </section>
 

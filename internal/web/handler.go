@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -516,6 +517,15 @@ func parseParams(r *http.Request) (feedOptions, error) {
 			return feedOptions{}, fmt.Errorf("invalid 'last_seen_hours' value")
 		}
 		opt.After = time.Now().Add(-time.Hour * time.Duration(hours))
+	}
+
+	// A blank value is an error, so it isn't mistaken for a match.
+	if r.URL.Query().Has("ip") {
+		ip, err := netip.ParseAddr(r.URL.Query().Get("ip"))
+		if err != nil {
+			return feedOptions{}, fmt.Errorf("invalid 'ip' value")
+		}
+		opt.IP = ip.Unmap()
 	}
 
 	return opt, nil

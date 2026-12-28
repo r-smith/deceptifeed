@@ -3,9 +3,13 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
 func TestTimeAgo(t *testing.T) {
@@ -69,5 +73,39 @@ func TestDocs(t *testing.T) {
 				t.Errorf("token required = %q: the page doesn't have %s", required, want)
 			}
 		}
+	}
+}
+
+// TestFeedIP verifies that the threat feed can be limited to a single IP.
+func TestFeedIP(t *testing.T) {
+	s := &webServer{db: threatfeed.NewDB(config.ThreatFeed{Enabled: true})}
+	for _, ip := range []string{"203.0.113.5", "203.0.113.24", "2001:db8::24"} {
+		s.db.Update(netip.MustParseAddr(ip))
+	}
+
+	tests := []struct {
+		name  string
+		query string
+		code  int
+		want  string
+	}{
+		{"no IP", "", http.StatusOK, "203.0.113.5\n203.0.113.24\n2001:db8::24\n"},
+		{"match", "?ip=203.0.113.24", http.StatusOK, "203.0.113.24\n"},
+		{"no match", "?ip=203.0.113.25", http.StatusOK, ""},
+		{"IPv6", "?ip=2001:db8::24", http.StatusOK, "2001:db8::24\n"},
+		{"IPv6 written another way", "?ip=2001:0DB8:0:0:0:0:0:24", http.StatusOK, "2001:db8::24\n"},
+		{"IPv6 with escaped colons", "?ip=2001%3Adb8%3A%3A24", http.StatusOK, "2001:db8::24\n"},
+		{"with another option", "?ip=203.0.113.24&last_seen_hours=1", http.StatusOK, "203.0.113.24\n"},
+		{"incomplete IP", "?ip=203.0.113", http.StatusBadRequest, "invalid 'ip' value\n"},
+		{"blank IP", "?ip=", http.StatusBadRequest, "invalid 'ip' value\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			s.handlePlain(w, httptest.NewRequest(http.MethodGet, "/plain"+tt.query, nil))
+			if w.Code != tt.code || w.Body.String() != tt.want {
+				t.Errorf("got status %d and %q, want %d and %q", w.Code, w.Body, tt.code, tt.want)
+			}
+		})
 	}
 }
