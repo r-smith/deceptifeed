@@ -1029,14 +1029,14 @@ html:has(.form-actions) {
 
 /* Login and setup */
 main.login {
-    max-width: 24rem;
+    max-width: 23rem;
     padding-top: 16vh;
 }
 
 .login svg {
     display: block;
     margin-bottom: 2rem;
-    width: 260px;
+    width: 100%;
 }
 
 .login button {
