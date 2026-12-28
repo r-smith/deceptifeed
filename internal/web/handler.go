@@ -30,7 +30,7 @@ var (
 	parsedTemplates = template.Must(template.ParseFS(templateFS, "templates/*.html"))
 
 	// csvHeader is the header row used when serving the threatfeed as CSV.
-	csvHeader = []string{"ip", "added", "last_seen", "observations"}
+	csvHeader = []string{"ip", "added", "last_seen", "hits"}
 )
 
 // handlePlain handles HTTP requests to serve the threatfeed in plain text. It
@@ -93,7 +93,7 @@ func (s *webServer) handleCSV(w http.ResponseWriter, r *http.Request) {
 			entry.IP.String(),
 			entry.Added.Format(time.RFC3339Nano),
 			entry.LastSeen.Format(time.RFC3339Nano),
-			strconv.Itoa(entry.Observations),
+			strconv.Itoa(entry.Hits),
 		}); err != nil {
 			console.Error(console.Feed, "Couldn't send the CSV threat feed: %v", err)
 			return
@@ -401,8 +401,8 @@ func (s *webServer) handleHTML(w http.ResponseWriter, r *http.Request) {
 		m = "added"
 	case threatfeed.ByLastSeen:
 		m = "last_seen"
-	case threatfeed.ByObservations:
-		m = "observations"
+	case threatfeed.ByHits:
+		m = "hits"
 	}
 
 	_ = parsedTemplates.ExecuteTemplate(
@@ -491,8 +491,8 @@ func parseParams(r *http.Request) (feedOptions, error) {
 		opt.SortBy = threatfeed.ByLastSeen
 	case "added":
 		opt.SortBy = threatfeed.ByAdded
-	case "observations":
-		opt.SortBy = threatfeed.ByObservations
+	case "hits", "observations": // Version 0.70.0 and earlier used "observations".
+		opt.SortBy = threatfeed.ByHits
 	case "":
 		// No sort option specified.
 	default:

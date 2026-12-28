@@ -22,13 +22,13 @@
           <th><a href="?sort=last_seen&direction=
             {{- if and (eq .SortMethod "last_seen") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Last Seen</a>
             {{- if eq .SortMethod "last_seen" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
-          <th class="number"><a href="?sort=observations&direction=
-            {{- if and (eq .SortMethod "observations") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Observations</a>
-            {{- if eq .SortMethod "observations" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
+          <th class="number"><a href="?sort=hits&direction=
+            {{- if and (eq .SortMethod "hits") (eq .SortDirection "asc") }}desc{{ else }}asc{{ end }}">Hits</a>
+            {{- if eq .SortMethod "hits" }}<span class="sort-arrow {{ if eq .SortDirection "asc" }}asc{{ else }}desc{{ end }}"></span>{{ end }}
       </thead>
       <tbody>
         {{- range .Data }}
-        <tr><td class="ip">{{ .IP }}<td class="time hide-small">{{ .Added.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="time strong">{{ .LastSeen.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="count">{{ .Observations }}
+        <tr><td class="ip">{{ .IP }}<td class="time hide-small">{{ .Added.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="time strong">{{ .LastSeen.UTC.Format "2006-01-02T15:04:05.000Z" }}<td class="count">{{ .Hits }}
         {{- end }}
       </tbody>
     </table>
@@ -56,7 +56,7 @@
         hour12: false,
       });
 
-      // Format 'Observations' with a thousands separator based on user's locale.
+      // Format 'Hits' with a thousands separator based on user's locale.
       const numberFormat = new Intl.NumberFormat();
 
       // Apply formats to table.
@@ -73,10 +73,10 @@
           row.cells[2].textContent = lastSeenDateFormat.format(date).replace(',', '');
         }
 
-        // Apply format to 'Observations' cell (row.cells[3]).
-        const observationCount = parseInt(row.cells[3].textContent, 10);
-        if (!isNaN(observationCount)) {
-          row.cells[3].textContent = numberFormat.format(observationCount);
+        // Apply format to 'Hits' cell (row.cells[3]).
+        const hitCount = parseInt(row.cells[3].textContent, 10);
+        if (!isNaN(hitCount)) {
+          row.cells[3].textContent = numberFormat.format(hitCount);
         }
       });
     }

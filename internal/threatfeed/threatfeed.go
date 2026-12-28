@@ -29,8 +29,8 @@ type threat struct {
 	// lastSeen is the timestamp of the most recent activity for this IP.
 	lastSeen time.Time
 
-	// observations is the total number of times this IP has been detected.
-	observations int
+	// hits is the total number of times this IP has been detected.
+	hits int
 
 	// weeklyHits is the number of detections for this IP within the current
 	// week (resets via weekly timer in reports.go).
@@ -170,7 +170,7 @@ func (tdb *DB) Apply(settings config.ThreatFeed) {
 // don't belong in the threatfeed are ignored. It returns whether the threatfeed
 // was updated.
 func (tdb *DB) Update(ip netip.Addr) bool {
-	const maxObservations = 999_999_999
+	const maxHits = 999_999_999
 
 	settings := tdb.settings.Load()
 	if !settings.Enabled {
@@ -195,8 +195,8 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 		// Update existing entry.
 		tdb.checkActivity(t, ip, now)
 		t.lastSeen = now
-		if t.observations < maxObservations {
-			t.observations++
+		if t.hits < maxHits {
+			t.hits++
 			t.dailyHits++
 			t.weeklyHits++
 		}
@@ -205,7 +205,7 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 		tdb.entries[ip] = &threat{
 			added:        now,
 			lastSeen:     now,
-			observations: 1,
+			hits:         1,
 			weeklyHits:   1,
 			dailyHits:    1,
 			sessionStart: now,
@@ -286,7 +286,7 @@ func (tdb *DB) loadCSV() error {
 		// Defaults for optional fields.
 		added := now
 		lastSeen := now
-		observations := 1
+		hits := 1
 		weeklyHits := 0
 		dailyHits := 0
 
@@ -302,10 +302,10 @@ func (tdb *DB) loadCSV() error {
 				lastSeen = v
 			}
 		}
-		// Parse 'observations'.
+		// Parse 'hits'.
 		if len(record) >= 4 {
 			if v, err := strconv.Atoi(strings.TrimSpace(record[3])); err == nil {
-				observations = v
+				hits = v
 			}
 		}
 		// Parse 'weekly_hits'.
@@ -322,11 +322,11 @@ func (tdb *DB) loadCSV() error {
 		}
 
 		tdb.entries[ip] = &threat{
-			added:        added,
-			lastSeen:     lastSeen,
-			observations: observations,
-			weeklyHits:   weeklyHits,
-			dailyHits:    dailyHits,
+			added:      added,
+			lastSeen:   lastSeen,
+			hits:       hits,
+			weeklyHits: weeklyHits,
+			dailyHits:  dailyHits,
 		}
 	}
 	return nil
@@ -336,7 +336,7 @@ func (tdb *DB) loadCSV() error {
 // threatfeed to be restored after a restart. It is independent of the live
 // in-memory feed.
 func (tdb *DB) saveCSV() error {
-	const header = "ip,added,last_seen,observations,weekly_hits,daily_hits"
+	const header = "ip,added,last_seen,hits,weekly_hits,daily_hits"
 
 	path := tdb.settings.Load().DatabasePath
 	tmpFile := path + ".tmp"
@@ -374,8 +374,8 @@ func (tdb *DB) saveCSV() error {
 		buf = t.lastSeen.AppendFormat(buf, dateFormat)
 		buf = append(buf, ',')
 
-		// Observations.
-		buf = strconv.AppendInt(buf, int64(t.observations), 10)
+		// Hits.
+		buf = strconv.AppendInt(buf, int64(t.hits), 10)
 		buf = append(buf, ',')
 
 		// WeeklyHits.
@@ -477,10 +477,10 @@ func (tdb *DB) expired(t *threat, at time.Time) bool {
 type (
 	// Record represents a threat entry formatted for client delivery.
 	Record struct {
-		IP           netip.Addr `json:"ip"`
-		Added        time.Time  `json:"added"`
-		LastSeen     time.Time  `json:"last_seen"`
-		Observations int        `json:"observations"`
+		IP       netip.Addr `json:"ip"`
+		Added    time.Time  `json:"added"`
+		LastSeen time.Time  `json:"last_seen"`
+		Hits     int        `json:"hits"`
 	}
 
 	// Records represents the actual threatfeed ready to serve to clients.
@@ -503,7 +503,7 @@ const (
 	ByIP SortMethod = iota
 	ByAdded
 	ByLastSeen
-	ByObservations
+	ByHits
 )
 
 // Snapshot filters and converts the threatfeed database into a slice to serve
@@ -529,10 +529,10 @@ func (tdb *DB) Snapshot(opt Options) Records {
 		}
 
 		threats = append(threats, Record{
-			IP:           ip,
-			Added:        t.added,
-			LastSeen:     t.lastSeen,
-			Observations: t.observations,
+			IP:       ip,
+			Added:    t.added,
+			LastSeen: t.lastSeen,
+			Hits:     t.hits,
 		})
 	}
 	tdb.Unlock()
@@ -553,8 +553,8 @@ func (t Records) sort(method SortMethod, descending bool) {
 			t = a.LastSeen.Compare(b.LastSeen)
 		case ByAdded:
 			t = a.Added.Compare(b.Added)
-		case ByObservations:
-			t = cmp.Compare(a.Observations, b.Observations)
+		case ByHits:
+			t = cmp.Compare(a.Hits, b.Hits)
 		}
 
 		// If values are equal, sort by IP.

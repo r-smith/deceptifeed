@@ -83,7 +83,7 @@ func (t Records) ConvertToSightings() []stix.Object {
 		}
 		pattern := fmt.Sprintf("[%s:value = '%s']", addrType, entry.IP)
 
-		count := min(entry.Observations, maxCount)
+		count := min(entry.Hits, maxCount)
 
 		// Generate a deterministic identifier using the IP address represented
 		// as a STIX IP pattern and structured as a JSON string. Example:
