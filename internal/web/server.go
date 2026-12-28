@@ -104,6 +104,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("POST /config/notification/{id}/delete", enforcePrivateIP(s.requireLogin(s.handleDeleteNotification)))
 	mux.HandleFunc("GET /config/notification/new", enforcePrivateIP(s.requireLogin(s.handleNewNotification)))
 	mux.HandleFunc("POST /config/notification/new", enforcePrivateIP(s.requireLogin(s.handleNewNotificationSubmit)))
+	mux.HandleFunc("POST /config/notification/test", enforcePrivateIP(s.requireLogin(s.handleTestNotification)))
 	mux.HandleFunc("GET /live", enforcePrivateIP(s.requireLogin(handleLiveIndex)))
 	mux.HandleFunc("GET /live-ws", s.requireLogin(websocket.Server{Handler: s.handleWebSocket, Handshake: checkOrigin}.ServeHTTP))
 	mux.HandleFunc("GET /webfeed", enforcePrivateIP(s.requireLogin(disableCache(s.handleHTML))))

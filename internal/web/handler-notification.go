@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/notify"
 )
 
 // notificationPage holds the data for the notification settings template. The
@@ -22,6 +23,7 @@ type notificationPage struct {
 
 	// URL is where the form is submitted.
 	URL   string
+	ID    string
 	IsNew bool
 
 	Enabled  bool
@@ -135,19 +137,7 @@ func (s *webServer) handleDeleteNotification(w http.ResponseWriter, r *http.Requ
 // saveNotification saves the submitted form to the notification returned by
 // find. It returns to the Config page, or shows the form again with an error.
 func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, find func(*config.Config) (*config.Notification, error)) {
-	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
-	p := notificationPage{
-		Enabled:     r.PostFormValue("enabled") != "",
-		Name:        text("name"),
-		From:        text("from"),
-		To:          text("to"),
-		Server:      text("server"),
-		Port:        text("port"),
-		Security:    text("security"),
-		Username:    text("username"),
-		Password:    r.PostFormValue("password"),
-		NewPassword: r.PostFormValue("newPassword") != "",
-	}
+	p := readNotificationForm(r)
 
 	err := s.changeConfig(func(cfg *config.Config) error {
 		n, err := find(cfg)
@@ -171,6 +161,51 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 		return
 	}
 	http.Redirect(w, r, "/config", http.StatusSeeOther)
+}
+
+// handleTestNotification sends a test email using the submitted form, without
+// saving it. The response is a message to show on the page.
+func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Request) {
+	n := config.Notification{Type: config.NotificationEmail}
+	if id := r.URL.Query().Get("id"); id != "" {
+		saved, err := findNotification(s.cfg.Load(), id)
+		if err != nil {
+			http.Error(w, "This notification was deleted.", http.StatusNotFound)
+			return
+		}
+		n = *saved
+	}
+
+	p := readNotificationForm(r)
+	p.HasPassword = n.Password.IsSet()
+	if err := parseNotification(&p, &n); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	body := fmt.Sprintf("This is a test of the %q notification from Deceptifeed on %s.\n\nIf you received this, it's working.\n", n.Name, config.Hostname)
+	if err := notify.SendEmail(n, "Deceptifeed test email", body); err != nil {
+		http.Error(w, fmt.Sprintf("The email couldn't be sent: %v", err), http.StatusBadGateway)
+		return
+	}
+	fmt.Fprint(w, "The test email was sent.")
+}
+
+// readNotificationForm returns the submitted form.
+func readNotificationForm(r *http.Request) notificationPage {
+	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
+	return notificationPage{
+		Enabled:     r.PostFormValue("enabled") != "",
+		Name:        text("name"),
+		From:        text("from"),
+		To:          text("to"),
+		Server:      text("server"),
+		Port:        text("port"),
+		Security:    text("security"),
+		Username:    text("username"),
+		Password:    r.PostFormValue("password"),
+		NewPassword: r.PostFormValue("newPassword") != "",
+	}
 }
 
 // parseNotification updates a notification with the submitted form.
@@ -244,8 +279,9 @@ func isServerName(value string) bool {
 // form.
 func showNotification(w http.ResponseWriter, r *http.Request, p notificationPage, formErr error) {
 	p.NavData = "config"
-	p.URL = "/config/notification/" + r.PathValue("id")
-	if r.PathValue("id") == "" {
+	p.ID = r.PathValue("id")
+	p.URL = "/config/notification/" + p.ID
+	if p.ID == "" {
 		p.URL = "/config/notification/new?type=email"
 		p.IsNew = true
 	}

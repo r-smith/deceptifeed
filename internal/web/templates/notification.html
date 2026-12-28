@@ -64,6 +64,15 @@
         </div>
       </section>
 
+      <section>
+        <h3>Test</h3>
+        <div>
+          <button id="test" type="button">Send test email</button>
+          <p class="form-hint">Uses the settings on this page, even if they aren't saved yet.</p>
+          <p id="test-result" role="status" hidden></p>
+        </div>
+      </section>
+
       <div class="form-actions">
         <button type="submit" class="primary">Save</button>
         <a class="button" href="/config">Cancel</a>
@@ -94,6 +103,33 @@
     }
     form.addEventListener('input', updateWarning);
     updateWarning();
+
+    // Send a test email and show the result.
+    const testButton = document.getElementById('test');
+    const testResult = document.getElementById('test-result');
+    function showResult(message, className) {
+      testResult.textContent = message;
+      testResult.className = className;
+      testResult.hidden = false;
+    }
+    testButton.addEventListener('click', async () => {
+      if (!form.reportValidity()) {
+        return;
+      }
+      testButton.disabled = true;
+      showResult('Sending...', 'dim');
+      try {
+        const response = await fetch('/config/notification/test?id={{ .ID }}', { method: 'POST', body: new URLSearchParams(new FormData(form)) });
+        if (response.redirected) {
+          showResult('You were logged out. Log in again to send a test email.', 'form-error');
+        } else {
+          showResult(await response.text(), response.ok ? 'created' : 'form-error');
+        }
+      } catch {
+        showResult("Couldn't reach Deceptifeed.", 'form-error');
+      }
+      testButton.disabled = false;
+    });
 
     // Confirm before deleting the notification.
     document.querySelector('.delete')?.addEventListener('click', (event) => {
