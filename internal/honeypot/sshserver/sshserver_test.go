@@ -111,6 +111,47 @@ func TestStartAndStop(t *testing.T) {
 	connect(t, srv)
 }
 
+// TestLoginAlert verifies that a login can cause an alert, even if the honeypot
+// doesn't log it or report it to the threatfeed.
+func TestLoginAlert(t *testing.T) {
+	srv, _ := newTestServer(t)
+	srv.LogInteractions = false
+
+	dir := t.TempDir()
+	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
+	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+	settings.Reporting.Alerts.Rules = []config.AlertRule{{
+		ID:           "test",
+		Type:         config.AlertSSHLogin,
+		Enabled:      true,
+		QuietMinutes: 60,
+		Usernames:    []string{"root"},
+		Passwords:    []string{"hunter*"},
+	}}
+	feed := threatfeed.NewDB(settings)
+	reports := feed.Start(nil)
+
+	honeypot, err := Start(srv, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer honeypot.Close()
+	go ssh.NewClientConn(connect(t, srv), "", &ssh.ClientConfig{
+		User:            "root",
+		Auth:            []ssh.AuthMethod{ssh.Password("hunter2")},
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+	})
+
+	deadline := time.Now().Add(5 * time.Second)
+	for len(reports.Alerts()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	alerts := reports.Alerts()
+	if len(alerts) != 1 || alerts[0].Data["username"] != "root" || alerts[0].Data["port"] != srv.Port {
+		t.Errorf("got alerts %+v, want one for root on port %d", alerts, srv.Port)
+	}
+}
+
 func TestStartErrors(t *testing.T) {
 	feed := threatfeed.NewDB(config.ThreatFeed{})
 

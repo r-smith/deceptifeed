@@ -8,7 +8,12 @@
   <h3 style="margin-bottom: 10px;">{{ html .DisplayName }}</h3>
   <table width="auto" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
     <tr><td style="padding: 1.25px 0;">IP address: {{ .IP }}</td></tr>
+    {{- if .IsSSHLogin }}
+    <tr><td style="padding: 1.25px 0;">Username: {{ html .Data.username }}</td></tr>
+    <tr><td style="padding: 1.25px 0;">Honeypot: SSH on port {{ .Data.port }}</td></tr>
+    {{- else }}
     <tr><td style="padding: 1.25px 0;">Interactions: {{ .Data.hits }} hits in {{ .Duration }}</td></tr>
+    {{- end }}
     <tr><td style="padding: 1.25px 0;">Detected: {{ .Timestamp.Format "January 2, 2006 at 3:04 PM" }}</td></tr>
   </table>
 </div>

@@ -1,7 +1,12 @@
 {{ .DisplayName }}
 
 IP address: {{ .IP }}
+{{- if .IsSSHLogin }}
+Username: {{ .Data.username }}
+Honeypot: SSH on port {{ .Data.port }}
+{{- else }}
 Interactions: {{ .Data.hits }} hits in {{ .Duration }}
+{{- end }}
 Detected: {{ .Timestamp.Format "January 2, 2006 at 3:04 PM" }}
 
 Sent by Deceptifeed on {{ .Hostname }}

@@ -118,6 +118,13 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 		if srv.ReportInteractions {
 			reported = feed.Update(evt.SourceIP)
 		}
+		feed.CheckAlerts(threatfeed.SSHLogin{
+			IP:          evt.SourceIP,
+			Port:        evt.ServerPort,
+			Username:    conn.User(),
+			Password:    string(password),
+			HasPassword: true,
+		})
 		if srv.LogInteractions {
 			d := slog.Group("event_details",
 				slog.String("username", conn.User()),
@@ -143,6 +150,11 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 		if srv.ReportInteractions {
 			reported = feed.Update(evt.SourceIP)
 		}
+		feed.CheckAlerts(threatfeed.SSHLogin{
+			IP:       evt.SourceIP,
+			Port:     evt.ServerPort,
+			Username: conn.User(),
+		})
 		if srv.LogInteractions {
 			d := slog.Group("event_details",
 				slog.String("username", conn.User()),

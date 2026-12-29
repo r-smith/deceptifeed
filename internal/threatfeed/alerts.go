@@ -22,6 +22,7 @@ type alertCategory int
 const (
 	alertUnknown = iota
 	alertExcessiveHits
+	alertSSHLogin
 )
 
 // Alert represents a notable security event detected by the threatfeed.
@@ -45,6 +46,10 @@ func (a Alert) Title() string {
 	return fmt.Sprintf("%s from %s", a.DisplayName(), a.IP)
 }
 
+// IsSSHLogin returns whether the alert is for an SSH login. It's used by the
+// templates.
+func (a Alert) IsSSHLogin() bool { return a.Category == alertSSHLogin }
+
 // Duration returns how long the activity lasted, in minutes.
 func (a Alert) Duration() string {
 	s, _ := a.Data["duration"].(string)
@@ -60,20 +65,25 @@ func (a Alert) Duration() string {
 	return fmt.Sprintf("%d minutes", minutes)
 }
 
-// newExcessiveHitsAlert returns an alert for an IP that reached the given
-// number of hits over the elapsed time.
-func newExcessiveHitsAlert(rule *config.AlertRule, ip netip.Addr, hits int, elapsed time.Duration) Alert {
+// newAlert returns an alert for an IP that was caused by the given rule.
+func newAlert(rule *config.AlertRule, category alertCategory, ip netip.Addr, data map[string]any) Alert {
 	return Alert{
 		Timestamp: time.Now(),
 		IP:        ip,
-		Category:  alertExcessiveHits,
+		Category:  category,
 		RuleID:    rule.ID,
 		Name:      rule.Name,
-		Data: map[string]any{
-			"hits":     hits,
-			"duration": elapsed.Round(time.Second).String(),
-		},
+		Data:      data,
 	}
+}
+
+// newExcessiveHitsAlert returns an alert for an IP that reached the given
+// number of hits over the elapsed time.
+func newExcessiveHitsAlert(rule *config.AlertRule, ip netip.Addr, hits int, elapsed time.Duration) Alert {
+	return newAlert(rule, alertExcessiveHits, ip, map[string]any{
+		"hits":     hits,
+		"duration": elapsed.Round(time.Second).String(),
+	})
 }
 
 // session counts the hits from an IP for an alert rule.

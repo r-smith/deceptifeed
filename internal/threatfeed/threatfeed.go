@@ -82,6 +82,9 @@ type DB struct {
 	// alertQueue holds new alerts waiting to be recorded by the reporter.
 	alertQueue chan Alert
 
+	// eventQueue holds honeypot activity waiting to be checked for alerts.
+	eventQueue chan Event
+
 	// hourlyHits tracks the total interactions across all IPs in the past hour
 	// (resets via hourly ticker in reports.go).
 	hourlyHits int
@@ -96,6 +99,7 @@ func NewDB(settings config.ThreatFeed) *DB {
 	tdb := &DB{
 		entries:    make(map[netip.Addr]*threat),
 		alertQueue: make(chan Alert, alertQueueSize),
+		eventQueue: make(chan Event, eventQueueSize),
 	}
 	tdb.settings.Store(&settings)
 	if !settings.Enabled {
@@ -142,6 +146,7 @@ func (tdb *DB) Start(notifier *notify.Notifier) *Reporter {
 	go rpt.startDaily()
 	go rpt.startWeekly()
 	go rpt.startAlerts()
+	go tdb.startEvents()
 
 	return rpt
 }

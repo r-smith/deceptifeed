@@ -57,6 +57,14 @@ func TestSaveKeepsSettings(t *testing.T) {
           <minutes>5</minutes>
           <quietMinutes>60</quietMinutes>
         </alert>
+        <alert id="jkl" type="ssh-login">
+          <name>SSH admin login</name>
+          <enabled>true</enabled>
+          <quietMinutes>60</quietMinutes>
+          <username>root</username>
+          <username>admin*</username>
+          <password> spaces </password>
+        </alert>
       </alerts>
       <token>rss-token</token>
     </reporting>

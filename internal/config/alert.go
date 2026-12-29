@@ -9,10 +9,12 @@ import (
 // AlertType is the kind of activity that causes an alert.
 type AlertType string
 
-// AlertExcessiveHits is for a high number of hits from one IP.
-const AlertExcessiveHits AlertType = "excessive-hits"
+const (
+	AlertExcessiveHits AlertType = "excessive-hits" // A high number of hits from one IP.
+	AlertSSHLogin      AlertType = "ssh-login"      // An attempt to log in to an SSH honeypot.
+)
 
-// These are the highest values allowed for AlertExcessiveHits.
+// These are the highest values allowed.
 const (
 	MaxAlertHits    = 1_000_000
 	MaxAlertMinutes = 1440 // 24 hours.
@@ -37,12 +39,20 @@ type AlertRule struct {
 	// Notify has the IDs of the notifications to send the alert to.
 	Notify []string `xml:"notify,omitempty"`
 
-	// These are used by AlertExcessiveHits. An alert is created when an IP
-	// reaches this many hits within this many minutes. The IP must then be quiet
-	// for QuietMinutes before it can cause the alert again.
-	Hits         int `xml:"hits,omitempty"`
-	Minutes      int `xml:"minutes,omitempty"`
+	// QuietMinutes is how long an IP must be quiet after an alert before it can
+	// cause the same one again.
 	QuietMinutes int `xml:"quietMinutes,omitempty"`
+
+	// These are used by AlertExcessiveHits. An alert is created when an IP
+	// reaches this many hits within this many minutes.
+	Hits    int `xml:"hits,omitempty"`
+	Minutes int `xml:"minutes,omitempty"`
+
+	// These are used by AlertSSHLogin. An alert is created when a login matches
+	// both. In each value, "*" matches any text. Anything matches if there are no
+	// values.
+	Usernames []string `xml:"username,omitempty"`
+	Passwords []string `xml:"password,omitempty"`
 }
 
 // defaultAlertRules returns the rules to use if the configuration file doesn't
@@ -73,15 +83,18 @@ func validateAlertRules(rules []AlertRule) error {
 		}
 		seenIDs[rule.ID] = true
 
-		if rule.Type != AlertExcessiveHits {
+		switch rule.Type {
+		case AlertExcessiveHits:
+			if rule.Hits < 1 || rule.Hits > MaxAlertHits {
+				errs = append(errs, fmt.Errorf("invalid <hits> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Hits, MaxAlertHits))
+			}
+			if rule.Minutes < 1 || rule.Minutes > MaxAlertMinutes {
+				errs = append(errs, fmt.Errorf("invalid <minutes> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Minutes, MaxAlertMinutes))
+			}
+		case AlertSSHLogin:
+		default:
 			errs = append(errs, fmt.Errorf("invalid type for alert #%d: '%s'", i+1, rule.Type))
 			continue
-		}
-		if rule.Hits < 1 || rule.Hits > MaxAlertHits {
-			errs = append(errs, fmt.Errorf("invalid <hits> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Hits, MaxAlertHits))
-		}
-		if rule.Minutes < 1 || rule.Minutes > MaxAlertMinutes {
-			errs = append(errs, fmt.Errorf("invalid <minutes> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Minutes, MaxAlertMinutes))
 		}
 		if rule.QuietMinutes < 1 || rule.QuietMinutes > MaxAlertMinutes {
 			errs = append(errs, fmt.Errorf("invalid <quietMinutes> for alert #%d: %d; use a number between 1 and %d", i+1, rule.QuietMinutes, MaxAlertMinutes))

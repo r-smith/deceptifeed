@@ -1,0 +1,130 @@
+package threatfeed
+
+import (
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+)
+
+func TestMatchesPattern(t *testing.T) {
+	tests := []struct {
+		pattern string
+		value   string
+		want    bool
+	}{
+		{"admin", "admin", true},
+		{"admin", "ADMIN", true},
+		{"Admin", "admin", true},
+		{"admin", "admin2", false},
+		{"admin", "", false},
+		{"", "", true},
+		{"", "admin", false},
+		{"*", "", true},
+		{"*", "anything", true},
+		{"admin*", "administrator", true},
+		{"admin*", "sysadmin", false},
+		{"*admin", "sysadmin", true},
+		{"*admin*", "sysadmin2", true},
+		{"/wp-*/*.php", "/wp-content/a/b.php", true},
+		{"/wp-*/*.php", "/wp-content.php", false},
+		{"ab*ba", "aba", false},
+		{"a*b*c", "a-c-b", false},
+		{"a**c", "abc", true},
+		{"[a-z]?", "b1", false},
+	}
+	for _, tt := range tests {
+		if got := matchesPattern(tt.pattern, tt.value); got != tt.want {
+			t.Errorf("matchesPattern(%q, %q) = %t, want %t", tt.pattern, tt.value, got, tt.want)
+		}
+	}
+}
+
+// TestSSHLoginAlerts verifies which logins cause an alert.
+func TestSSHLoginAlerts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		excludePath := filepath.Join(t.TempDir(), "exclude.txt")
+		if err := os.WriteFile(excludePath, []byte("203.0.113.5"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		settings := config.ThreatFeed{Enabled: true, ExcludeListPath: excludePath}
+		settings.Reporting.Alerts.Rules = []config.AlertRule{
+			{ID: "admin", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 60, Usernames: []string{"root", "admin*"}},
+			{ID: "password", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 5, Passwords: []string{"planted"}},
+			{ID: "both", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 5, Usernames: []string{"backup"}, Passwords: []string{"*"}},
+			{ID: "off", Type: config.AlertSSHLogin, QuietMinutes: 5},
+			{ID: "hits", Type: config.AlertExcessiveHits, Enabled: true, Hits: 1, Minutes: 5, QuietMinutes: 5},
+		}
+		tdb := NewDB(settings)
+		lastMatch := make(map[alertKey]time.Time)
+
+		// check compares the rules that a login caused an alert for.
+		check := func(name string, login SSHLogin, want ...string) {
+			t.Helper()
+			tdb.checkEvent(login, lastMatch)
+			var got []string
+			for len(tdb.alertQueue) > 0 {
+				got = append(got, (<-tdb.alertQueue).RuleID)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: got alerts %v, want %v", name, got, want)
+			}
+		}
+
+		public, private := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("192.168.1.10")
+		admin := SSHLogin{IP: public, Username: "administrator", Password: "test", HasPassword: true}
+		check("username", admin, "admin")
+		check("same IP again", admin)
+		check("other username", SSHLogin{IP: public, Username: "guest", Password: "test", HasPassword: true})
+		check("password", SSHLogin{IP: public, Username: "guest", Password: "Planted", HasPassword: true}, "password")
+		check("username and password", SSHLogin{IP: public, Username: "root", Password: "planted", HasPassword: true})
+		check("private IP", SSHLogin{IP: private, Username: "root", Password: "planted", HasPassword: true}, "admin", "password")
+		check("excluded IP", SSHLogin{IP: netip.MustParseAddr("203.0.113.5"), Username: "root"})
+
+		// Logins with a key don't have a password.
+		check("key", SSHLogin{IP: private, Username: "backup"})
+		check("blank password", SSHLogin{IP: private, Username: "backup", HasPassword: true}, "both")
+
+		// The quiet time starts over with each match.
+		for range 3 {
+			time.Sleep(50 * time.Minute)
+			check("not quiet for long enough", admin)
+		}
+		time.Sleep(61 * time.Minute)
+		check("quiet for long enough", admin, "admin")
+	})
+}
+
+// TestSSHLoginAlert verifies what's included in an alert, and that it's safe to
+// show.
+func TestSSHLoginAlert(t *testing.T) {
+	login := SSHLogin{
+		IP:          netip.MustParseAddr("203.0.113.1"),
+		Port:        2222,
+		Username:    "a<b>\x1b\n" + strings.Repeat("x", 500),
+		Password:    "secret",
+		HasPassword: true,
+	}
+	msg, err := newAlertMessage(login.alert(&config.AlertRule{Name: "Test"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"text": msg.Text, "HTML": msg.HTML} {
+		username := "a<b>\ufffd\ufffdxx"
+		if name == "HTML" {
+			username = "a&lt;b&gt;\ufffd\ufffdxx"
+		}
+		if !strings.Contains(text, "Username: "+username) || !strings.Contains(text, "x…") || !strings.Contains(text, "2222") {
+			t.Errorf("the %s is wrong: %s", name, text)
+		}
+		if strings.Contains(text, "secret") || strings.Contains(text, "hits") {
+			t.Errorf("the %s has something it shouldn't: %s", name, text)
+		}
+	}
+}
