@@ -3,6 +3,8 @@ package notify
 import (
 	"errors"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -91,8 +93,8 @@ func TestStopRetrying(t *testing.T) {
 		n.Send([]string{"abc"}, Message{})
 		time.Sleep(7 * 24 * time.Hour)
 		synctest.Wait()
-		if want := len(retryDelays) + 1; attempts != want {
-			t.Errorf("got %d attempts, want %d", attempts, want)
+		if attempts != 26 { // Mostly once an hour.
+			t.Errorf("got %d attempts, want 26", attempts)
 		}
 
 		attempts = 0
@@ -103,6 +105,88 @@ func TestStopRetrying(t *testing.T) {
 		synctest.Wait()
 		if attempts != 1 {
 			t.Errorf("got %d attempts after turning it off, want 1", attempts)
+		}
+	})
+}
+
+// TestQueue verifies that messages to the same notification are sent one at a
+// time and in order, and that they're all sent when a mail server is back.
+func TestQueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var isDown, isSending atomic.Bool
+		isDown.Store(true)
+		var attempts atomic.Int32
+		var sent []string
+		n := New([]config.Notification{{ID: "abc", Enabled: true}})
+		n.send = func(_ config.Notification, msg Message) error {
+			attempts.Add(1)
+			if isSending.Swap(true) {
+				t.Error("two messages were sent at the same time")
+			}
+			time.Sleep(time.Second)
+			isSending.Store(false)
+			if isDown.Load() {
+				return errors.New("test error")
+			}
+			sent = append(sent, msg.Subject)
+			return nil
+		}
+
+		// The first message is old enough to be skipped by the time the server is
+		// back.
+		n.Send([]string{"abc"}, Message{Subject: "old"})
+		time.Sleep(20 * time.Hour)
+		synctest.Wait()
+		attempts.Store(0)
+		n.Send([]string{"abc"}, Message{Subject: "one"})
+		n.Send([]string{"abc"}, Message{Subject: "two"})
+		n.Send([]string{"abc"}, Message{Subject: "three"})
+		time.Sleep(5 * time.Hour)
+		synctest.Wait()
+		if got := attempts.Load(); got != 5 {
+			t.Errorf("got %d attempts in 5 hours, want 5", got)
+		}
+
+		isDown.Store(false)
+		time.Sleep(2 * time.Hour)
+		synctest.Wait()
+		if want := []string{"one", "two", "three"}; !slices.Equal(sent, want) {
+			t.Errorf("sent %v, want %v", sent, want)
+		}
+	})
+}
+
+// TestTooManyWaiting verifies the limit for the number of waiting messages, and
+// that it's separate for each notification.
+func TestTooManyWaiting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		sent := make(map[string]int)
+		n := New([]config.Notification{{ID: "slow", Enabled: true}, {ID: "other", Enabled: true}})
+		n.send = func(notification config.Notification, _ Message) error {
+			time.Sleep(time.Second)
+			mu.Lock()
+			defer mu.Unlock()
+			sent[notification.ID]++
+			return nil
+		}
+
+		for range maxWaiting + 50 {
+			n.Send([]string{"slow"}, Message{})
+		}
+		n.Send([]string{"other"}, Message{})
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if sent["slow"] != maxWaiting || sent["other"] != 1 {
+			t.Errorf("got %v, want %d for slow and 1 for other", sent, maxWaiting)
+		}
+
+		// More can be sent after that.
+		n.Send([]string{"slow"}, Message{})
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if sent["slow"] != maxWaiting+1 {
+			t.Errorf("got %d messages, want %d", sent["slow"], maxWaiting+1)
 		}
 	})
 }
