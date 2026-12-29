@@ -21,7 +21,10 @@ func TestReportPages(t *testing.T) {
     {"timestamp": "2026-12-26T09:00:00Z", "hits": 22, "most_hits": [{"ip": "203.0.113.2", "count": 8}]}
   ],
   "hourly_history": [{"timestamp": "2026-12-26T11:00:00Z", "hits": 5}],
-  "alerts": [{"timestamp": "2026-12-26T10:00:00Z", "ip": "203.0.113.3", "category": 1, "data": {"hits": 1000, "duration": "7m30s"}}]
+  "alerts": [
+    {"timestamp": "2026-12-26T10:00:00Z", "ip": "203.0.113.3", "category": 1, "data": {"hits": 1000, "duration": "7m30s"}},
+    {"timestamp": "2026-12-26T10:05:00Z", "ip": "203.0.113.4", "category": 1, "rule_id": "abc", "name": "Scans & <probes>", "data": {"hits": 50, "duration": "1m"}}
+  ]
 }`
 	cfg := &config.Config{FilePath: filepath.Join(t.TempDir(), "config.xml")}
 	cfg.ThreatFeed.Enabled = true
@@ -55,6 +58,8 @@ func TestReportPages(t *testing.T) {
 		{"/reports/hourly.xml", http.StatusOK, `/reports/hourly?time=20261226T1100Z"`},
 		{"/reports/alerts.xml", http.StatusOK, `/reports/alerts?ip=203.0.113.3&amp;time=20261226T1000Z"`},
 		{"/reports/alerts.xml", http.StatusOK, "hits in 8 minutes"},
+		{"/reports/alerts.xml", http.StatusOK, "<title>High activity from 203.0.113.3</title>"},
+		{"/reports/alerts.xml", http.StatusOK, "<title>Scans &amp; &lt;probes&gt; from 203.0.113.4</title>"},
 		{"/reports/none", http.StatusNotFound, ""},
 		{"/reports/weekly/20261225T0900Z", http.StatusNotFound, ""},
 	}

@@ -1,6 +1,7 @@
 package threatfeed
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"time"
@@ -23,22 +24,20 @@ const (
 	alertExcessiveHits
 )
 
-func (a alertCategory) String() string {
-	switch a {
-	case alertExcessiveHits:
-		return "excessive hits"
-	default:
-		return "unknown alert"
-	}
-}
-
 // Alert represents a notable security event detected by the threatfeed.
 type Alert struct {
 	Timestamp time.Time      `json:"timestamp"`
 	IP        netip.Addr     `json:"ip"`
 	Category  alertCategory  `json:"category"`
 	RuleID    string         `json:"rule_id,omitempty"`
+	Name      string         `json:"name,omitempty"`
 	Data      map[string]any `json:"data"`
+}
+
+// Title returns the name of the alert. Alerts from version 0.80.0 and earlier
+// don't have a name.
+func (a Alert) Title() string {
+	return cmp.Or(a.Name, "High activity")
 }
 
 // Duration returns how long the activity lasted, in minutes.
@@ -58,12 +57,13 @@ func (a Alert) Duration() string {
 
 // newExcessiveHitsAlert returns an alert for an IP that reached the given
 // number of hits over the elapsed time.
-func newExcessiveHitsAlert(ruleID string, ip netip.Addr, hits int, elapsed time.Duration) Alert {
+func newExcessiveHitsAlert(rule *config.AlertRule, ip netip.Addr, hits int, elapsed time.Duration) Alert {
 	return Alert{
 		Timestamp: time.Now(),
 		IP:        ip,
 		Category:  alertExcessiveHits,
-		RuleID:    ruleID,
+		RuleID:    rule.ID,
+		Name:      rule.Name,
 		Data: map[string]any{
 			"hits":     hits,
 			"duration": elapsed.Round(time.Second).String(),
@@ -116,7 +116,7 @@ func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time, rules []co
 		s.hits++
 		if s.hits >= rule.Hits && !s.alerted {
 			s.alerted = true
-			tdb.queueAlert(newExcessiveHitsAlert(rule.ID, ip, s.hits, now.Sub(s.start)))
+			tdb.queueAlert(newExcessiveHitsAlert(rule, ip, s.hits, now.Sub(s.start)))
 		}
 	}
 }

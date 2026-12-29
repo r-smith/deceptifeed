@@ -24,7 +24,7 @@ func TestAlertDuration(t *testing.T) {
 		{time.Hour, "60 minutes"},
 	}
 	for _, tt := range tests {
-		alert := newExcessiveHitsAlert("test", netip.MustParseAddr("203.0.113.1"), 1000, tt.elapsed)
+		alert := newExcessiveHitsAlert(&config.AlertRule{}, netip.MustParseAddr("203.0.113.1"), 1000, tt.elapsed)
 		if got := alert.Duration(); got != tt.want {
 			t.Errorf("%v: got %q, want %q", tt.elapsed, got, tt.want)
 		}
