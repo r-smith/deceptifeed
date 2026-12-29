@@ -6,7 +6,7 @@
   <title>Deceptifeed {{ if .Interval.IsWeekly }}Weekly{{ else if .Interval.IsDaily }}Daily{{ else }}Hourly{{ end }}</title>
   <subtitle>{{- if .Interval.IsWeekly }}Weekly{{ else if .Interval.IsDaily }}Daily{{ else }}Hourly{{ end }} threat reports based on honeypot activity</subtitle>
   <updated>{{ .Updated.UTC.Format "2006-01-02T15:04:05Z" }}</updated>
-  <generator uri="https://www.deceptifeed.com">Deceptifeed</generator>
+  <generator uri="https://deceptifeed.com">Deceptifeed</generator>
   <author>
     <name>Deceptifeed</name>
   </author>
