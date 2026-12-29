@@ -30,6 +30,7 @@ type Reporting struct {
 	HistoryPath string         `xml:"historyPath,omitempty"`
 	Daily       dailySchedule  `xml:"daily"`
 	Weekly      weeklySchedule `xml:"weekly"`
+	Alerts      Alerts         `xml:"alerts"`
 
 	// Access defines who can read the Atom reports.
 	Access

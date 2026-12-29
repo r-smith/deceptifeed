@@ -100,6 +100,11 @@ func Read(filename string) (*Config, error) {
 		return nil, err
 	}
 
+	// Files from version 0.80.0 and earlier don't have alert settings.
+	if alerts := &cfg.ThreatFeed.Reporting.Alerts; alerts.XMLName.Local == "" {
+		alerts.Rules = defaultAlertRules()
+	}
+
 	cfg.decryptSecrets()
 	return &cfg, nil
 }
@@ -183,6 +188,9 @@ func (c *Config) Prepare() error {
 		errs = append(errs, fmt.Errorf("invalid <weekly> schedule: %w", err))
 	}
 
+	if err := validateAlertRules(c.ThreatFeed.Reporting.Alerts.Rules); err != nil {
+		errs = append(errs, err)
+	}
 	if err := validateNotifications(c.Notifications); err != nil {
 		errs = append(errs, err)
 	}

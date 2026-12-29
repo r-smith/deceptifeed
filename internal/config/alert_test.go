@@ -1,0 +1,72 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// TestLoadAlerts verifies that the default alert is only used if the config
+// file doesn't have any alert settings.
+func TestLoadAlerts(t *testing.T) {
+	custom := AlertRule{ID: "abc", Type: AlertExcessiveHits, Name: "Test", Enabled: true, Hits: 50, Minutes: 5, QuietMinutes: 60}
+	tests := []struct {
+		name   string
+		alerts string
+		want   []AlertRule
+	}{
+		{"no settings", "", defaultAlertRules()},
+		{"no alerts", "<alerts></alerts>", nil},
+		{"one alert", `<alerts><alert id="abc" type="excessive-hits"><name>Test</name><enabled>true</enabled><hits>50</hits><minutes>5</minutes><quietMinutes>60</quietMinutes></alert></alerts>`, []AlertRule{custom}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.xml")
+			text := "<config><threatFeed><port>9000</port><reporting>" + tt.alerts + "</reporting></threatFeed></config>"
+			if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			// The alerts are the same after saving.
+			for range 2 {
+				cfg, err := Load(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := cfg.ThreatFeed.Reporting.Alerts.Rules; !slices.Equal(got, tt.want) {
+					t.Errorf("got %+v, want %+v", got, tt.want)
+				}
+				saveTestFile(t, path)
+			}
+		})
+	}
+}
+
+func TestValidateAlertRules(t *testing.T) {
+	valid := defaultAlertRules()[0]
+	tests := []struct {
+		name   string
+		change func(*AlertRule)
+		ok     bool
+	}{
+		{"valid", func(r *AlertRule) {}, true},
+		{"no id", func(r *AlertRule) { r.ID = "" }, false},
+		{"duplicate id", func(r *AlertRule) { r.ID = "other" }, false},
+		{"unknown type", func(r *AlertRule) { r.Type = "test" }, false},
+		{"no hits", func(r *AlertRule) { r.Hits = 0 }, false},
+		{"too many hits", func(r *AlertRule) { r.Hits = MaxAlertHits + 1 }, false},
+		{"no minutes", func(r *AlertRule) { r.Minutes = 0 }, false},
+		{"too many minutes", func(r *AlertRule) { r.Minutes = MaxAlertMinutes + 1 }, false},
+		{"no quiet minutes", func(r *AlertRule) { r.QuietMinutes = 0 }, false},
+		{"too many quiet minutes", func(r *AlertRule) { r.QuietMinutes = MaxAlertMinutes + 1 }, false},
+	}
+	for _, tt := range tests {
+		other, rule := valid, valid
+		other.ID = "other"
+		tt.change(&rule)
+		if err := validateAlertRules([]AlertRule{other, rule}); (err == nil) != tt.ok {
+			t.Errorf("%s: got error %v", tt.name, err)
+		}
+	}
+}

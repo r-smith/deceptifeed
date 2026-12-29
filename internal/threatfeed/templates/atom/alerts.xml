@@ -12,11 +12,11 @@
   </author>
   {{ range .Records }}
   <entry>
-    <id>tag:deceptifeed.com,2025:{{ $.ID }}:alert:{{ .Timestamp.UTC.Format "20060102T1504Z" }}:{{ .IP }}</id>
+    <id>tag:deceptifeed.com,2025:{{ $.ID }}:alert:{{ .Timestamp.UTC.Format "20060102T1504Z" }}:{{ .IP }}{{ with .RuleID }}:{{ urlquery . }}{{ end }}</id>
     <updated>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</updated>
     <published>{{ .Timestamp.UTC.Format "2006-01-02T15:04:05Z" }}</published>
     {{- /* Some feed readers need a different link for each entry. */}}
-    <link href="{{ $.Link }}/reports/{{ $.Page }}?ip={{ .IP }}&amp;time={{ .Timestamp.UTC.Format "20060102T1504Z" }}" />
+    <link href="{{ $.Link }}/reports/{{ $.Page }}?ip={{ .IP }}&amp;time={{ .Timestamp.UTC.Format "20060102T1504Z" }}{{ with .RuleID }}&amp;alert={{ urlquery . }}{{ end }}" />
     <title>Alert: {{ .Category }} from {{ .IP }}</title>
     <content type="html">
     <![CDATA[

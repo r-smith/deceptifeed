@@ -47,6 +47,15 @@ func TestSaveKeepsSettings(t *testing.T) {
       <historyPath>reports.json</historyPath>
       <daily><time>8:30</time><notify>abc</notify></daily>
       <weekly><time>7:15</time><day>friday</day><notify>abc</notify><notify>def</notify></weekly>
+      <alerts>
+        <alert id="ghi" type="excessive-hits">
+          <name>Busy IPs</name>
+          <enabled>true</enabled>
+          <hits>50</hits>
+          <minutes>5</minutes>
+          <quietMinutes>60</quietMinutes>
+        </alert>
+      </alerts>
       <token>rss-token</token>
     </reporting>
     <allowedIP>192.168.1.0/24</allowedIP>

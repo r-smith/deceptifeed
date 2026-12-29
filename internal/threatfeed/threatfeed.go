@@ -41,15 +41,9 @@ type threat struct {
 	// day (resets via daily timer in reports.go).
 	dailyHits int
 
-	// sessionStart is when the current session of counting hits for alerts
-	// began.
-	sessionStart time.Time
-
-	// sessionHits is the number of detections within the current session.
-	sessionHits int
-
-	// alerted indicates an alert was sent for the IP's current activity.
-	alerted bool
+	// sessions counts recent detections for alerts. There's one for each alert
+	// rule.
+	sessions []session
 }
 
 // DB provides a thread-safe container for managing records in the threatfeed
@@ -197,52 +191,23 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 	tdb.Lock()
 	defer tdb.Unlock()
 
-	if t, ok := tdb.entries[ip]; ok {
-		// Update existing entry.
-		tdb.checkActivity(t, ip, now)
-		t.lastSeen = now
-		if t.hits < maxHits {
-			t.hits++
-			t.dailyHits++
-			t.weeklyHits++
-		}
-	} else {
+	t, ok := tdb.entries[ip]
+	if !ok {
 		// Create a new entry.
-		tdb.entries[ip] = &threat{
-			added:        now,
-			lastSeen:     now,
-			hits:         1,
-			weeklyHits:   1,
-			dailyHits:    1,
-			sessionStart: now,
-			sessionHits:  1,
-		}
+		t = &threat{added: now, lastSeen: now}
+		tdb.entries[ip] = t
+	}
+	tdb.checkActivity(t, ip, now, settings.Reporting.Alerts.Rules)
+	t.lastSeen = now
+	if t.hits < maxHits {
+		t.hits++
+		t.dailyHits++
+		t.weeklyHits++
 	}
 
 	tdb.hourlyHits++
 	tdb.hasChanged.Store(true)
 	return true
-}
-
-// checkActivity counts a new hit and queues an alert if the IP has reached
-// the limit for excessive hits. It must be called before lastSeen is updated.
-func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time) {
-	// Allow a new alert if the IP was inactive.
-	if now.Sub(t.lastSeen) > alertWindow {
-		t.alerted = false
-	}
-
-	// Start a new session if the current one has ended.
-	if now.Sub(t.sessionStart) > alertWindow {
-		t.sessionStart = now
-		t.sessionHits = 0
-	}
-
-	t.sessionHits++
-	if t.sessionHits >= excessiveHits && !t.alerted {
-		t.alerted = true
-		tdb.queueAlert(newExcessiveHitsAlert(ip, t.sessionHits, now.Sub(t.sessionStart)))
-	}
 }
 
 // loadCSV populates the in-memory threatfeed with existing records from a CSV

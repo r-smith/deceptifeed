@@ -2,8 +2,12 @@ package threatfeed
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/r-smith/deceptifeed/internal/config"
 )
 
 func TestAlertDuration(t *testing.T) {
@@ -20,9 +24,62 @@ func TestAlertDuration(t *testing.T) {
 		{time.Hour, "60 minutes"},
 	}
 	for _, tt := range tests {
-		alert := newExcessiveHitsAlert(netip.MustParseAddr("203.0.113.1"), 1000, tt.elapsed)
+		alert := newExcessiveHitsAlert("test", netip.MustParseAddr("203.0.113.1"), 1000, tt.elapsed)
 		if got := alert.Duration(); got != tt.want {
 			t.Errorf("%v: got %q, want %q", tt.elapsed, got, tt.want)
 		}
 	}
+}
+
+// TestAlertRules verifies when each rule creates an alert.
+func TestAlertRules(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		settings := config.ThreatFeed{Enabled: true}
+		settings.Reporting.Alerts.Rules = []config.AlertRule{
+			{ID: "first", Type: config.AlertExcessiveHits, Enabled: true, Hits: 1, Minutes: 60, QuietMinutes: 180},
+			{ID: "fast", Type: config.AlertExcessiveHits, Enabled: true, Hits: 3, Minutes: 5, QuietMinutes: 60},
+			{ID: "slow", Type: config.AlertExcessiveHits, Enabled: true, Hits: 4, Minutes: 60, QuietMinutes: 10},
+			{ID: "off", Type: config.AlertExcessiveHits, Hits: 1, Minutes: 5, QuietMinutes: 5},
+		}
+		tdb := NewDB(settings)
+
+		// check adds hits from an IP, a minute apart, and compares the rules that
+		// created an alert.
+		check := func(name string, ip string, hits int, want ...string) {
+			t.Helper()
+			var got []string
+			for range hits {
+				tdb.Update(netip.MustParseAddr(ip))
+				for len(tdb.alertQueue) > 0 {
+					got = append(got, (<-tdb.alertQueue).RuleID)
+				}
+				time.Sleep(time.Minute)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: got alerts %v, want %v", name, got, want)
+			}
+		}
+
+		const ip, other = "203.0.113.1", "203.0.113.2"
+		check("two hits", ip, 2, "first")
+		check("another IP", other, 1, "first")
+		check("third hit", ip, 1, "fast")
+		check("fourth hit", ip, 1, "slow")
+		check("still active", ip, 200)
+
+		// Each rule has its own quiet time.
+		time.Sleep(20 * time.Minute)
+		check("back after 20 minutes", ip, 5, "slow")
+		time.Sleep(70 * time.Minute)
+		check("back after 70 minutes", ip, 5, "fast", "slow")
+		time.Sleep(200 * time.Minute)
+		check("back after 200 minutes", ip, 5, "first", "fast", "slow")
+
+		// The hits after the first one are too far apart to reach the other limits.
+		check("another IP again", other, 1, "first")
+		for range 5 {
+			time.Sleep(25 * time.Minute)
+			check("slow hits", other, 1)
+		}
+	})
 }
