@@ -23,14 +23,12 @@ type ThreatFeed struct {
 	Access
 }
 
-// Reporting defines the settings for the threatfeed Reporting and alerting
-// system.
+// Reporting defines the settings for the threatfeed reports.
 type Reporting struct {
 	EnableAtom  bool           `xml:"enableRSS"`
 	HistoryPath string         `xml:"historyPath,omitempty"`
 	Daily       dailySchedule  `xml:"daily"`
 	Weekly      weeklySchedule `xml:"weekly"`
-	Alerts      Alerts         `xml:"alerts"`
 
 	// Access defines who can read the Atom reports.
 	Access

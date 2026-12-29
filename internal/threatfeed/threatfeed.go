@@ -56,6 +56,10 @@ type DB struct {
 	// are changed.
 	settings atomic.Pointer[config.ThreatFeed]
 
+	// alertRules define when alerts are created. They're replaced when settings
+	// are changed.
+	alertRules atomic.Pointer[[]config.AlertRule]
+
 	// reporter records reports and alerts. It's nil until Start is called.
 	reporter *Reporter
 
@@ -102,6 +106,7 @@ func NewDB(settings config.ThreatFeed) *DB {
 		eventQueue: make(chan Event, eventQueueSize),
 	}
 	tdb.settings.Store(&settings)
+	tdb.SetAlertRules(nil)
 	if !settings.Enabled {
 		return tdb
 	}
@@ -171,6 +176,12 @@ func (tdb *DB) Apply(settings config.ThreatFeed) {
 	}
 }
 
+// SetAlertRules changes when alerts are created. There are no alerts until this
+// is called.
+func (tdb *DB) SetAlertRules(rules []config.AlertRule) {
+	tdb.alertRules.Store(&rules)
+}
+
 // Update records a honeypot interaction for the given IP address. IPs that
 // don't belong in the threatfeed are ignored. It returns whether the threatfeed
 // was updated.
@@ -202,7 +213,7 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 		t = &threat{added: now, lastSeen: now}
 		tdb.entries[ip] = t
 	}
-	tdb.checkActivity(t, ip, now, settings.Reporting.Alerts.Rules)
+	tdb.checkActivity(t, ip, now, *tdb.alertRules.Load())
 	t.lastSeen = now
 	if t.hits < maxHits {
 		t.hits++

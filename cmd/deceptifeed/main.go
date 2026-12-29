@@ -77,6 +77,7 @@ func main() {
 func run(ctx context.Context, cfg *config.Config) {
 	// Load the threatfeed before starting the honeypots that report to it.
 	feed := threatfeed.NewDB(cfg.ThreatFeed)
+	feed.SetAlertRules(cfg.Alerts.Rules)
 
 	// Everything the honeypots log is also shown live in the web interface.
 	monitor := logmonitor.New()

@@ -47,25 +47,6 @@ func TestSaveKeepsSettings(t *testing.T) {
       <historyPath>reports.json</historyPath>
       <daily><time>8:30</time><notify>abc</notify></daily>
       <weekly><time>7:15</time><day>friday</day><notify>abc</notify><notify>def</notify></weekly>
-      <alerts>
-        <alert id="ghi" type="excessive-hits">
-          <name>Busy IPs</name>
-          <enabled>true</enabled>
-          <notify>abc</notify>
-          <notify>def</notify>
-          <hits>50</hits>
-          <minutes>5</minutes>
-          <quietMinutes>60</quietMinutes>
-        </alert>
-        <alert id="jkl" type="ssh-login">
-          <name>SSH admin login</name>
-          <enabled>true</enabled>
-          <quietMinutes>60</quietMinutes>
-          <username>root</username>
-          <username>admin*</username>
-          <password> spaces </password>
-        </alert>
-      </alerts>
       <token>rss-token</token>
     </reporting>
     <allowedIP>192.168.1.0/24</allowedIP>
@@ -121,6 +102,25 @@ func TestSaveKeepsSettings(t *testing.T) {
       <port>5060</port>
     </server>
   </honeypotServers>
+  <alerts>
+    <alert id="ghi" type="excessive-hits">
+      <name>Busy IPs</name>
+      <enabled>true</enabled>
+      <notify>abc</notify>
+      <notify>def</notify>
+      <hits>50</hits>
+      <minutes>5</minutes>
+      <quietMinutes>60</quietMinutes>
+    </alert>
+    <alert id="jkl" type="ssh-login">
+      <name>SSH admin login</name>
+      <enabled>true</enabled>
+      <quietMinutes>60</quietMinutes>
+      <username>root</username>
+      <username>admin*</username>
+      <password> spaces </password>
+    </alert>
+  </alerts>
   <notifications>
     <notification id="abc" type="email">
       <name>IT team</name>

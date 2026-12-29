@@ -45,7 +45,7 @@ func submitAlert(s *webServer, id string, changes map[string]string) *httptest.R
 func TestChangeAlert(t *testing.T) {
 	s := newConfigServer(t)
 	notifyID := addNotification(t, s).ID
-	rules := func() []config.AlertRule { return s.cfg.Load().ThreatFeed.Reporting.Alerts.Rules }
+	rules := func() []config.AlertRule { return s.cfg.Load().Alerts.Rules }
 	original := rules()[0]
 
 	// Add an alert.
@@ -99,7 +99,7 @@ func TestChangeAlert(t *testing.T) {
 // saved, and what's shown for SSH logins on the Config page.
 func TestChangeAlertType(t *testing.T) {
 	s := newConfigServer(t)
-	rule := func() config.AlertRule { return s.cfg.Load().ThreatFeed.Reporting.Alerts.Rules[0] }
+	rule := func() config.AlertRule { return s.cfg.Load().Alerts.Rules[0] }
 	id := rule().ID
 
 	tests := []struct {

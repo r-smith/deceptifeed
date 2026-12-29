@@ -47,11 +47,12 @@ var (
 )
 
 // Config stores the application's settings. It includes honeypot, threatfeed,
-// and notification configuration.
+// alert, and notification configuration.
 type Config struct {
 	LogPath       string         `xml:"defaultLogPath,omitempty"`
 	ThreatFeed    ThreatFeed     `xml:"threatFeed"`
 	Servers       []Server       `xml:"honeypotServers>server"`
+	Alerts        Alerts         `xml:"alerts"`
 	Notifications []Notification `xml:"notifications>notification,omitempty"`
 	FilePath      string         `xml:"-"`
 }
@@ -101,7 +102,7 @@ func Read(filename string) (*Config, error) {
 	}
 
 	// Files from version 0.80.0 and earlier don't have alert settings.
-	if alerts := &cfg.ThreatFeed.Reporting.Alerts; alerts.XMLName.Local == "" {
+	if alerts := &cfg.Alerts; alerts.XMLName.Local == "" {
 		alerts.Rules = defaultAlertRules()
 	}
 
@@ -188,7 +189,7 @@ func (c *Config) Prepare() error {
 		errs = append(errs, fmt.Errorf("invalid <weekly> schedule: %w", err))
 	}
 
-	if err := validateAlertRules(c.ThreatFeed.Reporting.Alerts.Rules); err != nil {
+	if err := validateAlertRules(c.Alerts.Rules); err != nil {
 		errs = append(errs, err)
 	}
 	if err := validateNotifications(c.Notifications); err != nil {

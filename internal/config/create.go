@@ -16,7 +16,7 @@ func Create(filename string) error {
 	c.ThreatFeed.Reporting.Daily.Time = "09:00"
 	c.ThreatFeed.Reporting.Weekly.Time = "09:00"
 	c.ThreatFeed.Reporting.Weekly.Day = "Monday"
-	c.ThreatFeed.Reporting.Alerts.Rules = defaultAlertRules()
+	c.Alerts.Rules = defaultAlertRules()
 
 	honeypots := []struct {
 		serverType ServerType

@@ -32,6 +32,7 @@ func (s *webServer) changeConfig(change func(*config.Config) error) error {
 	s.cfg.Store(ready)
 	s.notifier.Apply(ready.Notifications)
 	s.db.Apply(ready.ThreatFeed)
+	s.db.SetAlertRules(ready.Alerts.Rules)
 
 	// Honeypots that can't start are shown on the Config page.
 	_ = s.honeypots.Apply(ready.Servers)

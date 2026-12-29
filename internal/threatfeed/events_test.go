@@ -54,7 +54,7 @@ func TestSSHLoginAlerts(t *testing.T) {
 			t.Fatal(err)
 		}
 		settings := config.ThreatFeed{Enabled: true, ExcludeListPath: excludePath}
-		settings.Reporting.Alerts.Rules = []config.AlertRule{
+		rules := []config.AlertRule{
 			{ID: "admin", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 60, Usernames: []string{"root", "admin*"}},
 			{ID: "password", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 5, Passwords: []string{"planted"}},
 			{ID: "both", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 5, Usernames: []string{"backup"}, Passwords: []string{"*"}},
@@ -62,6 +62,7 @@ func TestSSHLoginAlerts(t *testing.T) {
 			{ID: "hits", Type: config.AlertExcessiveHits, Enabled: true, Hits: 1, Minutes: 5, QuietMinutes: 5},
 		}
 		tdb := NewDB(settings)
+		tdb.SetAlertRules(rules)
 		lastMatch := make(map[alertKey]time.Time)
 
 		// check compares the rules that a login caused an alert for.

@@ -120,7 +120,7 @@ func TestLoginAlert(t *testing.T) {
 	dir := t.TempDir()
 	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
 	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
-	settings.Reporting.Alerts.Rules = []config.AlertRule{{
+	rules := []config.AlertRule{{
 		ID:           "test",
 		Type:         config.AlertSSHLogin,
 		Enabled:      true,
@@ -129,6 +129,7 @@ func TestLoginAlert(t *testing.T) {
 		Passwords:    []string{"hunter*"},
 	}}
 	feed := threatfeed.NewDB(settings)
+	feed.SetAlertRules(rules)
 	reports := feed.Start(nil)
 
 	honeypot, err := Start(srv, feed)

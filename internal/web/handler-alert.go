@@ -86,7 +86,7 @@ func (r alertRow) SSHLogins() string {
 // newAlertRows returns the alerts to show on the Config page.
 func newAlertRows(cfg *config.Config) []alertRow {
 	var rows []alertRow
-	for _, rule := range cfg.ThreatFeed.Reporting.Alerts.Rules {
+	for _, rule := range cfg.Alerts.Rules {
 		rows = append(rows, alertRow{
 			AlertRule: rule,
 			SendTo:    checked(newNotifyChoices(cfg.Notifications, rule.Notify)),
@@ -100,7 +100,7 @@ var errAlertNotFound = errors.New("alert not found")
 
 // findAlert returns the alert with the given ID.
 func findAlert(cfg *config.Config, id string) (*config.AlertRule, error) {
-	rules := cfg.ThreatFeed.Reporting.Alerts.Rules
+	rules := cfg.Alerts.Rules
 	i := slices.IndexFunc(rules, func(rule config.AlertRule) bool { return rule.ID == id })
 	if i < 0 {
 		return nil, errAlertNotFound
@@ -140,7 +140,7 @@ func (s *webServer) handleNewAlert(w http.ResponseWriter, r *http.Request) {
 // handleNewAlertSubmit handles the submitted form for adding an alert.
 func (s *webServer) handleNewAlertSubmit(w http.ResponseWriter, r *http.Request) {
 	s.saveAlert(w, r, func(cfg *config.Config) (*config.AlertRule, error) {
-		alerts := &cfg.ThreatFeed.Reporting.Alerts
+		alerts := &cfg.Alerts
 		alerts.Rules = append(alerts.Rules, config.AlertRule{ID: newID()})
 		return &alerts.Rules[len(alerts.Rules)-1], nil
 	})
@@ -153,7 +153,7 @@ func (s *webServer) handleDeleteAlert(w http.ResponseWriter, r *http.Request) {
 		if _, err := findAlert(cfg, id); err != nil {
 			return err
 		}
-		alerts := &cfg.ThreatFeed.Reporting.Alerts
+		alerts := &cfg.Alerts
 		alerts.Rules = slices.DeleteFunc(alerts.Rules, func(rule config.AlertRule) bool { return rule.ID == id })
 		return nil
 	})

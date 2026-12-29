@@ -105,7 +105,7 @@ func (tdb *DB) checkEvent(e Event, lastMatch map[alertKey]time.Time) {
 	}
 
 	now := time.Now()
-	rules := tdb.settings.Load().Reporting.Alerts.Rules
+	rules := *tdb.alertRules.Load()
 	for i := range rules {
 		rule := &rules[i]
 		if !rule.Enabled || !e.matches(rule) {

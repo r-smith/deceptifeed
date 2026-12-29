@@ -35,13 +35,14 @@ func TestAlertDuration(t *testing.T) {
 func TestAlertRules(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		settings := config.ThreatFeed{Enabled: true}
-		settings.Reporting.Alerts.Rules = []config.AlertRule{
+		rules := []config.AlertRule{
 			{ID: "first", Type: config.AlertExcessiveHits, Enabled: true, Hits: 1, Minutes: 60, QuietMinutes: 180},
 			{ID: "fast", Type: config.AlertExcessiveHits, Enabled: true, Hits: 3, Minutes: 5, QuietMinutes: 60},
 			{ID: "slow", Type: config.AlertExcessiveHits, Enabled: true, Hits: 4, Minutes: 60, QuietMinutes: 10},
 			{ID: "off", Type: config.AlertExcessiveHits, Hits: 1, Minutes: 5, QuietMinutes: 5},
 		}
 		tdb := NewDB(settings)
+		tdb.SetAlertRules(rules)
 
 		// check adds hits from an IP, a minute apart, and compares the rules that
 		// created an alert.

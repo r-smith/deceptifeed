@@ -48,7 +48,7 @@ func newReportMessage(interval reportInterval, report Report) (notify.Message, e
 
 // notifyAlert sends an alert to the notifications picked for its rule.
 func (rpt *Reporter) notifyAlert(alert Alert) {
-	rules := rpt.settings().Alerts.Rules
+	rules := *rpt.db.alertRules.Load()
 	i := slices.IndexFunc(rules, func(rule config.AlertRule) bool { return rule.ID == alert.RuleID })
 	if i == -1 || len(rules[i].Notify) == 0 {
 		return
