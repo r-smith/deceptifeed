@@ -1,4 +1,3 @@
-// Package notify sends notifications.
 package notify
 
 import (
@@ -24,8 +23,8 @@ import (
 // emailTimeout is how long sending an email can take.
 const emailTimeout = 20 * time.Second
 
-// SendEmail sends a plain text email using the settings of a notification.
-func SendEmail(n config.Notification, subject string, body string) error {
+// SendEmail sends an email using the settings of a notification.
+func SendEmail(n config.Notification, msg Message) error {
 	if n.Password.Encrypted {
 		return errors.New("the saved password can't be read")
 	}
@@ -60,7 +59,7 @@ func SendEmail(n config.Notification, subject string, body string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(newMessage(from, to, subject, body)); err != nil {
+	if _, err := w.Write(newEmail(from, to, msg)); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {
@@ -178,29 +177,44 @@ func (a *passwordAuth) Next(_ []byte, more bool) ([]byte, error) {
 	return []byte(answer), nil
 }
 
-// newMessage returns an email with its headers, ready to send.
-func newMessage(from *mail.Address, to []*mail.Address, subject string, body string) []byte {
+// newEmail returns an email with its headers, ready to send.
+func newEmail(from *mail.Address, to []*mail.Address, msg Message) []byte {
 	recipients := make([]string, len(to))
 	for i, address := range to {
 		recipients[i] = address.String()
 	}
 	domain := from.Address[strings.LastIndex(from.Address, "@")+1:]
 
-	var msg bytes.Buffer
-	header := func(name string, value string) { fmt.Fprintf(&msg, "%s: %s\r\n", name, value) }
+	var email bytes.Buffer
+	header := func(name string, value string) { fmt.Fprintf(&email, "%s: %s\r\n", name, value) }
+	content := func(mediaType string, text string) {
+		header("Content-Type", mediaType+"; charset=utf-8")
+		header("Content-Transfer-Encoding", "quoted-printable")
+		email.WriteString("\r\n")
+		w := quotedprintable.NewWriter(&email)
+		_, _ = w.Write([]byte(text))
+		_ = w.Close()
+	}
+
 	header("Date", time.Now().Format(time.RFC1123Z))
 	header("From", from.String())
 	header("To", strings.Join(recipients, ",\r\n "))
-	header("Subject", mime.QEncoding.Encode("utf-8", subject))
+	header("Subject", mime.QEncoding.Encode("utf-8", msg.Subject))
 	header("Message-ID", "<"+rand.Text()+"@"+domain+">")
 	header("Auto-Submitted", "auto-generated")
 	header("MIME-Version", "1.0")
-	header("Content-Type", "text/plain; charset=utf-8")
-	header("Content-Transfer-Encoding", "quoted-printable")
-	msg.WriteString("\r\n")
+	if msg.HTML == "" {
+		content("text/plain", msg.Text)
+		return email.Bytes()
+	}
 
-	w := quotedprintable.NewWriter(&msg)
-	_, _ = w.Write([]byte(body))
-	_ = w.Close()
-	return msg.Bytes()
+	// Email clients show the last version that they support.
+	boundary := rand.Text()
+	header("Content-Type", "multipart/alternative; boundary="+boundary)
+	fmt.Fprintf(&email, "\r\n--%s\r\n", boundary)
+	content("text/plain", msg.Text)
+	fmt.Fprintf(&email, "\r\n--%s\r\n", boundary)
+	content("text/html", msg.HTML)
+	fmt.Fprintf(&email, "\r\n--%s--\r\n", boundary)
+	return email.Bytes()
 }

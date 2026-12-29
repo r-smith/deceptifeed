@@ -2,10 +2,12 @@ package notify
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/base64"
 	"fmt"
 	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -112,7 +114,7 @@ func TestSendEmail(t *testing.T) {
 	s := newMailServer(t)
 	const subject = "Alert: 1,000 hits – SSH"
 	body := "Line one\n.\nLine = two é " + strings.Repeat("x", 200) + "\n"
-	if err := SendEmail(s.n, subject, body); err != nil {
+	if err := SendEmail(s.n, Message{Subject: subject, Text: body}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -147,6 +149,39 @@ func TestSendEmail(t *testing.T) {
 	}
 }
 
+// TestHTMLEmail verifies that an email has both the plain text and HTML
+// versions.
+func TestHTMLEmail(t *testing.T) {
+	address := &mail.Address{Address: "it@example.com"}
+	email := newEmail(address, []*mail.Address{address}, Message{Subject: "Test", Text: "Text é", HTML: "<p>HTML é</p>"})
+	msg, err := mail.ReadMessage(bytes.NewReader(email))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mediaType, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil || mediaType != "multipart/alternative" {
+		t.Fatalf("got type %q: %v", mediaType, err)
+	}
+
+	parts := multipart.NewReader(msg.Body, params["boundary"])
+	for _, want := range []struct{ mediaType, body string }{
+		{"text/plain; charset=utf-8", "Text é"},
+		{"text/html; charset=utf-8", "<p>HTML é</p>"},
+	} {
+		part, err := parts.NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(part)
+		if err != nil || part.Header.Get("Content-Type") != want.mediaType || string(body) != want.body {
+			t.Errorf("got %q with type %q, want %+v: %v", body, part.Header.Get("Content-Type"), want, err)
+		}
+	}
+	if _, err := parts.NextPart(); err != io.EOF {
+		t.Errorf("got %v after the last part, want EOF", err)
+	}
+}
+
 // TestLogIn verifies the login methods, including with a blank password.
 func TestLogIn(t *testing.T) {
 	encode := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
@@ -164,7 +199,7 @@ func TestLogIn(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newMailServer(t, tt.extension)
 			s.n.Username, s.n.Password.Value = "user", tt.password
-			if err := SendEmail(s.n, "Test", "Test"); err != nil {
+			if err := SendEmail(s.n, Message{Subject: "Test", Text: "Test"}); err != nil {
 				t.Fatal(err)
 			}
 			if received := <-s.received; !strings.Contains(received, tt.want) {
@@ -195,7 +230,7 @@ func TestSendEmailErrors(t *testing.T) {
 			s := newMailServer(t, tt.extensions...)
 			s.n.Username, s.n.Password.Value = "user", "secret"
 			tt.change(&s.n)
-			err := SendEmail(s.n, "Test", "Test")
+			err := SendEmail(s.n, Message{Subject: "Test", Text: "Test"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("got error %v, want %q", err, tt.want)
 			}
