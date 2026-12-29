@@ -26,10 +26,6 @@ type threatFeedPage struct {
 	AllowedIPs        string
 	RequireToken      bool
 	Token             string
-	EnableAtom        bool
-	AtomAllowedIPs    string
-	RequireAtomToken  bool
-	AtomToken         string
 	LogPath           string
 	Port              string
 	EnableTLS         bool
@@ -55,10 +51,6 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		AllowedIPs:        formatNetworks(feed.AllowedIPs),
 		RequireToken:      feed.Token != "",
 		Token:             updateToken(feed.Token, true),
-		EnableAtom:        feed.Reporting.EnableAtom,
-		AtomAllowedIPs:    formatNetworks(feed.Reporting.AllowedIPs),
-		RequireAtomToken:  feed.Reporting.Token != "",
-		AtomToken:         updateToken(feed.Reporting.Token, true),
 		LogPath:           cfg.LogPath,
 		Port:              strconv.Itoa(int(feed.Port)),
 		EnableTLS:         feed.EnableTLS,
@@ -78,10 +70,6 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		AllowedIPs:        text("allowedIPs"),
 		RequireToken:      r.PostFormValue("requireToken") != "",
 		Token:             text("token"),
-		EnableAtom:        r.PostFormValue("enableAtom") != "",
-		AtomAllowedIPs:    text("atomAllowedIPs"),
-		RequireAtomToken:  r.PostFormValue("requireAtomToken") != "",
-		AtomToken:         text("atomToken"),
 		LogPath:           text("logPath"),
 		Port:              text("port"),
 		EnableTLS:         r.PostFormValue("enableTLS") != "",
@@ -109,12 +97,6 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 			return formError(fmt.Sprintf("Allowed IPs: %v.", err))
 		}
 		feed.Token = updateToken(p.Token, p.RequireToken)
-		feed.Reporting.EnableAtom = p.EnableAtom
-		feed.Reporting.AllowedIPs, err = parseNetworks(p.AtomAllowedIPs)
-		if err != nil {
-			return formError(fmt.Sprintf("Allowed IPs for RSS: %v.", err))
-		}
-		feed.Reporting.Token = updateToken(p.AtomToken, p.RequireAtomToken)
 		cfg.LogPath = p.LogPath
 
 		// Open the new port before saving, in case it can't be used.

@@ -71,7 +71,6 @@
 
     <section>
       <div class="section-title"><h2>Notifications</h2></div>
-      {{- if .C.Notifications }}
       <table class="compact clickable">
         <thead>
           <tr><th>Name<th>Type<th>State<th class="hide-small">Sends to
@@ -84,11 +83,15 @@
             <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if index $.NotifyFailed .ID }}<span class="state failed">Last attempt failed: {{ index $.NotifyFailed .ID }}</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
             <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}
           {{- end }}
+          {{- with .C.ThreatFeed.Reporting }}
+          <tr>
+            <td><a href="/config/rss">RSS</a>
+            <td>RSS
+            <td>{{ if .EnableAtom }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td class="hide-small {{- if not .EnableAtom }} dim{{ end }}">/reports/*.xml
+          {{- end }}
         </tbody>
       </table>
-      {{- else }}
-      <p class="empty">No notifications yet. Choose a type below to add one.</p>
-      {{- end }}
       <form class="inline-form section-end" method="get" action="/config/notification/new">
         <select name="type" aria-label="Notification type">
           <option value="email">Email</option>

@@ -18,8 +18,7 @@ func TestAllowedIPs(t *testing.T) {
 	// These addresses aren't found, because they don't exist or the Atom reports
 	// are off. The result is 403 if the IP isn't allowed, and 404 if it is.
 	const feed, reports, pages = "/taxii2/none", "/reports/weekly.xml", "/none"
-	changes := map[string]string{"enableAtom": ""}
-	submitThreatFeed(s, changes)
+	submitAtom(t, s, nil)
 	check := func(ip string, path string, allowed bool) {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -40,9 +39,10 @@ func TestAllowedIPs(t *testing.T) {
 		check("203.0.113.5", path, false)
 	}
 
-	changes["allowedIPs"] = "203.0.113.5\r\n\r\n10.0.0.0/8\r\n"
-	changes["atomAllowedIPs"] = "198.51.100.0/24"
-	if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
+	if w := submitThreatFeed(s, map[string]string{"allowedIPs": "203.0.113.5\r\n\r\n10.0.0.0/8\r\n"}); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if w := submitAtom(t, s, map[string]string{"allowedIPs": "198.51.100.0/24"}); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
 	tests := []struct {
@@ -75,7 +75,7 @@ func TestRequireAtom(t *testing.T) {
 		{"", http.StatusNotFound},
 	}
 	for _, tt := range tests {
-		if w := submitThreatFeed(s, map[string]string{"enableAtom": tt.enableAtom}); w.Code != http.StatusSeeOther {
+		if w := submitAtom(t, s, map[string]string{"enabled": tt.enableAtom}); w.Code != http.StatusSeeOther {
 			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 		}
 		w := httptest.NewRecorder()
@@ -103,8 +103,11 @@ func TestRequireToken(t *testing.T) {
 		return w.Code
 	}
 
-	changes := map[string]string{"requireToken": "on", "requireAtomToken": "on", "enableAtom": ""}
+	changes := map[string]string{"requireToken": "on"}
 	if w := submitThreatFeed(s, changes); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if w := submitAtom(t, s, changes); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
 	feed := s.cfg.Load().ThreatFeed

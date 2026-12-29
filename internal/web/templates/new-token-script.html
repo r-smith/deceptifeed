@@ -1,0 +1,11 @@
+{{ define "new-token-script" }}
+  <script>
+    // Replace the token in the box. It's used after the settings are saved.
+    document.querySelector('.new-token').addEventListener('click', (event) => {
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+      const random = crypto.getRandomValues(new Uint8Array(26));
+      const token = Array.from(random, (n) => letters[n % letters.length]).join('');
+      event.target.previousElementSibling.value = token;
+    });
+  </script>
+{{- end }}

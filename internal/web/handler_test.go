@@ -40,7 +40,7 @@ func TestAtomLinks(t *testing.T) {
 	s := newConfigServer(t)
 	s.auth = &auth{}
 	for _, enableAtom := range []string{"on", ""} {
-		if w := submitThreatFeed(s, map[string]string{"enableAtom": enableAtom}); w.Code != http.StatusSeeOther {
+		if w := submitAtom(t, s, map[string]string{"enabled": enableAtom}); w.Code != http.StatusSeeOther {
 			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 		}
 
