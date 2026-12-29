@@ -113,6 +113,46 @@ func TestChangeNotification(t *testing.T) {
 	}
 }
 
+// TestNotificationError verifies that the Config page shows the last error, and
+// that a test email with the saved settings updates it.
+func TestNotificationError(t *testing.T) {
+	s := newConfigServer(t)
+	submitNotification(s, "", map[string]string{"server": "127.0.0.1", "port": "1"})
+	saved := s.cfg.Load().Notifications[0]
+	showsError := func() bool {
+		w := httptest.NewRecorder()
+		s.handleConfig(w, httptest.NewRequest(http.MethodGet, "/config", nil))
+		if !strings.Contains(w.Body.String(), "</html>") {
+			t.Fatal("the Config page is incomplete")
+		}
+		return strings.Contains(w.Body.String(), "Last attempt failed")
+	}
+
+	if showsError() {
+		t.Error("the page shows an error before sending")
+	}
+	test := func(port string) {
+		t.Helper()
+		form := url.Values{"enabled": {"on"}, "name": {saved.Name}, "to": {strings.Join(saved.To, "\n")}, "from": {saved.From},
+			"server": {saved.Server}, "port": {port}, "security": {saved.Security}, "username": {saved.Username}}
+		r := httptest.NewRequest(http.MethodPost, "/?id="+saved.ID, strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		s.handleTestNotification(w, r)
+		if w.Code != http.StatusBadGateway {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusBadGateway, w.Body)
+		}
+	}
+	test("2")
+	if showsError() {
+		t.Error("the page shows an error for settings that weren't saved")
+	}
+	test("1")
+	if !showsError() {
+		t.Error("the page doesn't show the error")
+	}
+}
+
 // TestChangeNotificationErrors verifies that nothing is saved if there's a
 // problem with the form.
 func TestChangeNotificationErrors(t *testing.T) {

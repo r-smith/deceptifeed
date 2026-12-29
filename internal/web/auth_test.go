@@ -13,6 +13,7 @@ import (
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
+	"github.com/r-smith/deceptifeed/internal/notify"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -205,6 +206,7 @@ func TestRequireLogin(t *testing.T) {
 		db:        threatfeed.NewDB(config.ThreatFeed{}),
 		auth:      newAuth(filepath.Join(t.TempDir(), authFileName)),
 		honeypots: honeypot.NewManager(nil, nil),
+		notifier:  notify.New(nil),
 	}
 	s.cfg.Store(&config.Config{})
 	handler := s.newHandler(nil)

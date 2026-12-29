@@ -184,7 +184,9 @@ func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Reques
 	}
 
 	body := fmt.Sprintf("This is a test of the %q notification from Deceptifeed on %s.\n\nIf you received this, it's working.\n", n.Name, config.Hostname)
-	if err := notify.SendEmail(n, notify.Message{Subject: "Deceptifeed test email", Text: body}); err != nil {
+	err := notify.SendEmail(n, notify.Message{Subject: "Deceptifeed test email", Text: body})
+	s.notifier.SetResult(n, err)
+	if err != nil {
 		http.Error(w, fmt.Sprintf("The email couldn't be sent: %v", err), http.StatusBadGateway)
 		return
 	}

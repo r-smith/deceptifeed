@@ -363,6 +363,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
 		C            *config.Config
 		Failed       map[uint16]error
+		NotifyFailed map[string]error
 		ExcludeCount int
 		Version      string
 		NavData      string
@@ -370,6 +371,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	d := templateData{
 		C:            s.cfg.Load(),
 		Failed:       s.honeypots.Failed(),
+		NotifyFailed: s.notifier.Failed(),
 		ExcludeCount: s.db.ExcludeCount(),
 		Version:      config.Version,
 		NavData:      "config",
