@@ -26,20 +26,61 @@ type alertPage struct {
 	Type    string
 	Notify  []notifyChoice
 
-	// These are used by excessive hits alerts.
-	Hits         string
-	Minutes      string
 	QuietMinutes string
 
-	// These are the highest values allowed.
-	MaxHits    int
+	// These are used by excessive hits alerts.
+	Hits    string
+	Minutes string
+
+	// These are used by SSH login alerts.
+	Usernames string
+	Passwords string
+
+	// MaxMinutes is the highest value allowed.
 	MaxMinutes int
+}
+
+// newAlertPage returns the data for an alert's page. The fields for the other
+// types of alerts have the default values.
+func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
+	p := alertPage{
+		Enabled:      rule.Enabled,
+		Name:         rule.Name,
+		Type:         string(rule.Type),
+		Notify:       newNotifyChoices(cfg.Notifications, rule.Notify),
+		QuietMinutes: strconv.Itoa(rule.QuietMinutes),
+		Hits:         "100",
+		Minutes:      "10",
+		Usernames:    strings.Join(rule.Usernames, "\n"),
+		Passwords:    strings.Join(rule.Passwords, "\n"),
+	}
+	if rule.Type == config.AlertExcessiveHits {
+		p.Hits = strconv.Itoa(rule.Hits)
+		p.Minutes = strconv.Itoa(rule.Minutes)
+	}
+	return p
 }
 
 // alertRow is an alert shown on the Config page.
 type alertRow struct {
 	config.AlertRule
 	SendTo []config.Notification
+}
+
+// SSHLogins describes the logins that cause an SSH login alert.
+func (r alertRow) SSHLogins() string {
+	const limit = 3
+
+	text := "Any SSH login"
+	if names := r.Usernames; len(names) > limit {
+		text = fmt.Sprintf("SSH login as %s, or %d more", strings.Join(names[:limit], ", "), len(names)-limit)
+	} else if len(names) > 0 {
+		text = "SSH login as " + strings.Join(names, ", ")
+	}
+	if len(r.Passwords) > 0 {
+		text += " with a matching password"
+	}
+	return text
 }
 
 // newAlertRows returns the alerts to show on the Config page.
@@ -75,15 +116,7 @@ func (s *webServer) handleAlert(w http.ResponseWriter, r *http.Request) {
 		handleNotFound(w, r)
 		return
 	}
-	showAlert(w, r, alertPage{
-		Enabled:      rule.Enabled,
-		Name:         rule.Name,
-		Type:         string(rule.Type),
-		Notify:       newNotifyChoices(cfg.Notifications, rule.Notify),
-		Hits:         strconv.Itoa(rule.Hits),
-		Minutes:      strconv.Itoa(rule.Minutes),
-		QuietMinutes: strconv.Itoa(rule.QuietMinutes),
-	}, nil)
+	showAlert(w, r, newAlertPage(cfg, *rule), nil)
 }
 
 // handleAlertSubmit handles the submitted form for changing an alert.
@@ -95,14 +128,13 @@ func (s *webServer) handleAlertSubmit(w http.ResponseWriter, r *http.Request) {
 
 // handleNewAlert serves the page for adding an alert.
 func (s *webServer) handleNewAlert(w http.ResponseWriter, r *http.Request) {
-	showAlert(w, r, alertPage{
+	showAlert(w, r, newAlertPage(s.cfg.Load(), config.AlertRule{
+		Type:         config.AlertExcessiveHits,
 		Enabled:      true,
-		Type:         string(config.AlertExcessiveHits),
-		Notify:       newNotifyChoices(s.cfg.Load().Notifications, nil),
-		Hits:         "100",
-		Minutes:      "10",
-		QuietMinutes: "60",
-	}, nil)
+		Hits:         100,
+		Minutes:      10,
+		QuietMinutes: 60,
+	}), nil)
 }
 
 // handleNewAlertSubmit handles the submitted form for adding an alert.
@@ -144,9 +176,11 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 		Enabled:      r.PostFormValue("enabled") != "",
 		Name:         text("name"),
 		Type:         text("type"),
+		QuietMinutes: text("quietMinutes"),
 		Hits:         text("hits"),
 		Minutes:      text("minutes"),
-		QuietMinutes: text("quietMinutes"),
+		Usernames:    text("usernames"),
+		Passwords:    text("passwords"),
 	}
 	p.Notify = newNotifyChoices(s.cfg.Load().Notifications, r.PostForm["notify"])
 
@@ -168,38 +202,51 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 	http.Redirect(w, r, "/config", http.StatusSeeOther)
 }
 
-// parseAlert updates an alert with the submitted form.
+// parseAlert updates an alert with the submitted form. Only the settings for the
+// alert's type are kept.
 func parseAlert(p alertPage, rule *config.AlertRule) error {
 	if p.Name == "" {
 		return formError("Enter a name.")
 	}
 
-	numbers := []struct {
-		label string
-		value string
-		limit int
-		dest  *int
-	}{
-		{"number of hits", p.Hits, config.MaxAlertHits, &rule.Hits},
-		{"number of minutes", p.Minutes, config.MaxAlertMinutes, &rule.Minutes},
-		{"number of quiet minutes", p.QuietMinutes, config.MaxAlertMinutes, &rule.QuietMinutes},
+	updated := config.AlertRule{
+		ID:      rule.ID,
+		Type:    config.AlertType(p.Type),
+		Name:    p.Name,
+		Enabled: p.Enabled,
 	}
-	for _, n := range numbers {
-		value, err := parseNumber(n.value, 1, n.limit, 0)
-		if err != nil || value == 0 {
-			return formError(fmt.Sprintf("The %s must be between 1 and %d.", n.label, n.limit))
-		}
-		*n.dest = value
+	for _, n := range checked(p.Notify) {
+		updated.Notify = append(updated.Notify, n.ID)
 	}
 
-	rule.Enabled = p.Enabled
-	rule.Name = p.Name
-	rule.Type = config.AlertType(p.Type)
-	rule.Notify = nil
-	for _, n := range checked(p.Notify) {
-		rule.Notify = append(rule.Notify, n.ID)
+	var err error
+	switch updated.Type {
+	case config.AlertExcessiveHits:
+		if updated.Hits, err = parseAlertNumber("hits", p.Hits, config.MaxAlertHits); err != nil {
+			return err
+		}
+		if updated.Minutes, err = parseAlertNumber("minutes", p.Minutes, config.MaxAlertMinutes); err != nil {
+			return err
+		}
+	case config.AlertSSHLogin:
+		updated.Usernames = parseLines(p.Usernames)
+		updated.Passwords = parseLines(p.Passwords)
 	}
+	if updated.QuietMinutes, err = parseAlertNumber("quiet minutes", p.QuietMinutes, config.MaxAlertMinutes); err != nil {
+		return err
+	}
+
+	*rule = updated
 	return nil
+}
+
+// parseAlertNumber converts a form value to a number between 1 and limit.
+func parseAlertNumber(name string, value string, limit int) (int, error) {
+	n, err := parseNumber(value, 1, limit, 0)
+	if err != nil || n == 0 {
+		return 0, formError(fmt.Sprintf("The number of %s must be between 1 and %d.", name, limit))
+	}
+	return n, nil
 }
 
 // showAlert displays the form. If formErr is set, it's shown above the form.
@@ -210,7 +257,6 @@ func showAlert(w http.ResponseWriter, r *http.Request, p alertPage, formErr erro
 		p.URL = "/config/alert/new"
 		p.IsNew = true
 	}
-	p.MaxHits = config.MaxAlertHits
 	p.MaxMinutes = config.MaxAlertMinutes
 	if formErr != nil {
 		p.Error = formMessage(formErr)

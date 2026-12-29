@@ -95,6 +95,57 @@ func TestChangeAlert(t *testing.T) {
 	}
 }
 
+// TestChangeAlertType verifies that only the settings for the selected type are
+// saved, and what's shown for SSH logins on the Config page.
+func TestChangeAlertType(t *testing.T) {
+	s := newConfigServer(t)
+	rule := func() config.AlertRule { return s.cfg.Load().ThreatFeed.Reporting.Alerts.Rules[0] }
+	id := rule().ID
+
+	tests := []struct {
+		usernames string
+		passwords string
+		want      string
+	}{
+		{"", "", "Any SSH login"},
+		{"root\r\n\r\n admin* \r\n", "", "SSH login as root, admin*"},
+		{"a\nb\nc\nd\ne", "", "SSH login as a, b, c, or 2 more"},
+		{"root", "planted", "SSH login as root with a matching password"},
+		{"", "planted", "Any SSH login with a matching password"},
+	}
+	for _, tt := range tests {
+		// The fields for the other type are ignored, even if they're not valid.
+		changes := map[string]string{"type": "ssh-login", "usernames": tt.usernames, "passwords": tt.passwords, "hits": "0"}
+		if w := submitAlert(s, id, changes); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		w := httptest.NewRecorder()
+		s.handleConfig(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if body := w.Body.String(); !strings.Contains(body, "<td>"+tt.want+"\n") {
+			t.Errorf("the Config page doesn't have %q: %s", tt.want, body)
+		}
+	}
+	if got := rule(); got.ID != id || got.Type != config.AlertSSHLogin || got.Hits != 0 || got.Minutes != 0 || got.QuietMinutes != 120 {
+		t.Errorf("wrong settings for an SSH login: %+v", got)
+	}
+
+	// The page has the saved settings.
+	submitAlert(s, id, map[string]string{"type": "ssh-login", "usernames": "root\nadmin*"})
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	s.handleAlert(w, r)
+	if body := w.Body.String(); !strings.Contains(body, `"ssh-login" selected`) || !strings.Contains(body, ">root\nadmin*</textarea>") {
+		t.Errorf("the page doesn't have the saved settings: %s", body)
+	}
+
+	// Change it back.
+	submitAlert(s, id, map[string]string{"usernames": "root"})
+	if got := rule(); got.Type != config.AlertExcessiveHits || got.Hits != 50 || len(got.Usernames) != 0 {
+		t.Errorf("wrong settings after changing the type back: %+v", got)
+	}
+}
+
 // TestChangeAlertErrors verifies that nothing is saved if there's a problem.
 func TestChangeAlertErrors(t *testing.T) {
 	s := newConfigServer(t)

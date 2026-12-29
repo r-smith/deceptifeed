@@ -56,6 +56,17 @@ func formMessage(err error) string {
 	return fmt.Sprintf("The settings couldn't be saved: %v", err)
 }
 
+// parseLines returns each line of a form value, without blank lines.
+func parseLines(value string) []string {
+	var lines []string
+	for line := range strings.Lines(value) {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
 // parseNumber converts a form value to a number within the given range. It
 // returns unset if the value is blank.
 func parseNumber(value string, low int, high int, unset int) (int, error) {

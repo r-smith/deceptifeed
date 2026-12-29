@@ -1009,6 +1009,12 @@ button.delete:hover {
     display: none;
 }
 
+/* Only the fields for the selected type of alert are shown. */
+.alert-type:not(:has([value="excessive-hits"]:checked)) .excessive-hits,
+.alert-type:not(:has([value="ssh-login"]:checked)) .ssh-login {
+    display: none;
+}
+
 .settings .row input[readonly] {
     max-width: 34rem;
 }

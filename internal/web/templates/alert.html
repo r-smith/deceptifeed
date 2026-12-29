@@ -22,22 +22,36 @@
 
       <section>
         <h3>Alert when</h3>
-        <div>
+        <div class="alert-type">
           <label for="type">Type</label>
           <select id="type" name="type">
-            <option value="excessive-hits">Excessive hits</option>
+            <option value="excessive-hits" {{- if eq .Type "excessive-hits" }} selected{{ end }}>Excessive hits</option>
+            <option value="ssh-login" {{- if eq .Type "ssh-login" }} selected{{ end }}>SSH login</option>
           </select>
 
-          <label for="hits">Hits from one IP</label>
-          <input id="hits" name="hits" type="number" min="1" max="{{ .MaxHits }}" value="{{ .Hits }}" required aria-describedby="hits-hint">
-          <p id="hits-hint" class="form-hint">Only counts hits that are reported to the threat feed.</p>
+          {{- /* Browsers can't show a problem with a hidden field, so these are only checked by the server. */}}
+          <div class="excessive-hits">
+            <label for="hits">Hits from one IP</label>
+            <input id="hits" name="hits" type="number" value="{{ .Hits }}" aria-describedby="hits-hint">
+            <p id="hits-hint" class="form-hint">Only counts hits that are reported to the threat feed.</p>
 
-          <label for="minutes">Within this many minutes</label>
-          <input id="minutes" name="minutes" type="number" min="1" max="{{ .MaxMinutes }}" value="{{ .Minutes }}" required>
+            <label for="minutes">Within this many minutes</label>
+            <input id="minutes" name="minutes" type="number" value="{{ .Minutes }}">
+          </div>
+
+          <div class="ssh-login">
+            <label for="usernames">Usernames</label>
+            <textarea id="usernames" name="usernames" rows="3" spellcheck="false" aria-describedby="usernames-hint">{{ .Usernames }}</textarea>
+            <p id="usernames-hint" class="form-hint">One per line. Use <code>*</code> to match any text, such as <code>admin*</code>. Leave blank for any username.</p>
+
+            <label for="passwords">Passwords</label>
+            <textarea id="passwords" name="passwords" rows="3" spellcheck="false" aria-describedby="passwords-hint">{{ .Passwords }}</textarea>
+            <p id="passwords-hint" class="form-hint">One per line. Leave blank for any password. If you enter both, a login must match a username and a password.</p>
+          </div>
 
           <label for="quietMinutes">Quiet minutes before alerting again</label>
           <input id="quietMinutes" name="quietMinutes" type="number" min="1" max="{{ .MaxMinutes }}" value="{{ .QuietMinutes }}" required aria-describedby="quietMinutes-hint">
-          <p id="quietMinutes-hint" class="form-hint">After an alert, the same IP won't cause it again until it has no hits for this long.</p>
+          <p id="quietMinutes-hint" class="form-hint">After an alert, the same IP won't cause it again until it has been quiet for this long.</p>
         </div>
       </section>
 

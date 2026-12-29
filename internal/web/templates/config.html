@@ -62,7 +62,11 @@
           {{- range .Alerts }}
           <tr>
             <td><a href="/config/alert/{{ .ID }}">{{ .Name }}</a>
-            <td><span class="count">{{ .Hits }}</span> hit{{ if ne .Hits 1 }}s{{ end }} in <span class="count">{{ .Minutes }}</span> minute{{ if ne .Minutes 1 }}s{{ end }}
+            <td>
+              {{- if eq .Type "ssh-login" }}
+              {{- .SSHLogins }}
+              {{- else }}<span class="count">{{ .Hits }}</span> hit{{ if ne .Hits 1 }}s{{ end }} in <span class="count">{{ .Minutes }}</span> minute{{ if ne .Minutes 1 }}s{{ end }}
+              {{- end }}
             <td>{{ if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
             <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ template "send-to" .SendTo }}
           {{- end }}
