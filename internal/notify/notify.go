@@ -125,17 +125,17 @@ func (n *Notifier) deliver(notification config.Notification, msg Message) {
 		err := n.send(notification, msg)
 		n.SetResult(notification, err)
 		if err == nil {
-			console.Info(console.Notify, "Sent '%s' to %s", msg.Subject, notification.Name)
+			console.Info(console.Msg, "Sent '%s' to %s", msg.Subject, notification.Name)
 			return
 		}
 		if attempt == len(retryDelays) {
-			console.Error(console.Notify, "Gave up sending '%s' to %s: %v", msg.Subject, notification.Name, err)
+			console.Error(console.Msg, "Gave up sending '%s' to %s: %v", msg.Subject, notification.Name, err)
 			return
 		}
 
 		delay := retryDelays[attempt]
 		next := time.Now().Add(delay).Format("3:04 PM")
-		console.Error(console.Notify, "Couldn't send '%s' to %s, trying again at %s: %v", msg.Subject, notification.Name, next, err)
+		console.Error(console.Msg, "Couldn't send '%s' to %s, trying again at %s: %v", msg.Subject, notification.Name, next, err)
 		time.Sleep(delay)
 
 		current := n.enabled(notification.ID)

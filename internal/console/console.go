@@ -11,14 +11,14 @@ import (
 type Component string
 
 const (
-	Main   Component = "MAIN"
-	Cfg    Component = "CFG"
-	TCP    Component = "TCP"
-	UDP    Component = "UDP"
-	SSH    Component = "SSH"
-	HTTP   Component = "HTTP"
-	Feed   Component = "FEED"
-	Notify Component = "NTFY"
+	Main Component = "MAIN"
+	Cfg  Component = "CFG"
+	TCP  Component = "TCP"
+	UDP  Component = "UDP"
+	SSH  Component = "SSH"
+	HTTP Component = "HTTP"
+	Feed Component = "FEED"
+	Msg  Component = "MSG"
 )
 
 // Info logs a general informational message to stdout.
