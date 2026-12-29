@@ -1,7 +1,6 @@
 package web
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -131,7 +130,7 @@ func (s *webServer) handleNewNotificationSubmit(w http.ResponseWriter, r *http.R
 	}
 	s.saveNotification(w, r, func(cfg *config.Config) (*config.Notification, error) {
 		cfg.Notifications = append(cfg.Notifications, config.Notification{
-			ID:   strings.ToLower(rand.Text()[:8]),
+			ID:   newID(),
 			Type: config.NotificationEmail,
 		})
 		return &cfg.Notifications[len(cfg.Notifications)-1], nil

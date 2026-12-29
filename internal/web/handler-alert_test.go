@@ -1,0 +1,130 @@
+package web
+
+import (
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/r-smith/deceptifeed/internal/config"
+)
+
+// submitAlert sends the form for the alert with the given ID, with some of the
+// fields changed. A blank ID adds an alert.
+func submitAlert(s *webServer, id string, changes map[string]string) *httptest.ResponseRecorder {
+	fields := map[string]string{
+		"enabled":      "on",
+		"name":         "Busy IPs",
+		"type":         "excessive-hits",
+		"hits":         "50",
+		"minutes":      "5",
+		"quietMinutes": "120",
+	}
+	maps.Copy(fields, changes)
+	form := url.Values{}
+	for name, value := range fields {
+		form.Set(name, value)
+	}
+
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	if id == "" {
+		s.handleNewAlertSubmit(w, r)
+	} else {
+		r.SetPathValue("id", id)
+		s.handleAlertSubmit(w, r)
+	}
+	return w
+}
+
+// TestChangeAlert verifies that alerts can be added, changed, and deleted.
+func TestChangeAlert(t *testing.T) {
+	s := newConfigServer(t)
+	notifyID := addNotification(t, s).ID
+	rules := func() []config.AlertRule { return s.cfg.Load().ThreatFeed.Reporting.Alerts.Rules }
+	original := rules()[0]
+
+	// Add an alert.
+	if w := submitAlert(s, "", map[string]string{"notify": notifyID}); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if len(rules()) != 2 {
+		t.Fatalf("got %d alerts, want 2", len(rules()))
+	}
+	added := rules()[1]
+	if !added.Enabled || added.Name != "Busy IPs" || added.Hits != 50 || added.Minutes != 5 || added.QuietMinutes != 120 || !slices.Equal(added.Notify, []string{notifyID}) {
+		t.Errorf("wrong settings for the new alert: %+v", added)
+	}
+
+	// It's shown on its own page and on the Config page.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", added.ID)
+	alertPage, configPage := httptest.NewRecorder(), httptest.NewRecorder()
+	s.handleAlert(alertPage, r)
+	s.handleConfig(configPage, r)
+	for _, w := range []*httptest.ResponseRecorder{alertPage, configPage} {
+		if body := w.Body.String(); !strings.Contains(body, "</html>") || !strings.Contains(body, "Busy IPs") || !strings.Contains(body, "IT team") {
+			t.Errorf("the page is incomplete or doesn't have the alert: %s", body)
+		}
+	}
+
+	// Change it.
+	if w := submitAlert(s, added.ID, map[string]string{"enabled": "", "name": "Changed"}); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if got := rules()[1]; got.ID != added.ID || got.Enabled || got.Name != "Changed" || len(got.Notify) != 0 {
+		t.Errorf("wrong settings after changing the alert: %+v", got)
+	}
+
+	// Delete both. The original one isn't added again by saving other settings.
+	for _, id := range []string{added.ID, original.ID} {
+		r.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		s.handleDeleteAlert(w, r)
+		if w.Code != http.StatusSeeOther {
+			t.Errorf("got status %d after deleting, want %d", w.Code, http.StatusSeeOther)
+		}
+	}
+	submitThreatFeed(s, nil)
+	if len(rules()) != 0 {
+		t.Errorf("got alerts %+v after deleting, want none", rules())
+	}
+}
+
+// TestChangeAlertErrors verifies that nothing is saved if there's a problem.
+func TestChangeAlertErrors(t *testing.T) {
+	s := newConfigServer(t)
+	before := s.cfg.Load()
+
+	tests := []struct {
+		name    string
+		id      string
+		changes map[string]string
+		code    int
+	}{
+		{"no name", "", map[string]string{"name": " "}, http.StatusBadRequest},
+		{"unknown type", "", map[string]string{"type": "test"}, http.StatusBadRequest},
+		{"no hits", "", map[string]string{"hits": ""}, http.StatusBadRequest},
+		{"zero minutes", "", map[string]string{"minutes": "0"}, http.StatusBadRequest},
+		{"too many quiet minutes", "", map[string]string{"quietMinutes": "1441"}, http.StatusBadRequest},
+		{"deleted alert", "deleted", nil, http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := submitAlert(s, tt.id, tt.changes)
+			if w.Code != tt.code {
+				t.Errorf("got status %d, want %d", w.Code, tt.code)
+			}
+			if tt.code == http.StatusBadRequest && !strings.Contains(w.Body.String(), "form-error") {
+				t.Error("the error isn't shown")
+			}
+		})
+	}
+	if s.cfg.Load() != before {
+		t.Error("the settings changed")
+	}
+}

@@ -364,6 +364,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 		C            *config.Config
 		Failed       map[uint16]error
 		NotifyFailed map[string]error
+		Alerts       []alertRow
 		Reports      []reportRow
 		ExcludeCount int
 		Version      string
@@ -374,6 +375,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 		C:            cfg,
 		Failed:       s.honeypots.Failed(),
 		NotifyFailed: s.notifier.Failed(),
+		Alerts:       newAlertRows(cfg),
 		Reports:      newReportRows(cfg),
 		ExcludeCount: s.db.ExcludeCount(),
 		Version:      config.Version,

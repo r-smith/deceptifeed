@@ -1,9 +1,11 @@
 package web
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
@@ -34,6 +36,11 @@ func (s *webServer) changeConfig(change func(*config.Config) error) error {
 	// Honeypots that can't start are shown on the Config page.
 	_ = s.honeypots.Apply(ready.Servers)
 	return nil
+}
+
+// newID returns a random ID for something new in the settings.
+func newID() string {
+	return strings.ToLower(rand.Text()[:8])
 }
 
 // formError is a problem with a submitted form that the user needs to fix.

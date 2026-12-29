@@ -53,20 +53,29 @@
     </section>
 
     <section>
-      <div class="section-title"><h2>Reports</h2></div>
+      <div class="section-title"><h2>Alerts and reports</h2></div>
       <table class="compact clickable">
         <thead>
-          <tr><th>Name<th>When<th class="hide-small">Sends to
+          <tr><th>Name<th>When<th>State<th class="hide-small">Sends to
         </thead>
         <tbody>
+          {{- range .Alerts }}
+          <tr>
+            <td><a href="/config/alert/{{ .ID }}">{{ .Name }}</a>
+            <td><span class="count">{{ .Hits }}</span> hit{{ if ne .Hits 1 }}s{{ end }} in <span class="count">{{ .Minutes }}</span> minute{{ if ne .Minutes 1 }}s{{ end }}
+            <td>{{ if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ template "send-to" .SendTo }}
+          {{- end }}
           {{- range .Reports }}
           <tr>
             <td><a href="/config/report/{{ .Path }}">{{ .Name }}</a>
             <td>{{ .When }}
-            <td class="hide-small">{{ range $i, $n := .SendTo }}{{ if $i }}, {{ end }}{{ $n.Name }}{{ if not $n.Enabled }} <span class="dim">(off)</span>{{ end }}{{ else }}<span class="dim">Nobody</span>{{ end }}
+            <td><span class="state on">On</span>
+            <td class="hide-small">{{ template "send-to" .SendTo }}
           {{- end }}
         </tbody>
       </table>
+      <a class="button section-end" href="/config/alert/new">Add alert</a>
     </section>
 
     <section>
@@ -106,6 +115,12 @@
     </footer>
   </main>
   <script>
+    // Add thousands separators to the numbers.
+    const numberFormat = new Intl.NumberFormat();
+    document.querySelectorAll('.count').forEach((e) => {
+      e.textContent = numberFormat.format(e.textContent);
+    });
+
     // Open an item by clicking anywhere on its row, unless selecting text.
     document.querySelectorAll('.clickable').forEach((table) => {
       table.addEventListener('click', (event) => {
@@ -117,3 +132,7 @@
   </script>
 </body>
 </html>
+
+{{- define "send-to" }}
+{{- range $i, $n := . }}{{ if $i }}, {{ end }}{{ $n.Name }}{{ if not $n.Enabled }} <span class="dim">(off)</span>{{ end }}{{ else }}<span class="dim">Nobody</span>{{ end }}
+{{- end }}

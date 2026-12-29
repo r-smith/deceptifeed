@@ -1,0 +1,76 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" .NavData }}
+  </header>
+  <main>
+    <div class="title"><h1>{{ if .IsNew }}New alert{{ else }}Alert{{ end }}</h1></div>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form class="settings" method="post" action="{{ .URL }}" autocomplete="off">
+      <section>
+        <h3>General</h3>
+        <div>
+          <label class="check"><input name="enabled" type="checkbox" {{- if .Enabled }} checked{{ end }}> Enabled</label>
+
+          <label for="name">Name</label>
+          <input id="name" name="name" type="text" maxlength="50" value="{{ .Name }}" required aria-describedby="name-hint">
+          <p id="name-hint" class="form-hint">Used as the title in emails and RSS.</p>
+        </div>
+      </section>
+
+      <section>
+        <h3>Alert when</h3>
+        <div>
+          <label for="type">Type</label>
+          <select id="type" name="type">
+            <option value="excessive-hits">Excessive hits</option>
+          </select>
+
+          <label for="hits">Hits from one IP</label>
+          <input id="hits" name="hits" type="number" min="1" max="{{ .MaxHits }}" value="{{ .Hits }}" required aria-describedby="hits-hint">
+          <p id="hits-hint" class="form-hint">Only counts hits that are reported to the threat feed.</p>
+
+          <label for="minutes">Within this many minutes</label>
+          <input id="minutes" name="minutes" type="number" min="1" max="{{ .MaxMinutes }}" value="{{ .Minutes }}" required>
+
+          <label for="quietMinutes">Quiet minutes before alerting again</label>
+          <input id="quietMinutes" name="quietMinutes" type="number" min="1" max="{{ .MaxMinutes }}" value="{{ .QuietMinutes }}" required aria-describedby="quietMinutes-hint">
+          <p id="quietMinutes-hint" class="form-hint">After an alert, the same IP won't cause it again until it has no hits for this long.</p>
+        </div>
+      </section>
+
+      <section>
+        <h3>Notifications</h3>
+        <div>
+          {{- if .Notify }}
+          <h4>Send the alert to</h4>
+          {{- range .Notify }}
+          <label class="check"><input name="notify" type="checkbox" value="{{ .ID }}" {{- if .Checked }} checked{{ end }}> {{ .Name }}{{ if not .Enabled }} <span class="dim">(off)</span>{{ end }}</label>
+          {{- end }}
+          {{- else }}
+          <p class="form-hint">To get this alert by email, add a notification on the Config page.</p>
+          {{- end }}
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save</button>
+        <a class="button" href="/config">Cancel</a>
+        {{- if not .IsNew }}
+        <button type="submit" class="delete" formaction="{{ .URL }}/delete" formnovalidate>Delete</button>
+        {{- end }}
+      </div>
+    </form>
+  </main>
+  <script>
+    // Confirm before deleting the alert.
+    document.querySelector('.delete')?.addEventListener('click', (event) => {
+      if (!confirm('Delete this alert?')) {
+        event.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>
