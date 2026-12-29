@@ -42,6 +42,32 @@ type notificationPage struct {
 	NewPassword bool
 }
 
+// notifyChoice is a notification in a form that something can be sent to.
+type notifyChoice struct {
+	config.Notification
+	Checked bool
+}
+
+// newNotifyChoices returns the choices for a form, with the given IDs checked.
+func newNotifyChoices(notifications []config.Notification, ids []string) []notifyChoice {
+	choices := make([]notifyChoice, len(notifications))
+	for i, n := range notifications {
+		choices[i] = notifyChoice{Notification: n, Checked: slices.Contains(ids, n.ID)}
+	}
+	return choices
+}
+
+// checked returns the notifications that are checked.
+func checked(choices []notifyChoice) []config.Notification {
+	var notifications []config.Notification
+	for _, choice := range choices {
+		if choice.Checked {
+			notifications = append(notifications, choice.Notification)
+		}
+	}
+	return notifications
+}
+
 // errNotificationNotFound is returned when there's no notification with the
 // given ID.
 var errNotificationNotFound = errors.New("notification not found")

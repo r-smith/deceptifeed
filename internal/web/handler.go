@@ -364,14 +364,17 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 		C            *config.Config
 		Failed       map[uint16]error
 		NotifyFailed map[string]error
+		Reports      []reportRow
 		ExcludeCount int
 		Version      string
 		NavData      string
 	}
+	cfg := s.cfg.Load()
 	d := templateData{
-		C:            s.cfg.Load(),
+		C:            cfg,
 		Failed:       s.honeypots.Failed(),
 		NotifyFailed: s.notifier.Failed(),
+		Reports:      newReportRows(cfg),
 		ExcludeCount: s.db.ExcludeCount(),
 		Version:      config.Version,
 		NavData:      "config",

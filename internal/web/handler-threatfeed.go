@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -31,50 +30,15 @@ type threatFeedPage struct {
 	AtomAllowedIPs    string
 	RequireAtomToken  bool
 	AtomToken         string
-	DailyTime         string
-	DailyNotify       []notifyChoice
-	WeeklyDay         string
-	WeeklyTime        string
-	WeeklyNotify      []notifyChoice
 	LogPath           string
 	Port              string
 	EnableTLS         bool
 	CertPath          string
 	KeyPath           string
 
-	// These are the choices and defaults shown in the form.
-	Weekdays       []string
+	// DefaultLogPath is shown in the form if there's no log path.
 	DefaultLogPath string
 }
-
-// notifyChoice is a notification in the form that a report can be sent to.
-type notifyChoice struct {
-	config.Notification
-	Checked bool
-}
-
-// newNotifyChoices returns the choices for the form, with the given IDs checked.
-func newNotifyChoices(notifications []config.Notification, ids []string) []notifyChoice {
-	choices := make([]notifyChoice, len(notifications))
-	for i, n := range notifications {
-		choices[i] = notifyChoice{Notification: n, Checked: slices.Contains(ids, n.ID)}
-	}
-	return choices
-}
-
-// checkedIDs returns the IDs of the notifications that are checked.
-func checkedIDs(choices []notifyChoice) []string {
-	var ids []string
-	for _, choice := range choices {
-		if choice.Checked {
-			ids = append(ids, choice.ID)
-		}
-	}
-	return ids
-}
-
-// weekdays lists the choices for the day of the weekly report.
-var weekdays = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
 
 // handleThreatFeed serves the page for changing the threat feed settings.
 func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +49,6 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 	}
 
 	feed := cfg.ThreatFeed
-	daily, weekly := feed.Reporting.Daily, feed.Reporting.Weekly
 	showThreatFeed(w, threatFeedPage{
 		ExpiryHours:       strconv.Itoa(max(feed.ExpiryHours, 0)),
 		IsPrivateIncluded: feed.IsPrivateIncluded,
@@ -96,11 +59,6 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		AtomAllowedIPs:    formatNetworks(feed.Reporting.AllowedIPs),
 		RequireAtomToken:  feed.Reporting.Token != "",
 		AtomToken:         updateToken(feed.Reporting.Token, true),
-		DailyTime:         fmt.Sprintf("%02d:%02d", daily.Hour, daily.Minute),
-		DailyNotify:       newNotifyChoices(cfg.Notifications, daily.Notify),
-		WeeklyDay:         weekly.Weekday.String(),
-		WeeklyTime:        fmt.Sprintf("%02d:%02d", weekly.Hour, weekly.Minute),
-		WeeklyNotify:      newNotifyChoices(cfg.Notifications, weekly.Notify),
 		LogPath:           cfg.LogPath,
 		Port:              strconv.Itoa(int(feed.Port)),
 		EnableTLS:         feed.EnableTLS,
@@ -114,7 +72,6 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 // page is at a new address if the port or HTTPS was changed.
 func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Request) {
 	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
-	notifications := s.cfg.Load().Notifications
 	p := threatFeedPage{
 		ExpiryHours:       text("expiryHours"),
 		IsPrivateIncluded: r.PostFormValue("includePrivate") != "",
@@ -125,11 +82,6 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		AtomAllowedIPs:    text("atomAllowedIPs"),
 		RequireAtomToken:  r.PostFormValue("requireAtomToken") != "",
 		AtomToken:         text("atomToken"),
-		DailyTime:         text("dailyTime"),
-		DailyNotify:       newNotifyChoices(notifications, r.PostForm["dailyNotify"]),
-		WeeklyDay:         text("weeklyDay"),
-		WeeklyTime:        text("weeklyTime"),
-		WeeklyNotify:      newNotifyChoices(notifications, r.PostForm["weeklyNotify"]),
 		LogPath:           text("logPath"),
 		Port:              text("port"),
 		EnableTLS:         r.PostFormValue("enableTLS") != "",
@@ -163,11 +115,6 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 			return formError(fmt.Sprintf("Allowed IPs for RSS: %v.", err))
 		}
 		feed.Reporting.Token = updateToken(p.AtomToken, p.RequireAtomToken)
-		feed.Reporting.Daily.Time = p.DailyTime
-		feed.Reporting.Daily.Notify = checkedIDs(p.DailyNotify)
-		feed.Reporting.Weekly.Day = p.WeeklyDay
-		feed.Reporting.Weekly.Time = p.WeeklyTime
-		feed.Reporting.Weekly.Notify = checkedIDs(p.WeeklyNotify)
 		cfg.LogPath = p.LogPath
 
 		// Open the new port before saving, in case it can't be used.
@@ -303,7 +250,6 @@ func configAddress(r *http.Request, old config.ThreatFeed, feed config.ThreatFee
 // form.
 func showThreatFeed(w http.ResponseWriter, p threatFeedPage, formErr error) {
 	p.NavData = "config"
-	p.Weekdays = weekdays
 	p.DefaultLogPath = config.DefaultLogPath
 	if formErr != nil {
 		p.Error = formMessage(formErr)

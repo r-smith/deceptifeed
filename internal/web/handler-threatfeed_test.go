@@ -16,9 +16,6 @@ import (
 func submitThreatFeed(s *webServer, changes map[string]string) *httptest.ResponseRecorder {
 	form := url.Values{
 		"expiryHours": {"24"},
-		"dailyTime":   {"06:30"},
-		"weeklyDay":   {"Friday"},
-		"weeklyTime":  {"07:45"},
 		"enableAtom":  {"on"},
 		"port":        {"9000"},
 	}
@@ -52,12 +49,6 @@ func TestChangeThreatFeed(t *testing.T) {
 	if feed.ExpiryHours != 24 {
 		t.Errorf("got %d hours, want 24", feed.ExpiryHours)
 	}
-	if d := feed.Reporting.Daily; d.Hour != 6 || d.Minute != 30 {
-		t.Errorf("got daily time %d:%d, want 6:30", d.Hour, d.Minute)
-	}
-	if wk := feed.Reporting.Weekly; wk.Weekday.String() != "Friday" || wk.Hour != 7 || wk.Minute != 45 {
-		t.Errorf("got weekly time %s %d:%d, want Friday 7:45", wk.Weekday, wk.Hour, wk.Minute)
-	}
 }
 
 // TestChangeThreatFeedErrors verifies that nothing is saved if there's a
@@ -75,8 +66,6 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 		changes map[string]string
 	}{
 		{"hours", map[string]string{"expiryHours": "-1"}},
-		{"time", map[string]string{"dailyTime": "25:00"}},
-		{"day", map[string]string{"weeklyDay": "Someday"}},
 		{"allowed IPs", map[string]string{"allowedIPs": "10.0.0.0/8\r\n10.0.0"}},
 		{"Atom allowed IPs", map[string]string{"atomAllowedIPs": "office"}},
 		{"no port", map[string]string{"port": ""}},

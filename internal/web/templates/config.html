@@ -53,6 +53,23 @@
     </section>
 
     <section>
+      <div class="section-title"><h2>Reports</h2></div>
+      <table class="compact clickable">
+        <thead>
+          <tr><th>Name<th>When<th class="hide-small">Sends to
+        </thead>
+        <tbody>
+          {{- range .Reports }}
+          <tr>
+            <td><a href="/config/report/{{ .Path }}">{{ .Name }}</a>
+            <td>{{ .When }}
+            <td class="hide-small">{{ range $i, $n := .SendTo }}{{ if $i }}, {{ end }}{{ $n.Name }}{{ if not $n.Enabled }} <span class="dim">(off)</span>{{ end }}{{ else }}<span class="dim">Nobody</span>{{ end }}
+          {{- end }}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
       <div class="section-title"><h2>Notifications</h2></div>
       {{- if .C.Notifications }}
       <table class="compact clickable">

@@ -41,40 +41,6 @@
       </section>
 
       <section>
-        <h3>Reports</h3>
-        <div>
-          <label for="dailyTime">Daily report time</label>
-          <input id="dailyTime" name="dailyTime" type="time" value="{{ .DailyTime }}" required>
-          {{- if .DailyNotify }}
-
-          <h4>Send the daily report to</h4>
-          {{- range .DailyNotify }}
-          <label class="check"><input name="dailyNotify" type="checkbox" value="{{ .ID }}" {{- if .Checked }} checked{{ end }}> {{ .Name }}{{ if not .Enabled }} <span class="dim">(off)</span>{{ end }}</label>
-          {{- end }}
-          {{- end }}
-
-          <label for="weeklyDay">Weekly report day</label>
-          <select id="weeklyDay" name="weeklyDay">
-            {{- range .Weekdays }}
-            <option {{- if eq . $.WeeklyDay }} selected{{ end }}>{{ . }}</option>
-            {{- end }}
-          </select>
-
-          <label for="weeklyTime">Weekly report time</label>
-          <input id="weeklyTime" name="weeklyTime" type="time" value="{{ .WeeklyTime }}" required>
-          {{- if .WeeklyNotify }}
-
-          <h4>Send the weekly report to</h4>
-          {{- range .WeeklyNotify }}
-          <label class="check"><input name="weeklyNotify" type="checkbox" value="{{ .ID }}" {{- if .Checked }} checked{{ end }}> {{ .Name }}{{ if not .Enabled }} <span class="dim">(off)</span>{{ end }}</label>
-          {{- end }}
-          {{- else }}
-          <p class="form-hint">To get the reports by email, add a notification on the Config page.</p>
-          {{- end }}
-        </div>
-      </section>
-
-      <section>
         <h3>RSS</h3>
         <div>
           <label class="check spaced"><input name="enableAtom" type="checkbox" {{- if .EnableAtom }} checked{{ end }}> Publish reports as an RSS feed</label>

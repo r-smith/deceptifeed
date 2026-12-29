@@ -1,0 +1,50 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" .NavData }}
+  </header>
+  <main>
+    <div class="title"><h1>{{ if .IsWeekly }}Weekly{{ else }}Daily{{ end }} report</h1></div>
+    {{- if .Error }}
+    <p class="form-error" role="alert">{{ .Error }}</p>
+    {{- end }}
+    <form class="settings" method="post" autocomplete="off">
+      <section>
+        <h3>Schedule</h3>
+        <div>
+          {{- if .IsWeekly }}
+          <label for="day">Day</label>
+          <select id="day" name="day">
+            {{- range .Weekdays }}
+            <option {{- if eq . $.Day }} selected{{ end }}>{{ . }}</option>
+            {{- end }}
+          </select>
+
+          {{- end }}
+          <label for="time">Time</label>
+          <input id="time" name="time" type="time" value="{{ .Time }}" required>
+        </div>
+      </section>
+
+      <section>
+        <h3>Notifications</h3>
+        <div>
+          {{- if .Notify }}
+          <h4>Send the report to</h4>
+          {{- range .Notify }}
+          <label class="check"><input name="notify" type="checkbox" value="{{ .ID }}" {{- if .Checked }} checked{{ end }}> {{ .Name }}{{ if not .Enabled }} <span class="dim">(off)</span>{{ end }}</label>
+          {{- end }}
+          {{- else }}
+          <p class="form-hint">To get this report by email, add a notification on the Config page.</p>
+          {{- end }}
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <button type="submit" class="primary">Save</button>
+        <a class="button" href="/config">Cancel</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

@@ -99,7 +99,7 @@ func TestChangeNotification(t *testing.T) {
 	}
 
 	// Deleting it also removes it from the reports.
-	submitThreatFeed(s, map[string]string{"dailyNotify": added.ID})
+	submitReport(s, "daily", url.Values{"time": {"09:00"}, "notify": {added.ID}})
 	if ids := s.cfg.Load().ThreatFeed.Reporting.Daily.Notify; !slices.Equal(ids, []string{added.ID}) {
 		t.Errorf("got %v for the daily report, want %s", ids, added.ID)
 	}
