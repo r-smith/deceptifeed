@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // NotificationType is a way to send notifications.
@@ -34,6 +35,17 @@ type Notification struct {
 	Security string   `xml:"security,omitempty"`
 	Username string   `xml:"username,omitempty"`
 	Password Secret   `xml:"password"`
+}
+
+// DeleteNotification deletes the notification with the given ID, and removes it
+// from everything that uses it.
+func (c *Config) DeleteNotification(id string) {
+	c.Notifications = slices.DeleteFunc(c.Notifications, func(n Notification) bool { return n.ID == id })
+
+	reporting := &c.ThreatFeed.Reporting
+	for _, ids := range []*[]string{&reporting.Daily.Notify, &reporting.Weekly.Notify} {
+		*ids = slices.DeleteFunc(*ids, func(other string) bool { return other == id })
+	}
 }
 
 // validateNotifications returns an error if any notifications have settings

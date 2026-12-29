@@ -98,8 +98,16 @@ func TestChangeNotification(t *testing.T) {
 		t.Errorf("got username %q and password %q, want both blank", n.Username, n.Password.Value)
 	}
 
+	// Deleting it also removes it from the reports.
+	submitThreatFeed(s, map[string]string{"dailyNotify": added.ID})
+	if ids := s.cfg.Load().ThreatFeed.Reporting.Daily.Notify; !slices.Equal(ids, []string{added.ID}) {
+		t.Errorf("got %v for the daily report, want %s", ids, added.ID)
+	}
 	w = httptest.NewRecorder()
 	s.handleDeleteNotification(w, r)
+	if ids := s.cfg.Load().ThreatFeed.Reporting.Daily.Notify; len(ids) != 0 {
+		t.Errorf("got %v for the daily report after deleting", ids)
+	}
 	if n := len(s.cfg.Load().Notifications); w.Code != http.StatusSeeOther || n != 0 {
 		t.Errorf("got status %d and %d notifications after deleting, want %d and 0", w.Code, n, http.StatusSeeOther)
 	}

@@ -45,8 +45,8 @@ func TestSaveKeepsSettings(t *testing.T) {
     <reporting>
       <enableRSS>false</enableRSS>
       <historyPath>reports.json</historyPath>
-      <daily><time>8:30</time></daily>
-      <weekly><time>7:15</time><day>friday</day></weekly>
+      <daily><time>8:30</time><notify>abc</notify></daily>
+      <weekly><time>7:15</time><day>friday</day><notify>abc</notify><notify>def</notify></weekly>
       <token>rss-token</token>
     </reporting>
     <allowedIP>192.168.1.0/24</allowedIP>

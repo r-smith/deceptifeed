@@ -31,7 +31,7 @@ func TestReportPages(t *testing.T) {
 	if err := os.WriteFile(cfg.ThreatFeed.Reporting.HistoryPath, []byte(saved), 0600); err != nil {
 		t.Fatal(err)
 	}
-	rpt := threatfeed.NewDB(cfg.ThreatFeed).Start()
+	rpt := threatfeed.NewDB(cfg.ThreatFeed).Start(nil)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /reports/{type}", handleReports(rpt))

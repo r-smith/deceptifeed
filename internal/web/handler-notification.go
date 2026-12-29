@@ -120,7 +120,7 @@ func (s *webServer) handleDeleteNotification(w http.ResponseWriter, r *http.Requ
 		if _, err := findNotification(cfg, id); err != nil {
 			return err
 		}
-		cfg.Notifications = slices.DeleteFunc(cfg.Notifications, func(n config.Notification) bool { return n.ID == id })
+		cfg.DeleteNotification(id)
 		return nil
 	})
 	if errors.Is(err, errNotificationNotFound) {

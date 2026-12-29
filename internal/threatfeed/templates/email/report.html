@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+{{ template "report-content.html" . }}
+{{ template "email-footer" . }}
+</body>
+</html>
+
+{{- define "email-footer" }}
+<p style="color: #777; font-family: sans-serif; font-size: 12px; margin-top: 40px;">Sent by Deceptifeed on {{ html .Hostname }}</p>
+{{- end }}

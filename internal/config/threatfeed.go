@@ -40,6 +40,14 @@ type dailySchedule struct {
 	Time   string `xml:"time,omitempty"`
 	Hour   int    `xml:"-"`
 	Minute int    `xml:"-"`
+
+	// Notify has the IDs of the notifications to send the report to.
+	Notify []string `xml:"notify,omitempty"`
+}
+
+// SameTime returns whether two schedules have the same time.
+func (ds dailySchedule) SameTime(other dailySchedule) bool {
+	return ds.Hour == other.Hour && ds.Minute == other.Minute
 }
 
 // weeklySchedule stores the configuration for a recurring weekly event. It
@@ -48,6 +56,11 @@ type weeklySchedule struct {
 	dailySchedule
 	Day     string       `xml:"day,omitempty"`
 	Weekday time.Weekday `xml:"-"`
+}
+
+// SameTime returns whether two schedules have the same day and time.
+func (ws weeklySchedule) SameTime(other weeklySchedule) bool {
+	return ws.Weekday == other.Weekday && ws.dailySchedule.SameTime(other.dailySchedule)
 }
 
 // init prepares a daily schedule by parsing a time string and storing the

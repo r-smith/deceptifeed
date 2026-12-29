@@ -21,13 +21,14 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
-// templateFS holds the report templates.
+// templateFS holds the templates for the Atom feeds and emails.
 //
 //go:embed templates
 var templateFS embed.FS
 
-// reportTemplates is the global cache for pre-compiled report templates.
-var reportTemplates = template.Must(template.ParseFS(templateFS, "templates/*.html", "templates/atom/*.xml"))
+// reportTemplates is the global cache for pre-compiled Atom feed and email
+// templates.
+var reportTemplates = template.Must(template.ParseFS(templateFS, "templates/*.html", "templates/atom/*.xml", "templates/email/*"))
 
 // Report represents a snapshot of threatfeed statistics for a specific time.
 type Report struct {
@@ -118,10 +119,10 @@ func (rpt *Reporter) settingsChanged(before config.Reporting, after config.Repor
 		default:
 		}
 	}
-	if before.Daily != after.Daily {
+	if !before.Daily.SameTime(after.Daily) {
 		notify(rpt.dailyChanged)
 	}
-	if before.Weekly != after.Weekly {
+	if !before.Weekly.SameTime(after.Weekly) {
 		notify(rpt.weeklyChanged)
 	}
 
@@ -141,13 +142,26 @@ const (
 	weekly                           // weekly data collection
 )
 
+func (i reportInterval) String() string {
+	switch i {
+	case hourly:
+		return "hourly"
+	case daily:
+		return "daily"
+	case weekly:
+		return "weekly"
+	default:
+		return "unknown"
+	}
+}
+
 func (i reportInterval) IsHourly() bool { return i == hourly }
 func (i reportInterval) IsDaily() bool  { return i == daily }
 func (i reportInterval) IsWeekly() bool { return i == weekly }
 
 // run generates a report for the specified interval. It pulls the current
 // threatfeed statistics, calculates IP rankings, updates the reporting
-// history, and saves the results to disk.
+// history, saves the results to disk, and sends notifications.
 func (rpt *Reporter) run(interval reportInterval) error {
 	s, snaps := rpt.pullStats(interval)
 
@@ -176,6 +190,8 @@ func (rpt *Reporter) run(interval reportInterval) error {
 		}
 	}
 	rpt.Unlock()
+
+	rpt.notifyReport(interval, s)
 
 	// Save to disk.
 	return rpt.save()

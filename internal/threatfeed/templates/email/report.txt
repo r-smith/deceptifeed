@@ -1,0 +1,20 @@
+Honeypot activity, last {{ if .Interval.IsWeekly }}7 days{{ else }}24 hours{{ end }}
+
+Active IPs: {{ .ActiveIPs }}
+New sightings: {{ .NewIPs }}
+Interactions: {{ .Hits }} hits
+Threat feed size: {{ .FeedSize }} entr{{ if ne .FeedSize 1 }}ies{{ else }}y{{ end }}
+{{- if .MostHits }}
+
+Most hits, last {{ if .Interval.IsWeekly }}7 days{{ else }}24 hours{{ end }}
+{{ range .MostHits }}
+{{ .IP }}: {{ .Count }}
+{{- end }}
+
+Oldest active, all-time
+{{ range .OldestActive }}
+{{ .IP }}: {{ .Count }} day{{ if ne .Count 1 }}s{{ end }}
+{{- end }}
+{{- end }}
+
+Sent by Deceptifeed on {{ .Hostname }}

@@ -10,16 +10,19 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/logmonitor"
+	"github.com/r-smith/deceptifeed/internal/notify"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 	"golang.org/x/net/websocket"
 )
 
 // webServer provides the web page handlers with access to the threatfeed, the
-// honeypots, the application configuration, and the web interface password.
+// honeypots, the notifications, the application configuration, and the web
+// interface password.
 type webServer struct {
 	db        *threatfeed.DB
 	auth      *auth
 	honeypots *honeypot.Manager
+	notifier  *notify.Notifier
 
 	// cfg holds the current settings. It's replaced when settings are changed.
 	cfg atomic.Pointer[config.Config]
@@ -44,8 +47,10 @@ type webServer struct {
 // API to retrieve IP addresses observed interacting with the honeypot servers.
 // It blocks while the server is running.
 func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, honeypots *honeypot.Manager) {
+	notifier := notify.New(c.Notifications)
+
 	// Don't serve the threatfeed if the saved database couldn't be loaded.
-	rpt := db.Start()
+	rpt := db.Start(notifier)
 	if rpt == nil {
 		return
 	}
@@ -59,7 +64,7 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 		console.Error(console.Feed, "Couldn't load the web interface password: %v", pw.loadErr)
 	}
 
-	web := &webServer{db: db, auth: pw, honeypots: honeypots, failed: make(chan struct{})}
+	web := &webServer{db: db, auth: pw, honeypots: honeypots, notifier: notifier, failed: make(chan struct{})}
 	web.cfg.Store(c)
 	web.handler = web.newHandler(rpt)
 

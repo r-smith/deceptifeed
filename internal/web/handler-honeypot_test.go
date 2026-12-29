@@ -13,6 +13,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/logmonitor"
+	"github.com/r-smith/deceptifeed/internal/notify"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
 
@@ -38,7 +39,7 @@ func newConfigServer(t *testing.T) *webServer {
 	}
 
 	db := threatfeed.NewDB(cfg.ThreatFeed)
-	s := &webServer{db: db, honeypots: honeypot.NewManager(db, logmonitor.New())}
+	s := &webServer{db: db, honeypots: honeypot.NewManager(db, logmonitor.New()), notifier: notify.New(nil)}
 	t.Cleanup(s.honeypots.StopAll)
 	s.cfg.Store(cfg)
 	return s

@@ -18,6 +18,7 @@ import (
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
+	"github.com/r-smith/deceptifeed/internal/notify"
 )
 
 // threat stores the interaction history for a unique IP address in the
@@ -63,6 +64,9 @@ type DB struct {
 
 	// reporter records reports and alerts. It's nil until Start is called.
 	reporter *Reporter
+
+	// notifier sends the reports. It's nil until Start is called.
+	notifier *notify.Notifier
 
 	// entries stores all tracked IP addresses and their interaction history.
 	entries map[netip.Addr]*threat
@@ -122,12 +126,14 @@ func NewDB(settings config.ThreatFeed) *DB {
 }
 
 // Start begins the background tasks that maintain the threatfeed and record
-// reports. It returns the Reporter for serving the reports. It returns nil if
-// the saved database couldn't be loaded.
-func (tdb *DB) Start() *Reporter {
+// reports. The reports are sent using the given notifier. It returns the
+// Reporter for serving the reports. It returns nil if the saved database
+// couldn't be loaded.
+func (tdb *DB) Start(notifier *notify.Notifier) *Reporter {
 	if !tdb.isLoaded.Load() {
 		return nil
 	}
+	tdb.notifier = notifier
 
 	// Periodically save the database and reload the exclude list, as needed.
 	const saveInterval = 20 * time.Second
