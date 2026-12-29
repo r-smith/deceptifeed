@@ -43,3 +43,30 @@ func TestReportMessage(t *testing.T) {
 		}
 	}
 }
+
+// TestAlertMessage verifies the email for an alert.
+func TestAlertMessage(t *testing.T) {
+	alert := Alert{
+		Timestamp: time.Date(2026, time.December, 28, 14, 5, 0, 0, time.Local),
+		IP:        netip.MustParseAddr("203.0.113.5"),
+		Name:      "Scans & <probes>",
+		Data:      map[string]any{"hits": 50, "duration": "2m0s"},
+	}
+	msg, err := newAlertMessage(alert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Deceptifeed alert: Scans & <probes> from 203.0.113.5"; msg.Subject != want {
+		t.Errorf("got subject %q, want %q", msg.Subject, want)
+	}
+	for _, text := range []string{msg.Text, msg.HTML} {
+		for _, want := range []string{"IP address: 203.0.113.5", "50 hits in 2 minutes", "December 28, 2026 at 2:05 PM", "Sent by Deceptifeed"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the alert doesn't have %q: %s", want, text)
+			}
+		}
+	}
+	if !strings.Contains(msg.Text, "Scans & <probes>") || !strings.Contains(msg.HTML, "Scans &amp; &lt;probes&gt;") {
+		t.Errorf("the name isn't shown correctly: %s\n%s", msg.Text, msg.HTML)
+	}
+}

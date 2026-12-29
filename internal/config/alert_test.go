@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestLoadAlerts(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got := cfg.ThreatFeed.Reporting.Alerts.Rules; !slices.Equal(got, tt.want) {
+				if got := cfg.ThreatFeed.Reporting.Alerts.Rules; !reflect.DeepEqual(got, tt.want) {
 					t.Errorf("got %+v, want %+v", got, tt.want)
 				}
 				saveTestFile(t, path)
@@ -68,5 +69,21 @@ func TestValidateAlertRules(t *testing.T) {
 		if err := validateAlertRules([]AlertRule{other, rule}); (err == nil) != tt.ok {
 			t.Errorf("%s: got error %v", tt.name, err)
 		}
+	}
+}
+
+// TestDeleteNotificationFromAlerts verifies that deleting a notification
+// removes it from every alert, and leaves the other notifications.
+func TestDeleteNotificationFromAlerts(t *testing.T) {
+	var cfg Config
+	cfg.ThreatFeed.Reporting.Alerts.Rules = []AlertRule{
+		{ID: "one", Notify: []string{"abc", "def"}},
+		{ID: "two", Notify: []string{"abc"}},
+	}
+	cfg.DeleteNotification("abc")
+
+	rules := cfg.ThreatFeed.Reporting.Alerts.Rules
+	if !slices.Equal(rules[0].Notify, []string{"def"}) || len(rules[1].Notify) != 0 {
+		t.Errorf("got %v and %v, want [def] and []", rules[0].Notify, rules[1].Notify)
 	}
 }

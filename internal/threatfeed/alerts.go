@@ -34,10 +34,15 @@ type Alert struct {
 	Data      map[string]any `json:"data"`
 }
 
-// Title returns the name of the alert. Alerts from version 0.80.0 and earlier
-// don't have a name.
-func (a Alert) Title() string {
+// DisplayName returns the name of the alert. Alerts from version 0.80.0 and
+// earlier don't have a name.
+func (a Alert) DisplayName() string {
 	return cmp.Or(a.Name, "High activity")
+}
+
+// Title returns a one-line summary of the alert.
+func (a Alert) Title() string {
+	return fmt.Sprintf("%s from %s", a.DisplayName(), a.IP)
 }
 
 // Duration returns how long the activity lasted, in minutes.

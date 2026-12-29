@@ -51,6 +51,8 @@ func TestSaveKeepsSettings(t *testing.T) {
         <alert id="ghi" type="excessive-hits">
           <name>Busy IPs</name>
           <enabled>true</enabled>
+          <notify>abc</notify>
+          <notify>def</notify>
           <hits>50</hits>
           <minutes>5</minutes>
           <quietMinutes>60</quietMinutes>

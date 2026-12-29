@@ -43,7 +43,11 @@ func (c *Config) DeleteNotification(id string) {
 	c.Notifications = slices.DeleteFunc(c.Notifications, func(n Notification) bool { return n.ID == id })
 
 	reporting := &c.ThreatFeed.Reporting
-	for _, ids := range []*[]string{&reporting.Daily.Notify, &reporting.Weekly.Notify} {
+	lists := []*[]string{&reporting.Daily.Notify, &reporting.Weekly.Notify}
+	for i := range reporting.Alerts.Rules {
+		lists = append(lists, &reporting.Alerts.Rules[i].Notify)
+	}
+	for _, ids := range lists {
 		*ids = slices.DeleteFunc(*ids, func(other string) bool { return other == id })
 	}
 }

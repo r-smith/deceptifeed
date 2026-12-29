@@ -1,0 +1,7 @@
+{{ .DisplayName }}
+
+IP address: {{ .IP }}
+Interactions: {{ .Data.hits }} hits in {{ .Duration }}
+Detected: {{ .Timestamp.Format "January 2, 2006 at 3:04 PM" }}
+
+Sent by Deceptifeed on {{ .Hostname }}

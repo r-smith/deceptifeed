@@ -34,6 +34,9 @@ type AlertRule struct {
 	Name    string    `xml:"name"`
 	Enabled bool      `xml:"enabled"`
 
+	// Notify has the IDs of the notifications to send the alert to.
+	Notify []string `xml:"notify,omitempty"`
+
 	// These are used by AlertExcessiveHits. An alert is created when an IP
 	// reaches this many hits within this many minutes. The IP must then be quiet
 	// for QuietMinutes before it can cause the alert again.

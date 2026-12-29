@@ -476,8 +476,8 @@ func waitUntil(target time.Time, changed <-chan struct{}) bool {
 	return true
 }
 
-// startAlerts records alerts as they arrive in the alert queue. Only the most
-// recent alerts are kept.
+// startAlerts records alerts as they arrive in the alert queue, and sends
+// notifications for them. Only the most recent alerts are kept.
 func (rpt *Reporter) startAlerts() {
 	for a := range rpt.db.alertQueue {
 		rpt.Lock()
@@ -486,6 +486,8 @@ func (rpt *Reporter) startAlerts() {
 			rpt.history.Alerts = rpt.history.Alerts[1:]
 		}
 		rpt.Unlock()
+
+		rpt.notifyAlert(a)
 
 		if err := rpt.save(); err != nil {
 			console.Error(console.Feed, "Couldn't save alerts: %v", err)
