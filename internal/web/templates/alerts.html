@@ -12,14 +12,15 @@
         {{- if . }}
         <table class="compact reports">
           <thead>
-            <tr><th>Time<th>IP address<th>Activity
+            <tr><th>Time<th>Alert<th>IP address<th class="hide-small">Activity
           </thead>
           <tbody>
             {{- range . }}
             <tr>
               <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
+              <td>{{ .DisplayName }}</td>
               <td class="ip">{{ .IP }}</td>
-              <td><span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}</td>
+              <td class="hide-small"><span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}</td>
             {{- end }}
           </tbody>
         </table>

@@ -54,6 +54,8 @@ func TestReportPages(t *testing.T) {
 		{"/reports/daily/20261225T0900Z", http.StatusOK, "203.0.113.1"},
 		{"/reports/daily/20261226T0900Z", http.StatusOK, "203.0.113.2"},
 		{"/reports/alerts", http.StatusOK, "hits in 8 minutes"},
+		{"/reports/alerts", http.StatusOK, "<td>High activity</td>"},
+		{"/reports/alerts", http.StatusOK, "<td>Scans &amp; &lt;probes&gt;</td>"},
 		{"/reports/daily.xml", http.StatusOK, `/reports/daily/20261225T0900Z"`},
 		{"/reports/hourly.xml", http.StatusOK, `/reports/hourly?time=20261226T1100Z"`},
 		{"/reports/alerts.xml", http.StatusOK, `/reports/alerts?ip=203.0.113.3&amp;time=20261226T1000Z"`},
