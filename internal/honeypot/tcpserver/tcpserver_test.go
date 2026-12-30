@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -112,5 +113,35 @@ func TestStartPortInUse(t *testing.T) {
 	if second, err := Start(srv, feed); err == nil {
 		second.Close()
 		t.Error("two honeypots started on the same port")
+	}
+}
+
+// TestConnectionAlert verifies that connecting causes an alert, even if nothing
+// is sent or logged.
+func TestConnectionAlert(t *testing.T) {
+	srv, _ := newTestServer(t)
+	srv.LogConnections = false
+
+	dir := t.TempDir()
+	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
+	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+	feed := threatfeed.NewDB(settings)
+	feed.SetAlertRules([]config.AlertRule{{ID: "test", Type: config.AlertConnection, Enabled: true, QuietMinutes: 60}})
+	reports := feed.Start(nil)
+
+	honeypot, err := Start(srv, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer honeypot.Close()
+	connect(t, srv)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for len(reports.Alerts()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	alerts := reports.Alerts()
+	if len(alerts) != 1 || alerts[0].Data["honeypot"] != "TCP" || alerts[0].Data["port"] != srv.Port {
+		t.Errorf("got alerts %+v, want one for port %d", alerts, srv.Port)
 	}
 }

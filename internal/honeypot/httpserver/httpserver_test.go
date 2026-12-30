@@ -342,3 +342,64 @@ func TestErrorPage(t *testing.T) {
 		})
 	}
 }
+
+// TestConnectionAlert verifies that a connection causes one alert, and which IP
+// it has if the honeypot is behind a proxy.
+func TestConnectionAlert(t *testing.T) {
+	const direct, client = "127.0.0.1", "203.0.113.5"
+	tests := []struct {
+		name        string
+		serverType  config.ServerType
+		header      string
+		sendRequest bool
+		want        string
+	}{
+		{"request", config.HTTP, "", true, direct},
+		{"no request", config.HTTP, "", false, direct},
+		{"request through a proxy", config.HTTP, "X-Real-Ip", true, client},
+		{"request without the header", config.HTTP, "X-Test", true, direct},
+		{"no request behind a proxy", config.HTTP, "X-Real-Ip", false, direct},
+		{"no request behind a proxy with HTTPS", config.HTTPS, "X-Real-Ip", false, direct},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, _ := newTestServer(t, tt.serverType)
+			srv.LogConnections = false
+			srv.SourceIPHeader = tt.header
+
+			dir := t.TempDir()
+			settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
+			settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+			feed := threatfeed.NewDB(settings)
+			feed.SetAlertRules([]config.AlertRule{{ID: "test", Type: config.AlertConnection, Enabled: true, QuietMinutes: 60}})
+			reports := feed.Start(nil)
+
+			honeypot, err := Start(srv, feed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer honeypot.Close()
+			conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", srv.Port))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.sendRequest {
+				fmt.Fprintf(conn, "GET / HTTP/1.1\r\nHost: test\r\nX-Real-Ip: %s\r\n\r\n", client)
+				if _, err := conn.Read(make([]byte, 1)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			conn.Close()
+
+			deadline := time.Now().Add(5 * time.Second)
+			for len(reports.Alerts()) == 0 && time.Now().Before(deadline) {
+				time.Sleep(10 * time.Millisecond)
+			}
+			time.Sleep(50 * time.Millisecond) // Leave time for a second alert.
+			alerts := reports.Alerts()
+			if len(alerts) != 1 || alerts[0].IP.String() != tt.want {
+				t.Errorf("got alerts %+v, want one from %s", alerts, tt.want)
+			}
+		})
+	}
+}

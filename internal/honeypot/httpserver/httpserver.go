@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/certutil"
@@ -129,9 +130,15 @@ func (h *honeypot) Close() error {
 // listen configures the HTTP or HTTPS server and begins serving clients in the
 // background.
 func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (*honeypot, error) {
+	// noRequest has the open connections that haven't sent a request. It's only
+	// used if the client's IP comes from a header, since each request is checked
+	// for connection alerts instead of the connection.
+	var noRequest sync.Map
+	useHeader := srv.SourceIPHeader != ""
+
 	s := &http.Server{
 		Addr:              net.JoinHostPort("", strconv.Itoa(int(srv.Port))),
-		Handler:           handleRequest(srv, response, feed),
+		Handler:           handleRequest(srv, response, feed, &noRequest),
 		ErrorLog:          log.New(io.Discard, "", log.LstdFlags),
 		ReadTimeout:       time.Duration(srv.SessionTimeout) * time.Second,
 		WriteTimeout:      time.Duration(srv.SessionTimeout) * time.Second * 2,
@@ -142,8 +149,17 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 			return context.WithValue(ctx, "conn", c)
 		},
 		ConnState: func(c net.Conn, state http.ConnState) {
-			if state == http.StateNew && (srv.LogConnections || srv.ReportConnections) {
+			switch state {
+			case http.StateNew:
+				if useHeader {
+					noRequest.Store(c, nil)
+				}
 				go handleConnection(c, srv, feed)
+			case http.StateClosed:
+				if _, ok := noRequest.LoadAndDelete(c); ok {
+					evt := eventdata.FromConn(c)
+					feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
+				}
 			}
 		},
 
@@ -215,13 +231,14 @@ func configureTLS(s *http.Server, srv *config.Server) error {
 
 // handleRequest processes incoming HTTP and HTTPS client requests. It logs the
 // details of each request, updates the threatfeed, and serves responses based
-// on the honeypot configuration.
-func handleRequest(srv *config.Server, response *responseConfig, feed *threatfeed.DB) http.HandlerFunc {
+// on the honeypot configuration. The connection is removed from noRequest.
+func handleRequest(srv *config.Server, response *responseConfig, feed *threatfeed.DB, noRequest *sync.Map) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Record the connection details.
 		evt := eventdata.Connection{}
 		if c, ok := r.Context().Value("conn").(net.Conn); ok {
 			evt = eventdata.FromConn(c)
+			noRequest.Delete(c)
 		}
 
 		// If configured to use a proxy header, extract the client IP and
@@ -251,6 +268,10 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 			default:
 				evt.ProxyError = "multiple instances of header " + srv.SourceIPHeader
 			}
+
+			// The connection was from the proxy, so check for connection alerts
+			// here instead, using the client's IP.
+			feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
 		}
 
 		// Record the HTTP request information.
@@ -326,6 +347,9 @@ func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	reported := false
 	if srv.ReportConnections {
 		reported = feed.Update(evt.SourceIP)
+	}
+	if srv.SourceIPHeader == "" {
+		feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
 	}
 	if srv.LogConnections {
 		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)

@@ -85,6 +85,7 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	if srv.ReportConnections {
 		reported = feed.Update(evt.SourceIP)
 	}
+	feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
 	if srv.LogConnections {
 		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)
 		console.Debug(console.TCP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
