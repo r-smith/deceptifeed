@@ -26,6 +26,7 @@
           <label for="type">Type</label>
           <select id="type" name="type">
             <option value="excessive-hits" {{- if eq .Type "excessive-hits" }} selected{{ end }}>Excessive hits</option>
+            <option value="connection" {{- if eq .Type "connection" }} selected{{ end }}>Connection</option>
             <option value="ssh-login" {{- if eq .Type "ssh-login" }} selected{{ end }}>SSH login</option>
           </select>
 
@@ -38,6 +39,8 @@
             <label for="minutes">Within this many minutes</label>
             <input id="minutes" name="minutes" type="number" value="{{ .Minutes }}">
           </div>
+
+          <p class="form-hint" data-show="type=connection" {{- if ne .Type "connection" }} hidden{{ end }}>Alerts as soon as someone connects to a honeypot. UDP honeypots aren't included.</p>
 
           <div data-show="type=ssh-login" {{- if ne .Type "ssh-login" }} hidden{{ end }}>
             <label for="usernames">Usernames</label>
@@ -55,7 +58,7 @@
         </div>
       </section>
 
-      <section class="alert-limits" data-show="type=ssh-login" {{- if ne .Type "ssh-login" }} hidden{{ end }}>
+      <section class="alert-limits" data-show="type=connection,ssh-login" {{- if eq .Type "excessive-hits" }} hidden{{ end }}>
         <h3>Applies to</h3>
         <div>
           <label for="from">From</label>
@@ -81,7 +84,7 @@
           </select>
           <div data-show="honeypots=some" {{- if .AllHoneypots }} hidden{{ end }}>
             {{- range .Honeypots }}
-            <label class="check"><input name="honeypot" type="checkbox" value="{{ .Port }}" {{- if .Checked }} checked{{ end }}> SSH on port {{ .Port }}{{ if .IsDeleted }} <span class="dim">(deleted)</span>{{ else if .IsOff }} <span class="dim">(off)</span>{{ end }}</label>
+            <label class="check" {{- if .IsOther }} data-show="type=connection" {{- if ne $.Type "connection" }} hidden{{ end }}{{ end }}><input name="honeypot" type="checkbox" value="{{ .Port }}" {{- if .Checked }} checked{{ end }}> {{ .Type }} on port {{ .Port }}{{ if .IsDeleted }} <span class="dim">(deleted)</span>{{ else if .IsOff }} <span class="dim">(off)</span>{{ end }}</label>
             {{- end }}
           </div>
           {{- end }}
@@ -115,8 +118,8 @@
     // Only show the fields that go with the selected options.
     function updateFields() {
       document.querySelectorAll('[data-show]').forEach((e) => {
-        const [id, value] = e.dataset.show.split('=');
-        e.hidden = document.getElementById(id).value !== value;
+        const [id, values] = e.dataset.show.split('=');
+        e.hidden = !values.split(',').includes(document.getElementById(id).value);
       });
     }
     document.querySelector('form.settings').addEventListener('change', updateFields);

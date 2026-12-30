@@ -24,7 +24,8 @@ func TestReportPages(t *testing.T) {
   "alerts": [
     {"timestamp": "2026-12-26T10:00:00Z", "ip": "203.0.113.3", "category": 1, "data": {"hits": 1000, "duration": "7m30s"}},
     {"timestamp": "2026-12-26T10:05:00Z", "ip": "203.0.113.4", "category": 1, "rule_id": "abc", "name": "Scans & <probes>", "data": {"hits": 50, "duration": "1m"}},
-    {"timestamp": "2026-12-26T10:10:00Z", "ip": "203.0.113.5", "category": 2, "rule_id": "def", "name": "SSH", "data": {"username": "<root>", "port": 2222}}
+    {"timestamp": "2026-12-26T10:10:00Z", "ip": "203.0.113.5", "category": 2, "rule_id": "def", "name": "SSH", "data": {"username": "<root>", "port": 2222}},
+    {"timestamp": "2026-12-26T10:15:00Z", "ip": "203.0.113.6", "category": 3, "rule_id": "ghi", "name": "Connection", "data": {"honeypot": "TCP", "port": 23}}
   ]
 }`
 	cfg := &config.Config{FilePath: filepath.Join(t.TempDir(), "config.xml")}
@@ -59,6 +60,8 @@ func TestReportPages(t *testing.T) {
 		{"/reports/alerts", http.StatusOK, "Tried to log in as &lt;root&gt;"},
 		{"/reports/alerts.xml", http.StatusOK, "Username: &lt;root&gt;"},
 		{"/reports/alerts.xml", http.StatusOK, "SSH on port 2222"},
+		{"/reports/alerts", http.StatusOK, "Connected to TCP on port 23"},
+		{"/reports/alerts.xml", http.StatusOK, "Connected to: TCP on port 23"},
 		{"/reports/alerts", http.StatusOK, "<td>Scans &amp; &lt;probes&gt;</td>"},
 		{"/reports/daily.xml", http.StatusOK, `/reports/daily/20261225T0900Z"`},
 		{"/reports/hourly.xml", http.StatusOK, `/reports/hourly?time=20261226T1100Z"`},

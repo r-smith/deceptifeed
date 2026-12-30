@@ -52,24 +52,36 @@ type alertPage struct {
 // honeypotChoice is a honeypot in the form that can cause an alert.
 type honeypotChoice struct {
 	Port      uint16
+	Type      string
 	Checked   bool
 	IsOff     bool
 	IsDeleted bool
+
+	// IsOther is whether it's a different type than SSH. These can't cause SSH
+	// login alerts.
+	IsOther bool
 }
 
 // newHoneypotChoices returns the choices for a form, with the given ports
-// checked. Ports that no longer have an SSH honeypot are included if they're
-// checked.
+// checked. Ports that no longer have a honeypot are included if they're checked.
+// UDP honeypots aren't included, since they can't cause these alerts.
 func newHoneypotChoices(servers []config.Server, ports []uint16) []honeypotChoice {
 	var choices []honeypotChoice
 	for _, srv := range servers {
-		if srv.Type == config.SSH {
-			choices = append(choices, honeypotChoice{Port: srv.Port, Checked: slices.Contains(ports, srv.Port), IsOff: !srv.Enabled})
+		if srv.Type == config.UDP {
+			continue
 		}
+		choices = append(choices, honeypotChoice{
+			Port:    srv.Port,
+			Type:    strings.ToUpper(srv.Type.String()),
+			Checked: slices.Contains(ports, srv.Port),
+			IsOff:   !srv.Enabled,
+			IsOther: srv.Type != config.SSH,
+		})
 	}
 	for _, port := range ports {
 		if !slices.ContainsFunc(choices, func(c honeypotChoice) bool { return c.Port == port }) {
-			choices = append(choices, honeypotChoice{Port: port, Checked: true, IsDeleted: true})
+			choices = append(choices, honeypotChoice{Port: port, Type: "Honeypot", Checked: true, IsDeleted: true})
 		}
 	}
 	return choices
@@ -112,12 +124,14 @@ type alertRow struct {
 	SendTo []config.Notification
 }
 
-// SSHLogins describes the logins that cause an SSH login alert.
-func (r alertRow) SSHLogins() string {
+// When describes what causes the alert. It's not used for excessive hits alerts.
+func (r alertRow) When() string {
 	const limit = 3
 
 	text := "Any SSH login"
-	if names := r.Usernames; len(names) > limit {
+	if r.Type == config.AlertConnection {
+		text = "Any connection"
+	} else if names := r.Usernames; len(names) > limit {
 		text = fmt.Sprintf("SSH login as %s, or %d more", strings.Join(names[:limit], ", "), len(names)-limit)
 	} else if len(names) > 0 {
 		text = "SSH login as " + strings.Join(names, ", ")
@@ -294,6 +308,10 @@ func parseAlert(p alertPage, rule *config.AlertRule) error {
 		if updated.Minutes, err = parseAlertNumber("minutes", p.Minutes, config.MaxAlertMinutes); err != nil {
 			return err
 		}
+	case config.AlertConnection:
+		if err := parseAlertLimits(p, &updated); err != nil {
+			return err
+		}
 	case config.AlertSSHLogin:
 		updated.Usernames = parseLines(p.Usernames)
 		updated.Passwords = parseLines(p.Passwords)
@@ -330,7 +348,7 @@ func parseAlertLimits(p alertPage, rule *config.AlertRule) error {
 		return nil
 	}
 	for _, honeypot := range p.Honeypots {
-		if honeypot.Checked {
+		if honeypot.Checked && (rule.Type != config.AlertSSHLogin || !honeypot.IsOther) {
 			rule.Honeypots = append(rule.Honeypots, honeypot.Port)
 		}
 	}

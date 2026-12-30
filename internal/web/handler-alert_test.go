@@ -172,13 +172,16 @@ func TestChangeAlertLimits(t *testing.T) {
 		if got.FromPrivate != tt.private || formatNetworks(got.FromIPs) != tt.ips || !got.IncludeExcluded || len(got.Honeypots) != 0 {
 			t.Errorf("%s: wrong settings: %+v", tt.text, got)
 		}
-		if text := (alertRow{AlertRule: got}).SSHLogins(); text != tt.text {
+		if text := (alertRow{AlertRule: got}).When(); text != tt.text {
 			t.Errorf("got %q, want %q", text, tt.text)
 		}
 	}
 
 	// The alert keeps its honeypot when the honeypot's port is changed.
-	submitAlert(s, id, map[string]string{"type": "ssh-login", "ignoreExcluded": "on", "honeypots": "some", "honeypot": "8080"})
+	submitAlert(s, id, map[string]string{"type": "connection", "ignoreExcluded": "on", "honeypots": "some", "honeypot": "8080"})
+	if text := (alertRow{AlertRule: rule()}).When(); text != "Any connection on port 8080" {
+		t.Errorf("got %q for a connection", text)
+	}
 	if got := rule(); got.IncludeExcluded || !slices.Equal(got.Honeypots, []uint16{8080}) {
 		t.Errorf("wrong settings: %+v", got)
 	}
@@ -189,7 +192,12 @@ func TestChangeAlertLimits(t *testing.T) {
 		t.Errorf("got honeypots %v after changing the port, want 8081", got.Honeypots)
 	}
 
-	// None of this is kept for other types.
+	// An HTTP honeypot can't cause an SSH login alert.
+	if w := submitAlert(s, id, map[string]string{"type": "ssh-login", "honeypots": "some", "honeypot": "8081"}); w.Code != http.StatusBadRequest {
+		t.Errorf("got status %d for an SSH login on an HTTP honeypot, want %d", w.Code, http.StatusBadRequest)
+	}
+
+	// None of this is kept for excessive hits.
 	submitAlert(s, id, map[string]string{"from": "private", "honeypots": "some", "honeypot": "8081"})
 	if got := rule(); got.FromPrivate || len(got.Honeypots) != 0 {
 		t.Errorf("wrong settings for another type: %+v", got)
