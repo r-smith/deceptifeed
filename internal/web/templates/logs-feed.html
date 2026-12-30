@@ -1,0 +1,39 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" "logs" }}
+  </header>
+
+  <main class="wide">
+    <div class="title"><h1>Feed access</h1></div>
+    <div class="with-menu">
+      {{- template "logs-menu" "/logs/feed" }}
+      <div>
+        {{- if .Data }}
+        <p class="dim">Requests since Deceptifeed started on {{ .Since.Format "January 2 at 3:04 PM" }}</p>
+        <table class="data logs">
+          <thead>
+            <tr><th>Last request<th>Source IP<th>Feed<th>Result<th class="number">Requests<th class="client">Client
+          </thead>
+          <tbody>
+            {{- range .Data }}
+            <tr><td class="time">{{ .Last.Format "2006-01-02 15:04:05" }}<td class="ip">{{ .IP }}<td class="feed event">{{ .Feed }}<td class="level {{ if .IsAllowed }}INFO{{ else }}ERROR{{ end }}">{{ .Result }}<td class="count">{{ .Count }}<td class="client extra" title="{{ .Client }}">{{ .Client }}</td>
+            {{- end }}
+          </tbody>
+        </table>
+        {{- else }}
+        <p class="empty">No requests since Deceptifeed started on {{ .Since.Format "January 2 at 3:04 PM" }}.</p>
+        {{- end }}
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Add thousands separators to the numbers.
+    const numberFormat = new Intl.NumberFormat();
+    document.querySelectorAll('.count').forEach((e) => {
+      e.textContent = numberFormat.format(e.textContent);
+    });
+  </script>
+</body>
+</html>

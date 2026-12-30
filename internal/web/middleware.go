@@ -16,16 +16,16 @@ func enforcePrivateIP(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return config.Access{} }, next)
 }
 
-// enforceFeedAccess restricts access to the threatfeed.
+// enforceFeedAccess restricts access to the threatfeed, and logs each request.
 func (s *webServer) enforceFeedAccess(next http.HandlerFunc) http.HandlerFunc {
 	access := func() config.Access { return s.cfg.Load().ThreatFeed.Access }
-	return enforceAccess(access, s.requireToken(access, next))
+	return s.logRequest(enforceAccess(access, s.requireToken(access, next)))
 }
 
-// enforceAtomAccess restricts access to the Atom reports.
+// enforceAtomAccess restricts access to the Atom reports, and logs each request.
 func (s *webServer) enforceAtomAccess(next http.HandlerFunc) http.HandlerFunc {
 	access := func() config.Access { return s.cfg.Load().ThreatFeed.Reporting.Access }
-	return enforceAccess(access, s.requireToken(access, next))
+	return s.logRequest(enforceAccess(access, s.requireToken(access, next)))
 }
 
 // requireAtom hides the Atom reports if they're turned off.

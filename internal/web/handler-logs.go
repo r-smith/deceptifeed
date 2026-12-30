@@ -134,6 +134,11 @@ func handleLogConsole(w http.ResponseWriter, r *http.Request) {
 	_ = parsedTemplates.ExecuteTemplate(w, "logs-console.html", console.History())
 }
 
+// handleLogFeed serves the requests for the threatfeed as a web page.
+func (s *webServer) handleLogFeed(w http.ResponseWriter, r *http.Request) {
+	_ = parsedTemplates.ExecuteTemplate(w, "logs-feed.html", map[string]any{"Data": s.feedLog.list(), "Since": startTime})
+}
+
 // fetchEntries decodes log entries of a specific type from r. It returns the
 // newest entries first, up to the limit. The entries in r can be in any order,
 // since r may combine several log files.

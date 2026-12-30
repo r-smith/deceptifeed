@@ -30,6 +30,9 @@ type webServer struct {
 	// saveMu allows only one change to the settings at a time.
 	saveMu sync.Mutex
 
+	// feedLog has the latest requests for the threatfeed and Atom reports.
+	feedLog feedLog
+
 	// handler serves the web pages.
 	handler http.Handler
 
@@ -129,6 +132,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /reports/{type}/{id}", enforcePrivateIP(s.requireLogin(handleReport(rpt))))
 	mux.HandleFunc("GET /logs", enforcePrivateIP(s.requireLogin(handleLogsMain)))
 	mux.HandleFunc("GET /logs/console", enforcePrivateIP(s.requireLogin(handleLogConsole)))
+	mux.HandleFunc("GET /logs/feed", enforcePrivateIP(s.requireLogin(s.handleLogFeed)))
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	// Threatfeed.
