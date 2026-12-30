@@ -1,0 +1,26 @@
+{{ template "head" . }}
+<body>
+  <header>
+    {{- template "nav" "logs" }}
+  </header>
+
+  <main class="wide">
+    <div class="title"><h1>Console</h1></div>
+    <div class="with-menu">
+      {{- template "logs-menu" "/logs/console" }}
+      <div>
+        <table class="data logs">
+          <thead>
+            <tr><th>Time<th>Level<th>Source<th>Message
+          </thead>
+          <tbody>
+            {{- range . }}
+            <tr><td class="time">{{ .Time.Format "2006-01-02 15:04:05" }}<td class="level {{ .Level }}">{{ .Level }}<td class="level event">{{ .Component }}<td class="message">{{ .Message }}</td>
+            {{- end }}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

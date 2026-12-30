@@ -128,6 +128,7 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("GET /reports/rss", enforcePrivateIP(s.requireLogin(s.handleAtomURLs)))
 	mux.HandleFunc("GET /reports/{type}/{id}", enforcePrivateIP(s.requireLogin(handleReport(rpt))))
 	mux.HandleFunc("GET /logs", enforcePrivateIP(s.requireLogin(handleLogsMain)))
+	mux.HandleFunc("GET /logs/console", enforcePrivateIP(s.requireLogin(handleLogConsole)))
 	mux.HandleFunc("GET /logs/{logtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	mux.HandleFunc("GET /logs/{logtype}/{subtype}", enforcePrivateIP(s.requireLogin(s.handleLogs)))
 	// Threatfeed.

@@ -60,7 +60,11 @@ func Errors(c Component, prefix string, err error) {
 	Error(c, "%s%v", prefix, err)
 }
 
+// print writes a message to w, and adds it to the history.
 func print(w io.Writer, level string, c Component, msg string, args ...any) {
 	userMsg := fmt.Sprintf(msg, args...)
 	fmt.Fprintf(w, "%-5s | %-4s | %s\n", level, c, userMsg)
+	if level != "DEBUG" {
+		record(level, c, userMsg)
+	}
 }

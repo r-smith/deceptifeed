@@ -224,12 +224,12 @@ func TestRequireLogin(t *testing.T) {
 		return w.Code, w.Header().Get("Location")
 	}
 
-	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/reports", "/reports/daily", "/reports/alerts", "/reports/daily/20261226T0900Z", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/logs/console", "/reports", "/reports/daily", "/reports/alerts", "/reports/daily/20261226T0900Z", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
 		if code, location := get(path, nil); code != http.StatusSeeOther || !strings.HasPrefix(location, "/login") {
 			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
 		}
 	}
-	for _, path := range []string{"/", "/webfeed", "/logs", "/live", "/docs", "/config"} {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/console", "/live", "/docs", "/config"} {
 		if code, _ := get(path, session); code != http.StatusOK {
 			t.Errorf("%s: got status %d when logged in, want %d", path, code, http.StatusOK)
 		}

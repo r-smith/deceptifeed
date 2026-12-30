@@ -508,6 +508,23 @@ main th a:hover {
     width: 1%;
 }
 
+.data .level {
+    white-space: nowrap;
+    width: 1%;
+}
+
+.data .INFO {
+    color: var(--green);
+}
+
+.data .WARN {
+    color: var(--yellow);
+}
+
+.data .ERROR {
+    color: var(--red);
+}
+
 .data .count {
     color: var(--yellow);
     text-align: right;
@@ -1406,6 +1423,7 @@ main.login {
     }
 
     .logs td.time,
+    .logs td.level,
     .live td.time {
         flex: none;
         width: auto;
@@ -1418,6 +1436,7 @@ main.login {
     }
 
     .logs td.main:last-child,
+    .logs td.message,
     .live td.main {
         flex-basis: 100%;
     }

@@ -22,5 +22,11 @@
             <li><a href="/logs/http/host" {{- if eq . "/logs/http/host" }} aria-current="page"{{ end }}>Hosts</a></li>
           </ul>
         </div>
+        <div>
+          <h2>System</h2>
+          <ul>
+            <li><a href="/logs/console" {{- if eq . "/logs/console" }} aria-current="page"{{ end }}>Console</a></li>
+          </ul>
+        </div>
       </nav>
 {{- end }}
