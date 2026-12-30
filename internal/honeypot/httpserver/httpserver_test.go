@@ -367,9 +367,7 @@ func TestConnectionAlert(t *testing.T) {
 			srv.LogConnections = false
 			srv.SourceIPHeader = tt.header
 
-			dir := t.TempDir()
-			settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
-			settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+			settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(t.TempDir(), "feed.csv")}
 			feed := threatfeed.NewDB(settings)
 			feed.SetAlertRules([]config.AlertRule{{ID: "test", Type: config.AlertConnection, Enabled: true, QuietMinutes: 60}})
 			reports := feed.Start(nil)
@@ -411,9 +409,7 @@ func TestRequestAlert(t *testing.T) {
 	srv.LogInteractions = false
 	srv.SourceIPHeader = "X-Real-Ip"
 
-	dir := t.TempDir()
-	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
-	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(t.TempDir(), "feed.csv")}
 	feed := threatfeed.NewDB(settings)
 	feed.SetAlertRules([]config.AlertRule{{
 		ID:           "test",

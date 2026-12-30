@@ -117,9 +117,7 @@ func TestLoginAlert(t *testing.T) {
 	srv, _ := newTestServer(t)
 	srv.LogInteractions = false
 
-	dir := t.TempDir()
-	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
-	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(t.TempDir(), "feed.csv")}
 	rules := []config.AlertRule{{
 		ID:           "test",
 		Type:         config.AlertSSHLogin,
