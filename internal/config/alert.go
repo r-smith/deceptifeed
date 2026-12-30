@@ -4,6 +4,8 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"net/netip"
+	"slices"
 )
 
 // AlertType is the kind of activity that causes an alert.
@@ -48,11 +50,44 @@ type AlertRule struct {
 	Hits    int `xml:"hits,omitempty"`
 	Minutes int `xml:"minutes,omitempty"`
 
+	// These limit which IPs and honeypots can cause an alert. They aren't used by
+	// AlertExcessiveHits. If FromPrivate is false and there are no FromIPs, any
+	// IP can. If there are no Honeypots, which are port numbers, all of them can.
+	FromPrivate     bool      `xml:"fromPrivateIPs,omitempty"`
+	FromIPs         []Network `xml:"fromIP,omitempty"`
+	IncludeExcluded bool      `xml:"includeExcludedIPs,omitempty"`
+	Honeypots       []uint16  `xml:"honeypot,omitempty"`
+
 	// These are used by AlertSSHLogin. An alert is created when a login matches
 	// both. In each value, "*" matches any text. Anything matches if there are no
 	// values.
 	Usernames []string `xml:"username,omitempty"`
 	Passwords []string `xml:"password,omitempty"`
+}
+
+// AllowsSource returns whether an IP can cause an alert.
+func (r *AlertRule) AllowsSource(ip netip.Addr) bool {
+	if !r.FromPrivate && len(r.FromIPs) == 0 {
+		return true
+	}
+	return (r.FromPrivate && isPrivateIP(ip)) ||
+		slices.ContainsFunc(r.FromIPs, func(network Network) bool { return network.Contains(ip) })
+}
+
+// AllowsHoneypot returns whether activity on the honeypot using the given port
+// can cause an alert.
+func (r *AlertRule) AllowsHoneypot(port uint16) bool {
+	return len(r.Honeypots) == 0 || slices.Contains(r.Honeypots, port)
+}
+
+// ChangeHoneypotPort updates the alert rules after a honeypot's port is changed.
+func (c *Config) ChangeHoneypotPort(before uint16, after uint16) {
+	for i := range c.Alerts.Rules {
+		ports := c.Alerts.Rules[i].Honeypots
+		if index := slices.Index(ports, before); index != -1 {
+			ports[index] = after
+		}
+	}
 }
 
 // defaultAlertRules returns the rules to use if the configuration file doesn't

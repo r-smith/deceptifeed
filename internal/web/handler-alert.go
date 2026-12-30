@@ -36,23 +36,68 @@ type alertPage struct {
 	Usernames string
 	Passwords string
 
+	// These limit what can cause an alert. They aren't used by excessive hits
+	// alerts. From is "any", "private", or "list". FromIPs is only used by "list".
+	// Honeypots is only used if AllHoneypots is false.
+	From           string
+	FromIPs        string
+	IgnoreExcluded bool
+	AllHoneypots   bool
+	Honeypots      []honeypotChoice
+
 	// MaxMinutes is the highest value allowed.
 	MaxMinutes int
+}
+
+// honeypotChoice is a honeypot in the form that can cause an alert.
+type honeypotChoice struct {
+	Port      uint16
+	Checked   bool
+	IsOff     bool
+	IsDeleted bool
+}
+
+// newHoneypotChoices returns the choices for a form, with the given ports
+// checked. Ports that no longer have an SSH honeypot are included if they're
+// checked.
+func newHoneypotChoices(servers []config.Server, ports []uint16) []honeypotChoice {
+	var choices []honeypotChoice
+	for _, srv := range servers {
+		if srv.Type == config.SSH {
+			choices = append(choices, honeypotChoice{Port: srv.Port, Checked: slices.Contains(ports, srv.Port), IsOff: !srv.Enabled})
+		}
+	}
+	for _, port := range ports {
+		if !slices.ContainsFunc(choices, func(c honeypotChoice) bool { return c.Port == port }) {
+			choices = append(choices, honeypotChoice{Port: port, Checked: true, IsDeleted: true})
+		}
+	}
+	return choices
 }
 
 // newAlertPage returns the data for an alert's page. The fields for the other
 // types of alerts have the default values.
 func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
 	p := alertPage{
-		Enabled:      rule.Enabled,
-		Name:         rule.Name,
-		Type:         string(rule.Type),
-		Notify:       newNotifyChoices(cfg.Notifications, rule.Notify),
-		QuietMinutes: strconv.Itoa(rule.QuietMinutes),
-		Hits:         "100",
-		Minutes:      "10",
-		Usernames:    strings.Join(rule.Usernames, "\n"),
-		Passwords:    strings.Join(rule.Passwords, "\n"),
+		Enabled:        rule.Enabled,
+		Name:           rule.Name,
+		Type:           string(rule.Type),
+		Notify:         newNotifyChoices(cfg.Notifications, rule.Notify),
+		QuietMinutes:   strconv.Itoa(rule.QuietMinutes),
+		Hits:           "100",
+		Minutes:        "10",
+		Usernames:      strings.Join(rule.Usernames, "\n"),
+		Passwords:      strings.Join(rule.Passwords, "\n"),
+		From:           "any",
+		FromIPs:        formatNetworks(rule.FromIPs),
+		IgnoreExcluded: !rule.IncludeExcluded,
+		AllHoneypots:   len(rule.Honeypots) == 0,
+		Honeypots:      newHoneypotChoices(cfg.Servers, rule.Honeypots),
+	}
+	if len(rule.FromIPs) > 0 {
+		p.From = "list"
+	} else if rule.FromPrivate {
+		p.From = "private"
 	}
 	if rule.Type == config.AlertExcessiveHits {
 		p.Hits = strconv.Itoa(rule.Hits)
@@ -79,6 +124,15 @@ func (r alertRow) SSHLogins() string {
 	}
 	if len(r.Passwords) > 0 {
 		text += " with a matching password"
+	}
+
+	if len(r.FromIPs) > 0 {
+		text += " from certain IPs"
+	} else if r.FromPrivate {
+		text += " from private IPs"
+	}
+	if len(r.Honeypots) > 0 {
+		text += " on port " + strings.Trim(strings.ReplaceAll(fmt.Sprint(r.Honeypots), " ", ", "), "[]")
 	}
 	return text
 }
@@ -173,16 +227,28 @@ func (s *webServer) handleDeleteAlert(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(*config.Config) (*config.AlertRule, error)) {
 	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
 	p := alertPage{
-		Enabled:      r.PostFormValue("enabled") != "",
-		Name:         text("name"),
-		Type:         text("type"),
-		QuietMinutes: text("quietMinutes"),
-		Hits:         text("hits"),
-		Minutes:      text("minutes"),
-		Usernames:    text("usernames"),
-		Passwords:    text("passwords"),
+		Enabled:        r.PostFormValue("enabled") != "",
+		Name:           text("name"),
+		Type:           text("type"),
+		QuietMinutes:   text("quietMinutes"),
+		Hits:           text("hits"),
+		Minutes:        text("minutes"),
+		Usernames:      text("usernames"),
+		Passwords:      text("passwords"),
+		From:           text("from"),
+		FromIPs:        text("fromIPs"),
+		IgnoreExcluded: r.PostFormValue("ignoreExcluded") != "",
+		AllHoneypots:   r.PostFormValue("honeypots") != "some",
 	}
-	p.Notify = newNotifyChoices(s.cfg.Load().Notifications, r.PostForm["notify"])
+	var ports []uint16
+	for _, value := range r.PostForm["honeypot"] {
+		if port, err := strconv.ParseUint(value, 10, 16); err == nil {
+			ports = append(ports, uint16(port))
+		}
+	}
+	cfg := s.cfg.Load()
+	p.Notify = newNotifyChoices(cfg.Notifications, r.PostForm["notify"])
+	p.Honeypots = newHoneypotChoices(cfg.Servers, ports)
 
 	err := s.changeConfig(func(cfg *config.Config) error {
 		rule, err := find(cfg)
@@ -231,12 +297,46 @@ func parseAlert(p alertPage, rule *config.AlertRule) error {
 	case config.AlertSSHLogin:
 		updated.Usernames = parseLines(p.Usernames)
 		updated.Passwords = parseLines(p.Passwords)
+		if err := parseAlertLimits(p, &updated); err != nil {
+			return err
+		}
 	}
 	if updated.QuietMinutes, err = parseAlertNumber("quiet minutes", p.QuietMinutes, config.MaxAlertMinutes); err != nil {
 		return err
 	}
 
 	*rule = updated
+	return nil
+}
+
+// parseAlertLimits updates which IPs and honeypots can cause an alert.
+func parseAlertLimits(p alertPage, rule *config.AlertRule) error {
+	switch p.From {
+	case "private":
+		rule.FromPrivate = true
+	case "list":
+		networks, err := parseNetworks(p.FromIPs)
+		if err != nil {
+			return formError(fmt.Sprintf("From: %v.", err))
+		}
+		if len(networks) == 0 {
+			return formError("Enter at least one IP address or network for the alert.")
+		}
+		rule.FromIPs = networks
+	}
+
+	rule.IncludeExcluded = !p.IgnoreExcluded
+	if p.AllHoneypots {
+		return nil
+	}
+	for _, honeypot := range p.Honeypots {
+		if honeypot.Checked {
+			rule.Honeypots = append(rule.Honeypots, honeypot.Port)
+		}
+	}
+	if len(rule.Honeypots) == 0 {
+		return formError("Check at least one honeypot, or change it to all of them.")
+	}
 	return nil
 }
 

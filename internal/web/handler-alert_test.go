@@ -146,6 +146,56 @@ func TestChangeAlertType(t *testing.T) {
 	}
 }
 
+// TestChangeAlertLimits verifies the settings for which IPs and honeypots can
+// cause an alert.
+func TestChangeAlertLimits(t *testing.T) {
+	s := newConfigServer(t)
+	rule := func() config.AlertRule { return s.cfg.Load().Alerts.Rules[0] }
+	id := rule().ID
+
+	tests := []struct {
+		changes map[string]string
+		private bool
+		ips     string
+		text    string
+	}{
+		{map[string]string{"from": "any", "fromIPs": "10.0.0.0/8", "honeypots": "all", "honeypot": "8080"}, false, "", "Any SSH login"},
+		{map[string]string{"from": "private"}, true, "", "Any SSH login from private IPs"},
+		{map[string]string{"from": "list", "fromIPs": "10.0.0.5\n192.168.1.7/24"}, false, "10.0.0.5\n192.168.1.0/24", "Any SSH login from certain IPs"},
+	}
+	for _, tt := range tests {
+		tt.changes["type"] = "ssh-login"
+		if w := submitAlert(s, id, tt.changes); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		got := rule()
+		if got.FromPrivate != tt.private || formatNetworks(got.FromIPs) != tt.ips || !got.IncludeExcluded || len(got.Honeypots) != 0 {
+			t.Errorf("%s: wrong settings: %+v", tt.text, got)
+		}
+		if text := (alertRow{AlertRule: got}).SSHLogins(); text != tt.text {
+			t.Errorf("got %q, want %q", text, tt.text)
+		}
+	}
+
+	// The alert keeps its honeypot when the honeypot's port is changed.
+	submitAlert(s, id, map[string]string{"type": "ssh-login", "ignoreExcluded": "on", "honeypots": "some", "honeypot": "8080"})
+	if got := rule(); got.IncludeExcluded || !slices.Equal(got.Honeypots, []uint16{8080}) {
+		t.Errorf("wrong settings: %+v", got)
+	}
+	if w := submitHoneypot(s, "8080", url.Values{"port": {"8081"}}); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if got := rule(); !slices.Equal(got.Honeypots, []uint16{8081}) {
+		t.Errorf("got honeypots %v after changing the port, want 8081", got.Honeypots)
+	}
+
+	// None of this is kept for other types.
+	submitAlert(s, id, map[string]string{"from": "private", "honeypots": "some", "honeypot": "8081"})
+	if got := rule(); got.FromPrivate || len(got.Honeypots) != 0 {
+		t.Errorf("wrong settings for another type: %+v", got)
+	}
+}
+
 // TestChangeAlertErrors verifies that nothing is saved if there's a problem.
 func TestChangeAlertErrors(t *testing.T) {
 	s := newConfigServer(t)
@@ -162,6 +212,9 @@ func TestChangeAlertErrors(t *testing.T) {
 		{"no hits", "", map[string]string{"hits": ""}, http.StatusBadRequest},
 		{"zero minutes", "", map[string]string{"minutes": "0"}, http.StatusBadRequest},
 		{"too many quiet minutes", "", map[string]string{"quietMinutes": "1441"}, http.StatusBadRequest},
+		{"no IPs", "", map[string]string{"type": "ssh-login", "from": "list"}, http.StatusBadRequest},
+		{"no honeypots", "", map[string]string{"type": "ssh-login", "honeypots": "some"}, http.StatusBadRequest},
+		{"not an IP", "", map[string]string{"type": "ssh-login", "from": "list", "fromIPs": "office"}, http.StatusBadRequest},
 		{"deleted alert", "deleted", nil, http.StatusNotFound},
 	}
 	for _, tt := range tests {

@@ -159,12 +159,17 @@ func (s *webServer) saveHoneypot(w http.ResponseWriter, r *http.Request, find fu
 		if err != nil {
 			return err
 		}
+		oldPort := srv.Port
 		err = parseHoneypot(r, srv)
 		submitted = *srv
 		if err != nil {
 			return err
 		}
-		return checkPort(cfg, srv)
+		if err := checkPort(cfg, srv); err != nil {
+			return err
+		}
+		cfg.ChangeHoneypotPort(oldPort, srv.Port)
+		return nil
 	})
 	if errors.Is(err, errHoneypotNotFound) {
 		handleNotFound(w, r)

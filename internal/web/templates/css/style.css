@@ -814,6 +814,12 @@ label.check {
     margin-top: 2rem;
 }
 
+/* In a list of settings, a checkbox has the same space above it as a label. */
+.alert-limits select+.check,
+.from-ips+.check {
+    margin-top: 1.25rem;
+}
+
 .check+.check-fields>:first-child {
     margin-top: 0.75rem;
 }
@@ -899,6 +905,10 @@ button.delete:hover {
     gap: 0 2.5rem;
     grid-template-columns: 12rem minmax(0, 1fr);
     padding: 1.5rem 0 1.75rem 0;
+}
+
+.settings section[hidden] {
+    display: none;
 }
 
 .settings>label:first-child,
@@ -1006,12 +1016,6 @@ button.delete:hover {
 
 .key-files:has(:checked)>p,
 .key-files:not(:has(:checked))>div {
-    display: none;
-}
-
-/* Only the fields for the selected type of alert are shown. */
-.alert-type:not(:has([value="excessive-hits"]:checked)) .excessive-hits,
-.alert-type:not(:has([value="ssh-login"]:checked)) .ssh-login {
     display: none;
 }
 

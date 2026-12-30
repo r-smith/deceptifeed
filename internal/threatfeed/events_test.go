@@ -102,6 +102,50 @@ func TestSSHLoginAlerts(t *testing.T) {
 	})
 }
 
+// TestAlertLimits verifies which IPs and honeypots can cause an alert.
+func TestAlertLimits(t *testing.T) {
+	excludePath := filepath.Join(t.TempDir(), "exclude.txt")
+	if err := os.WriteFile(excludePath, []byte("192.168.1.5\n203.0.113.5"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	network, err := config.ParseNetwork("203.0.113.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	networks := []config.Network{network}
+
+	tests := []struct {
+		name string
+		rule config.AlertRule
+		ip   string
+		want bool
+	}{
+		{"any IP", config.AlertRule{}, "198.51.100.1", true},
+		{"private IP", config.AlertRule{FromPrivate: true}, "192.168.1.10", true},
+		{"private IPv4-mapped IP", config.AlertRule{FromPrivate: true}, "::ffff:192.168.1.10", true},
+		{"link-local IP with a zone", config.AlertRule{FromPrivate: true}, "fe80::1%eth0", true},
+		{"public IP when private", config.AlertRule{FromPrivate: true}, "203.0.113.1", false},
+		{"IP in the network", config.AlertRule{FromIPs: networks}, "203.0.113.1", true},
+		{"IP outside the network", config.AlertRule{FromIPs: networks}, "192.168.1.10", false},
+		{"private IP with both", config.AlertRule{FromPrivate: true, FromIPs: networks}, "192.168.1.10", true},
+		{"excluded IP", config.AlertRule{FromPrivate: true}, "192.168.1.5", false},
+		{"excluded IP when included", config.AlertRule{FromPrivate: true, IncludeExcluded: true}, "192.168.1.5", true},
+		{"excluded IP outside the network", config.AlertRule{FromPrivate: true, IncludeExcluded: true}, "203.0.113.5", false},
+		{"chosen honeypot", config.AlertRule{Honeypots: []uint16{22, 2222}}, "198.51.100.1", true},
+		{"other honeypot", config.AlertRule{Honeypots: []uint16{22}}, "198.51.100.1", false},
+	}
+	for _, tt := range tests {
+		tt.rule.Type = config.AlertSSHLogin
+		tt.rule.Enabled = true
+		tdb := NewDB(config.ThreatFeed{Enabled: true, ExcludeListPath: excludePath})
+		tdb.SetAlertRules([]config.AlertRule{tt.rule})
+		tdb.checkEvent(SSHLogin{IP: netip.MustParseAddr(tt.ip), Port: 2222}, make(map[alertKey]time.Time))
+		if got := len(tdb.alertQueue) == 1; got != tt.want {
+			t.Errorf("%s: got alert = %t, want %t", tt.name, got, tt.want)
+		}
+	}
+}
+
 // TestSSHLoginAlert verifies what's included in an alert, and that it's safe to
 // show.
 func TestSSHLoginAlert(t *testing.T) {

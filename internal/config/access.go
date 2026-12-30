@@ -21,7 +21,7 @@ func (a Access) Allows(ip netip.Addr) bool {
 	// Remove the zone, since networks never match an address that has one.
 	ip = ip.Unmap().WithZone("")
 	if len(a.AllowedIPs) == 0 {
-		return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
+		return isPrivateIP(ip)
 	}
 	for _, network := range a.AllowedIPs {
 		if network.Contains(ip) {
@@ -29,6 +29,11 @@ func (a Access) Allows(ip netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+// isPrivateIP returns whether an IP address is private, loopback, or link-local.
+func isPrivateIP(ip netip.Addr) bool {
+	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
 }
 
 // Network is a network, or a single IP address, in the configuration file.

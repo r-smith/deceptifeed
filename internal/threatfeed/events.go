@@ -16,8 +16,8 @@ const eventQueueSize = 1024
 
 // Event is activity on a honeypot that can cause an alert.
 type Event interface {
-	// sourceIP returns the IP that caused the event.
-	sourceIP() netip.Addr
+	// source returns the IP that caused the event, and the honeypot's port.
+	source() (netip.Addr, uint16)
 
 	// matches returns whether the event matches an alert rule.
 	matches(rule *config.AlertRule) bool
@@ -38,7 +38,7 @@ type SSHLogin struct {
 	HasPassword bool
 }
 
-func (l SSHLogin) sourceIP() netip.Addr { return l.IP }
+func (l SSHLogin) source() (netip.Addr, uint16) { return l.IP, l.Port }
 
 func (l SSHLogin) matches(rule *config.AlertRule) bool {
 	if rule.Type != config.AlertSSHLogin || !matchesAny(rule.Usernames, l.Username) {
@@ -99,16 +99,21 @@ func (tdb *DB) startEvents() {
 // have no matches for the rule's quiet time before it can cause the same alert
 // again.
 func (tdb *DB) checkEvent(e Event, lastMatch map[alertKey]time.Time) {
-	ip := e.sourceIP()
-	if !ip.IsValid() || tdb.exclude.contains(ip) {
+	ip, port := e.source()
+	if !ip.IsValid() {
 		return
 	}
+	ip = ip.Unmap().WithZone("")
+	isExcluded := tdb.exclude.contains(ip)
 
 	now := time.Now()
 	rules := *tdb.alertRules.Load()
 	for i := range rules {
 		rule := &rules[i]
-		if !rule.Enabled || !e.matches(rule) {
+		if !rule.Enabled || (isExcluded && !rule.IncludeExcluded) || !rule.AllowsSource(ip) || !rule.AllowsHoneypot(port) {
+			continue
+		}
+		if !e.matches(rule) {
 			continue
 		}
 
