@@ -340,7 +340,7 @@ type httpPathStats struct {
 }
 
 func (h httpPathStats) eventType() string { return h.EventType }
-func (httpPathStats) title() string       { return "HTTP paths" }
+func (httpPathStats) title() string       { return "HTTP URL paths" }
 func (httpPathStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpPathStats) string { return e.Details.Path })
 }
@@ -354,7 +354,7 @@ type httpQueryStats struct {
 }
 
 func (h httpQueryStats) eventType() string { return h.EventType }
-func (httpQueryStats) title() string       { return "HTTP queries" }
+func (httpQueryStats) title() string       { return "HTTP query strings" }
 func (httpQueryStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpQueryStats) string { return e.Details.Query })
 }
