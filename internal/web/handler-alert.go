@@ -36,6 +36,10 @@ type alertPage struct {
 	Usernames string
 	Passwords string
 
+	// Matches is used by HTTP request alerts. A blank one is shown if there are
+	// none.
+	Matches []config.RequestMatch
+
 	// These limit what can cause an alert. They aren't used by excessive hits
 	// alerts. From is "any", "private", or "list". FromIPs is only used by "list".
 	// Honeypots is only used if AllHoneypots is false.
@@ -57,9 +61,26 @@ type honeypotChoice struct {
 	IsOff     bool
 	IsDeleted bool
 
-	// IsOther is whether it's a different type than SSH. These can't cause SSH
-	// login alerts.
-	IsOther bool
+	// AlertTypes has the types of alerts it can cause, separated by commas.
+	AlertTypes string
+}
+
+// Allows returns whether the honeypot can cause the given type of alert.
+func (c honeypotChoice) Allows(alertType string) bool {
+	return slices.Contains(strings.Split(c.AlertTypes, ","), alertType)
+}
+
+// honeypotAlertTypes returns the types of alerts that a type of honeypot can
+// cause, separated by commas.
+func honeypotAlertTypes(serverType config.ServerType) string {
+	switch serverType {
+	case config.SSH:
+		return "connection,ssh-login"
+	case config.HTTP, config.HTTPS:
+		return "connection,http-request"
+	default:
+		return "connection"
+	}
 }
 
 // newHoneypotChoices returns the choices for a form, with the given ports
@@ -72,16 +93,22 @@ func newHoneypotChoices(servers []config.Server, ports []uint16) []honeypotChoic
 			continue
 		}
 		choices = append(choices, honeypotChoice{
-			Port:    srv.Port,
-			Type:    strings.ToUpper(srv.Type.String()),
-			Checked: slices.Contains(ports, srv.Port),
-			IsOff:   !srv.Enabled,
-			IsOther: srv.Type != config.SSH,
+			Port:       srv.Port,
+			Type:       strings.ToUpper(srv.Type.String()),
+			Checked:    slices.Contains(ports, srv.Port),
+			IsOff:      !srv.Enabled,
+			AlertTypes: honeypotAlertTypes(srv.Type),
 		})
 	}
 	for _, port := range ports {
 		if !slices.ContainsFunc(choices, func(c honeypotChoice) bool { return c.Port == port }) {
-			choices = append(choices, honeypotChoice{Port: port, Type: "Honeypot", Checked: true, IsDeleted: true})
+			choices = append(choices, honeypotChoice{
+				Port:       port,
+				Type:       "Honeypot",
+				Checked:    true,
+				IsDeleted:  true,
+				AlertTypes: "connection,ssh-login,http-request",
+			})
 		}
 	}
 	return choices
@@ -100,6 +127,7 @@ func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
 		Minutes:        "10",
 		Usernames:      strings.Join(rule.Usernames, "\n"),
 		Passwords:      strings.Join(rule.Passwords, "\n"),
+		Matches:        rule.Matches,
 		From:           "any",
 		FromIPs:        formatNetworks(rule.FromIPs),
 		IgnoreExcluded: !rule.IncludeExcluded,
@@ -126,18 +154,31 @@ type alertRow struct {
 
 // When describes what causes the alert. It's not used for excessive hits alerts.
 func (r alertRow) When() string {
-	const limit = 3
-
-	text := "Any SSH login"
-	if r.Type == config.AlertConnection {
+	var text string
+	switch r.Type {
+	case config.AlertConnection:
 		text = "Any connection"
-	} else if names := r.Usernames; len(names) > limit {
-		text = fmt.Sprintf("SSH login as %s, or %d more", strings.Join(names[:limit], ", "), len(names)-limit)
-	} else if len(names) > 0 {
-		text = "SSH login as " + strings.Join(names, ", ")
-	}
-	if len(r.Passwords) > 0 {
-		text += " with a matching password"
+	case config.AlertSSHLogin:
+		text = "Any SSH login"
+		if len(r.Usernames) > 0 {
+			text = "SSH login as " + shortList(r.Usernames, "or")
+		}
+		if len(r.Passwords) > 0 {
+			text += " with a matching password"
+		}
+	case config.AlertHTTPRequest:
+		text = "Any HTTP request"
+		if len(r.Matches) > 0 {
+			var matches []string
+			for _, match := range r.Matches {
+				if strings.EqualFold(match.Target, "password") {
+					matches = append(matches, "a matching password")
+				} else {
+					matches = append(matches, match.Target+" "+match.Pattern)
+				}
+			}
+			text = "HTTP request with " + shortList(matches, "and")
+		}
 	}
 
 	if len(r.FromIPs) > 0 {
@@ -149,6 +190,15 @@ func (r alertRow) When() string {
 		text += " on port " + strings.Trim(strings.ReplaceAll(fmt.Sprint(r.Honeypots), " ", ", "), "[]")
 	}
 	return text
+}
+
+// shortList returns the first few items as text, and how many more there are.
+func shortList(items []string, word string) string {
+	const limit = 3
+	if len(items) <= limit {
+		return strings.Join(items, ", ")
+	}
+	return fmt.Sprintf("%s, %s %d more", strings.Join(items[:limit], ", "), word, len(items)-limit)
 }
 
 // newAlertRows returns the alerts to show on the Config page.
@@ -254,6 +304,7 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 		IgnoreExcluded: r.PostFormValue("ignoreExcluded") != "",
 		AllHoneypots:   r.PostFormValue("honeypots") != "some",
 	}
+	p.Matches = parseMatches(r)
 	var ports []uint16
 	for _, value := range r.PostForm["honeypot"] {
 		if port, err := strconv.ParseUint(value, 10, 16); err == nil {
@@ -318,6 +369,16 @@ func parseAlert(p alertPage, rule *config.AlertRule) error {
 		if err := parseAlertLimits(p, &updated); err != nil {
 			return err
 		}
+	case config.AlertHTTPRequest:
+		for _, match := range p.Matches {
+			if match.Target == "" || match.Pattern == "" {
+				return formError("Each row needs a field and a value.")
+			}
+		}
+		updated.Matches = p.Matches
+		if err := parseAlertLimits(p, &updated); err != nil {
+			return err
+		}
 	}
 	if updated.QuietMinutes, err = parseAlertNumber("quiet minutes", p.QuietMinutes, config.MaxAlertMinutes); err != nil {
 		return err
@@ -325,6 +386,26 @@ func parseAlert(p alertPage, rule *config.AlertRule) error {
 
 	*rule = updated
 	return nil
+}
+
+// parseMatches returns the submitted values to look for in HTTP requests. Blank
+// rows are skipped.
+func parseMatches(r *http.Request) []config.RequestMatch {
+	targets := r.PostForm["matchTarget"]
+	headers := r.PostForm["matchHeader"]
+	patterns := r.PostForm["matchPattern"]
+
+	var matches []config.RequestMatch
+	for i := range min(len(targets), len(headers), len(patterns)) {
+		match := config.RequestMatch{Target: targets[i], Pattern: strings.TrimSpace(patterns[i])}
+		if match.Target == "header" {
+			match.Target = strings.TrimSpace(headers[i])
+		}
+		if match.Target != "" || match.Pattern != "" {
+			matches = append(matches, match)
+		}
+	}
+	return matches
 }
 
 // parseAlertLimits updates which IPs and honeypots can cause an alert.
@@ -348,7 +429,7 @@ func parseAlertLimits(p alertPage, rule *config.AlertRule) error {
 		return nil
 	}
 	for _, honeypot := range p.Honeypots {
-		if honeypot.Checked && (rule.Type != config.AlertSSHLogin || !honeypot.IsOther) {
+		if honeypot.Checked && honeypot.Allows(p.Type) {
 			rule.Honeypots = append(rule.Honeypots, honeypot.Port)
 		}
 	}
@@ -376,6 +457,9 @@ func showAlert(w http.ResponseWriter, r *http.Request, p alertPage, formErr erro
 		p.IsNew = true
 	}
 	p.MaxMinutes = config.MaxAlertMinutes
+	if len(p.Matches) == 0 {
+		p.Matches = []config.RequestMatch{{}}
+	}
 	if formErr != nil {
 		p.Error = formMessage(formErr)
 		w.WriteHeader(http.StatusBadRequest)

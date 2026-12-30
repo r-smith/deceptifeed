@@ -28,6 +28,7 @@
             <option value="excessive-hits" {{- if eq .Type "excessive-hits" }} selected{{ end }}>Excessive hits</option>
             <option value="connection" {{- if eq .Type "connection" }} selected{{ end }}>Connection</option>
             <option value="ssh-login" {{- if eq .Type "ssh-login" }} selected{{ end }}>SSH login</option>
+            <option value="http-request" {{- if eq .Type "http-request" }} selected{{ end }}>HTTP request</option>
           </select>
 
           {{- /* Browsers can't show a problem with a hidden field, so these are only checked by the server. */}}
@@ -52,13 +53,34 @@
             <p id="passwords-hint" class="form-hint">One per line. Leave blank for any password. If you enter both, a login must match a username and a password.</p>
           </div>
 
+          <div data-show="type=http-request" {{- if ne .Type "http-request" }} hidden{{ end }}>
+            <p class="form-hint">Alerts on HTTP requests that match the fields below. Leave them blank to alert on every request.</p>
+
+            <h4>Fields to match</h4>
+            <p class="form-hint">Use <code>*</code> as a wildcard, such as <code>/wp-*</code> or <code>*bot*</code>. Without it, the value has to match exactly.</p>
+            <div class="rows">
+              {{- range .Matches }}{{ template "match-row" . }}{{ end }}
+              <template>{{ template "match-row" }}</template>
+              <p class="form-hint" data-field="path" hidden>Examples: <code>/wp-login.php</code> or <code>/.git/*</code>. Always starts with <code>/</code>.</p>
+              <p class="form-hint" data-field="query" hidden>Example: <code>*cmd=dir*</code>. Matches against everything after the <code>?</code> in the URL.</p>
+              <p class="form-hint" data-field="method" hidden>Examples: <code>GET</code>, <code>POST</code>, or <code>PUT</code>.</p>
+              <p class="form-hint" data-field="host" hidden>Example: <code>example.com*</code>. It can end with a port, like <code>example.com:8080</code>.</p>
+              <p class="form-hint" data-field="user-agent" hidden>Examples: <code>*curl*</code> or <code>Mozilla/5.0 (Windows NT 10.0; Win64; x64)*</code>.</p>
+              <p class="form-hint" data-field="username" hidden>Examples: <code>admin</code> or <code>*admin*</code>. This is the username in the basic auth header.</p>
+              <p class="form-hint" data-field="password" hidden>Examples: <code>password123</code> or <code>*2026*</code>. This is the password in the basic auth header.</p>
+              <p class="form-hint" data-field="header" hidden>Example: <code>Referer</code> with <code>*example.com*</code>. Use <code>*</code> alone to match any value.</p>
+              <button type="button" class="add-row">Add field</button>
+            </div>
+            <p class="form-hint">Every field has to match. If a field is listed more than once, only one of its values has to match.</p>
+          </div>
+
           <label for="quietMinutes">Quiet minutes before alerting again</label>
           <input id="quietMinutes" name="quietMinutes" type="number" min="1" max="{{ .MaxMinutes }}" value="{{ .QuietMinutes }}" required aria-describedby="quietMinutes-hint">
           <p id="quietMinutes-hint" class="form-hint">After an alert, the same IP won't cause it again until it has been quiet for this long.</p>
         </div>
       </section>
 
-      <section class="alert-limits" data-show="type=connection,ssh-login" {{- if eq .Type "excessive-hits" }} hidden{{ end }}>
+      <section class="alert-limits" data-show="type=connection,ssh-login,http-request" {{- if eq .Type "excessive-hits" }} hidden{{ end }}>
         <h3>Applies to</h3>
         <div>
           <label for="from">From</label>
@@ -84,7 +106,7 @@
           </select>
           <div data-show="honeypots=some" {{- if .AllHoneypots }} hidden{{ end }}>
             {{- range .Honeypots }}
-            <label class="check" {{- if .IsOther }} data-show="type=connection" {{- if ne $.Type "connection" }} hidden{{ end }}{{ end }}><input name="honeypot" type="checkbox" value="{{ .Port }}" {{- if .Checked }} checked{{ end }}> {{ .Type }} on port {{ .Port }}{{ if .IsDeleted }} <span class="dim">(deleted)</span>{{ else if .IsOff }} <span class="dim">(off)</span>{{ end }}</label>
+            <label class="check" data-show="type={{ .AlertTypes }}" {{- if not (.Allows $.Type) }} hidden{{ end }}><input name="honeypot" type="checkbox" value="{{ .Port }}" {{- if .Checked }} checked{{ end }}> {{ .Type }} on port {{ .Port }}{{ if .IsDeleted }} <span class="dim">(deleted)</span>{{ else if .IsOff }} <span class="dim">(off)</span>{{ end }}</label>
             {{- end }}
           </div>
           {{- end }}
@@ -115,22 +137,74 @@
     </form>
   </main>
   <script>
+    const form = document.querySelector('form.settings');
+
     // Only show the fields that go with the selected options.
     function updateFields() {
       document.querySelectorAll('[data-show]').forEach((e) => {
         const [id, values] = e.dataset.show.split('=');
         e.hidden = !values.split(',').includes(document.getElementById(id).value);
       });
+      document.querySelectorAll('[name=matchTarget]').forEach((e) => {
+        e.nextElementSibling.hidden = e.value !== 'header';
+      });
     }
-    document.querySelector('form.settings').addEventListener('change', updateFields);
+
+    // Show the examples for a field.
+    function showExamples(field) {
+      document.querySelectorAll('[data-field]').forEach((e) => {
+        e.hidden = e.dataset.field !== field;
+      });
+    }
+
+    form.addEventListener('change', updateFields);
     window.addEventListener('pageshow', updateFields);
 
-    // Confirm before deleting the alert.
-    document.querySelector('.delete')?.addEventListener('click', (event) => {
-      if (!confirm('Delete this alert?')) {
+    // The examples are for the row that's being changed.
+    for (const type of ['change', 'focusin']) {
+      form.addEventListener(type, (event) => {
+        const row = event.target.closest('.row');
+        if (row) {
+          showExamples(row.querySelector('select').value);
+        }
+      });
+    }
+
+    // Add and remove rows, and confirm before deleting the alert.
+    form.addEventListener('click', (event) => {
+      if (event.target.matches('.add-row')) {
+        const template = event.target.parentElement.querySelector('template');
+        template.before(template.content.cloneNode(true));
+        template.previousElementSibling.querySelector('select').focus();
+      } else if (event.target.matches('.remove-row')) {
+        event.target.closest('.row').remove();
+        showExamples('');
+      } else if (event.target.matches('.delete') && !confirm('Delete this alert?')) {
         event.preventDefault();
       }
     });
   </script>
 </body>
 </html>
+
+{{- define "match-row" }}
+{{- $target := "" }}{{ $pattern := "" }}
+{{- with . }}{{ $target = .Target }}{{ $pattern = .Pattern }}{{ end }}
+{{- $isHeader := not (eq $target "" "path" "query" "method" "host" "user-agent" "username" "password") }}
+              <div class="row">
+                <select name="matchTarget" aria-label="Field">
+                  <option value="">Choose a field</option>
+                  <option value="path" {{- if eq $target "path" }} selected{{ end }}>URL path</option>
+                  <option value="query" {{- if eq $target "query" }} selected{{ end }}>Query string</option>
+                  <option value="method" {{- if eq $target "method" }} selected{{ end }}>Method</option>
+                  <option value="host" {{- if eq $target "host" }} selected{{ end }}>Host</option>
+                  <option value="user-agent" {{- if eq $target "user-agent" }} selected{{ end }}>User agent</option>
+                  <option value="username" {{- if eq $target "username" }} selected{{ end }}>Username</option>
+                  <option value="password" {{- if eq $target "password" }} selected{{ end }}>Password</option>
+                  <option value="header" {{- if $isHeader }} selected{{ end }}>Other header</option>
+                </select>
+                <input name="matchHeader" type="text" value="{{ if $isHeader }}{{ $target }}{{ end }}" placeholder="Header name" aria-label="Header name" spellcheck="false" {{- if not $isHeader }} hidden{{ end }}>
+                <input class="wide" name="matchPattern" type="text" value="{{ $pattern }}" placeholder="Value" aria-label="Value" spellcheck="false">
+                <button type="button" class="remove-row">Remove</button>
+              </div>
+{{- end }}

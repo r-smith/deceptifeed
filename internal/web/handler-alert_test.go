@@ -204,6 +204,67 @@ func TestChangeAlertLimits(t *testing.T) {
 	}
 }
 
+// TestChangeAlertMatches verifies the settings for HTTP request alerts.
+func TestChangeAlertMatches(t *testing.T) {
+	s := newConfigServer(t)
+	id := s.cfg.Load().Alerts.Rules[0].ID
+	submit := func(targets []string, headers []string, patterns []string) *httptest.ResponseRecorder {
+		form := url.Values{
+			"name":         {"Test"},
+			"type":         {"http-request"},
+			"quietMinutes": {"60"},
+			"matchTarget":  targets,
+			"matchHeader":  headers,
+			"matchPattern": patterns,
+		}
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		s.handleAlertSubmit(w, r)
+		return w
+	}
+
+	tests := []struct {
+		targets  []string
+		headers  []string
+		patterns []string
+		count    int
+		text     string
+	}{
+		{[]string{""}, []string{""}, []string{""}, 0, "Any HTTP request"},
+		{[]string{"path", "", "header"}, []string{"ignored", "", " X-Test "}, []string{" /wp-* ", "", "*a b*"}, 2, "HTTP request with path /wp-*, X-Test *a b*"},
+		{[]string{"username", "password"}, []string{"", ""}, []string{"admin", "secret"}, 2, "HTTP request with username admin, a matching password"},
+		{[]string{"path", "path", "path", "header"}, []string{"", "", "", "Cookie"}, []string{"/a", "/b", "/c", "/d"}, 4, "HTTP request with path /a, path /b, path /c, and 1 more"},
+	}
+	for _, tt := range tests {
+		if w := submit(tt.targets, tt.headers, tt.patterns); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		rule := s.cfg.Load().Alerts.Rules[0]
+		if text := (alertRow{AlertRule: rule}).When(); len(rule.Matches) != tt.count || text != tt.text {
+			t.Errorf("got %d matches and %q, want %d and %q", len(rule.Matches), text, tt.count, tt.text)
+		}
+	}
+
+	// The page has the saved rows. An unfinished row isn't saved, but it's kept
+	// in the form.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	s.handleAlert(w, r)
+	if body := w.Body.String(); !strings.Contains(body, "</html>") || !strings.Contains(body, `value="/d"`) || !strings.Contains(body, `value="Cookie"`) {
+		t.Errorf("the page is incomplete or doesn't have the saved rows: %s", body)
+	}
+	w = submit([]string{"path", ""}, []string{"", ""}, []string{"/new", "unfinished"})
+	if body := w.Body.String(); w.Code != http.StatusBadRequest || !strings.Contains(body, `value="unfinished"`) {
+		t.Errorf("got status %d, want %d with the unfinished row: %s", w.Code, http.StatusBadRequest, body)
+	}
+	if got := len(s.cfg.Load().Alerts.Rules[0].Matches); got != 4 {
+		t.Errorf("got %d matches after an error, want 4", got)
+	}
+}
+
 // TestChangeAlertErrors verifies that nothing is saved if there's a problem.
 func TestChangeAlertErrors(t *testing.T) {
 	s := newConfigServer(t)
