@@ -11,7 +11,10 @@ import (
 
 const (
 	// maxAlerts is the maximum number of alerts to keep.
-	maxAlerts = 50
+	maxAlerts = 500
+
+	// maxAtomAlerts is the maximum number of alerts in the Atom feed.
+	maxAtomAlerts = 50
 
 	// alertQueueSize is the maximum number of alerts waiting to be recorded.
 	alertQueueSize = 32

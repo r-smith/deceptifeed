@@ -556,7 +556,8 @@ func (rpt *Reporter) ServeAtom(w http.ResponseWriter, r *http.Request) {
 		interval = weekly
 		tmpl = "reports.xml"
 	case "alerts.xml":
-		records = slices.Clone(rpt.history.Alerts)
+		alerts := rpt.history.Alerts
+		records = slices.Clone(alerts[max(0, len(alerts)-maxAtomAlerts):])
 		tmpl = "alerts.xml"
 	default:
 		rpt.RUnlock()
