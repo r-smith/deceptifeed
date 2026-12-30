@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/connlimit"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/eventdata"
 	"github.com/r-smith/deceptifeed/internal/proxyproto"
@@ -34,6 +35,7 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	if err != nil {
 		return nil, err
 	}
+	listener = connlimit.New(listener, console.TCP)
 
 	if srv.UseProxyProtocol {
 		listener = &proxyproto.Listener{Listener: listener}
@@ -93,7 +95,7 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 
 	// Forcibly drop the connection using a TCP RST when SessionTimeout is 0.
 	if srv.SessionTimeout == 0 {
-		if tcpConn, ok := conn.(*net.TCPConn); ok {
+		if tcpConn, ok := conn.(interface{ SetLinger(sec int) error }); ok {
 			_ = tcpConn.SetLinger(0)
 		}
 		conn.Close()

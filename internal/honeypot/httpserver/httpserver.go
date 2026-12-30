@@ -19,6 +19,7 @@ import (
 
 	"github.com/r-smith/deceptifeed/internal/certutil"
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/connlimit"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/eventdata"
 	"github.com/r-smith/deceptifeed/internal/proxyproto"
@@ -179,6 +180,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 	if err != nil {
 		return nil, err
 	}
+	l = connlimit.New(l, console.HTTP)
 
 	// Wrap the listener if Proxy Protocol is enabled.
 	if srv.UseProxyProtocol {
