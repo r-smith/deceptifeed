@@ -403,3 +403,64 @@ func TestConnectionAlert(t *testing.T) {
 		})
 	}
 }
+
+// TestRequestAlert verifies that a request can cause an alert, even if the
+// honeypot doesn't log it or report it to the threatfeed.
+func TestRequestAlert(t *testing.T) {
+	srv, _ := newTestServer(t, config.HTTP)
+	srv.LogInteractions = false
+	srv.SourceIPHeader = "X-Real-Ip"
+
+	dir := t.TempDir()
+	settings := config.ThreatFeed{Enabled: true, DatabasePath: filepath.Join(dir, "feed.csv")}
+	settings.Reporting.HistoryPath = filepath.Join(dir, "reports.json")
+	feed := threatfeed.NewDB(settings)
+	feed.SetAlertRules([]config.AlertRule{{
+		ID:           "test",
+		Type:         config.AlertHTTPRequest,
+		Enabled:      true,
+		QuietMinutes: 60,
+		Matches: []config.RequestMatch{
+			{Target: "method", Pattern: "POST"},
+			{Target: "path", Pattern: "/test*"},
+			{Target: "query", Pattern: "a=1"},
+			{Target: "host", Pattern: "example.com"},
+			{Target: "x-test", Pattern: "yes"},
+			{Target: "username", Pattern: "admin"},
+			{Target: "password", Pattern: "secret"},
+		},
+	}})
+	reports := feed.Start(nil)
+
+	honeypot, err := Start(srv, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer honeypot.Close()
+
+	// The first request doesn't have the right password.
+	for i, password := range []string{"other", "secret"} {
+		r, err := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/test/%d?a=1", srv.Port, i), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Host = "example.com"
+		r.Header.Set("X-Real-Ip", "203.0.113.5")
+		r.Header.Set("X-Test", "yes")
+		r.SetBasicAuth("admin", password)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for len(reports.Alerts()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	alerts := reports.Alerts()
+	if len(alerts) != 1 || alerts[0].IP.String() != "203.0.113.5" || alerts[0].Data["path"] != "/test/1" || alerts[0].Data["port"] != srv.Port {
+		t.Errorf("got alerts %+v, want one for /test/1", alerts)
+	}
+}

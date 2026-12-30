@@ -287,7 +287,8 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 
 		// If the request includes a "basic" Authorization header, decode and
 		// record the credentials.
-		if username, password, ok := r.BasicAuth(); ok {
+		username, password, hasLogin := r.BasicAuth()
+		if hasLogin {
 			eventDetails = append(eventDetails,
 				slog.Group("basic_auth",
 					slog.String("username", username),
@@ -301,6 +302,19 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 		if shouldUpdateThreatFeed(srv, r) {
 			reported = feed.Update(evt.SourceIP)
 		}
+		feed.CheckAlerts(threatfeed.HTTPRequest{
+			IP:       evt.SourceIP,
+			Port:     evt.ServerPort,
+			Type:     srv.Type,
+			Method:   r.Method,
+			Path:     r.URL.Path,
+			Query:    r.URL.RawQuery,
+			Host:     r.Host,
+			Header:   r.Header,
+			Username: username,
+			Password: password,
+			HasLogin: hasLogin,
+		})
 		if srv.LogInteractions {
 			logData := append(evt.LogAttrs(srv, reported), slog.Group("event_details", eventDetails...))
 			srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "http", logData...)
