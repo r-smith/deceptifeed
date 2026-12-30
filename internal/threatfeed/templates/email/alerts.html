@@ -1,0 +1,36 @@
+{{- /*
+// Note: This HTML template is optimized for Outlook. The use of tables and
+// styling is intentional.
+*/ -}}
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<div style="color: inherit; font-family: sans-serif; line-height: 1.5; margin: 0;">
+  <h3 style="margin-bottom: 10px;">{{ html .First.DisplayName }}</h3>
+  <p style="margin: 0 0 20px 0;">{{ .Count }} alerts {{ .Period }}</p>
+  <table width="auto" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+    <thead>
+      <tr>
+        <th align="left" style="border-bottom: 1px solid #ccc; padding: 5px 20px 5px 0; text-align: left;">Time</th>
+        <th align="left" style="border-bottom: 1px solid #ccc; padding: 5px 20px 5px 0; text-align: left;">IP Address</th>
+        <th align="left" style="border-bottom: 1px solid #ccc; padding: 5px 0; text-align: left;">Activity</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{- range .Alerts }}
+      <tr>
+        <td style="padding: 3px 20px 3px 0; vertical-align: top; white-space: nowrap;">{{ .Timestamp.Format "3:04 PM" }}</td>
+        <td style="padding: 3px 20px 3px 0; vertical-align: top; white-space: nowrap;">{{ .IP }}</td>
+        <td style="padding: 3px 0; vertical-align: top;">{{ html .Activity }}</td>
+      </tr>
+      {{- end }}
+    </tbody>
+  </table>
+  {{- with .Extra }}
+  <p style="margin: 10px 0 0 0;">and {{ . }} more</p>
+  {{- end }}
+</div>
+{{ template "email-footer" . }}
+</body>
+</html>

@@ -86,6 +86,11 @@ type Reporter struct {
 	history *history
 	diskMu  sync.Mutex
 
+	// held has the alerts waiting to be sent, by rule ID. There's an entry for as
+	// long as sendHeldAlerts is running for that rule.
+	heldMu sync.Mutex
+	held   map[string]*heldAlerts
+
 	// These signal that a report's schedule was changed.
 	dailyChanged  chan struct{}
 	weeklyChanged chan struct{}
@@ -101,6 +106,7 @@ func newReporter(db *DB) *Reporter {
 			Hourly: []Report{},
 			Alerts: []Alert{},
 		},
+		held:          make(map[string]*heldAlerts),
 		dailyChanged:  make(chan struct{}, 1),
 		weeklyChanged: make(chan struct{}, 1),
 	}

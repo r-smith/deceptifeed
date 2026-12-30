@@ -3,7 +3,6 @@ package threatfeed
 import (
 	"bytes"
 	"fmt"
-	"slices"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
@@ -46,20 +45,21 @@ func newReportMessage(interval reportInterval, report Report) (notify.Message, e
 	return newMessage(subject, "report", data)
 }
 
-// notifyAlert sends an alert to the notifications picked for its rule.
-func (rpt *Reporter) notifyAlert(alert Alert) {
-	rules := *rpt.db.alertRules.Load()
-	i := slices.IndexFunc(rules, func(rule config.AlertRule) bool { return rule.ID == alert.RuleID })
-	if i == -1 || len(rules[i].Notify) == 0 {
-		return
+// newAlertsMessage returns one or more alerts from the same rule as an email.
+func newAlertsMessage(held heldAlerts) (notify.Message, error) {
+	if held.Count == 1 {
+		return newAlertMessage(held.First())
 	}
 
-	msg, err := newAlertMessage(alert)
-	if err != nil {
-		console.Error(console.Feed, "Couldn't create the email for an alert: %v", err)
-		return
+	data := struct {
+		heldAlerts
+		Hostname string
+	}{
+		heldAlerts: held,
+		Hostname:   config.Hostname,
 	}
-	rpt.db.notifier.Send(rules[i].Notify, msg)
+	subject := fmt.Sprintf("Deceptifeed alert: %s (%d alerts)", held.First().DisplayName(), held.Count)
+	return newMessage(subject, "alerts", data)
 }
 
 // newAlertMessage returns an alert as an email.

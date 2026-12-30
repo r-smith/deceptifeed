@@ -68,6 +68,20 @@ func (a Alert) Duration() string {
 	return fmt.Sprintf("%d minutes", minutes)
 }
 
+// Activity returns a short description of what caused the alert.
+func (a Alert) Activity() string {
+	switch a.Category {
+	case alertSSHLogin:
+		return fmt.Sprintf("Tried to log in as %v", a.Data["username"])
+	case alertHTTPRequest:
+		return fmt.Sprintf("Requested %v", a.Data["path"])
+	case alertConnection:
+		return fmt.Sprintf("Connected to %v on port %v", a.Data["honeypot"], a.Data["port"])
+	default:
+		return fmt.Sprintf("%v hits in %s", a.Data["hits"], a.Duration())
+	}
+}
+
 // newAlert returns an alert for an IP that was caused by the given rule.
 func newAlert(rule *config.AlertRule, category alertCategory, ip netip.Addr, data map[string]any) Alert {
 	return Alert{

@@ -63,8 +63,10 @@ type DB struct {
 	// reporter records reports and alerts. It's nil until Start is called.
 	reporter *Reporter
 
-	// notifier sends the reports. It's nil until Start is called.
-	notifier *notify.Notifier
+	// notifier sends the reports and alerts. It's nil until Start is called.
+	notifier interface {
+		Send(ids []string, msg notify.Message)
+	}
 
 	// entries stores all tracked IP addresses and their interaction history.
 	entries map[netip.Addr]*threat

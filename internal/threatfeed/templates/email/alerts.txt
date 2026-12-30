@@ -1,0 +1,11 @@
+{{ .First.DisplayName }}
+
+{{ .Count }} alerts {{ .Period }}
+{{ range .Alerts }}
+{{ .Timestamp.Format "3:04 PM" }}  {{ .IP }}  {{ .Activity }}
+{{- end }}
+{{- with .Extra }}
+and {{ . }} more
+{{- end }}
+
+Sent by Deceptifeed on {{ .Hostname }}
