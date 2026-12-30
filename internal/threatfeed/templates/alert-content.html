@@ -11,6 +11,13 @@
     {{- if .IsSSHLogin }}
     <tr><td style="padding: 1.25px 0;">Username: {{ html .Data.username }}</td></tr>
     <tr><td style="padding: 1.25px 0;">Honeypot: SSH on port {{ .Data.port }}</td></tr>
+    {{- else if .IsHTTPRequest }}
+    <tr><td style="padding: 1.25px 0;">Request: {{ html .Data.method }} {{ html .Data.path }}</td></tr>
+    <tr><td style="padding: 1.25px 0;">User agent: {{ html .Data.user_agent }}</td></tr>
+    {{- with .Data.username }}
+    <tr><td style="padding: 1.25px 0;">Username: {{ html . }}</td></tr>
+    {{- end }}
+    <tr><td style="padding: 1.25px 0;">Honeypot: {{ .Data.honeypot }} on port {{ .Data.port }}</td></tr>
     {{- else if .IsConnection }}
     <tr><td style="padding: 1.25px 0;">Connected to: {{ .Data.honeypot }} on port {{ .Data.port }}</td></tr>
     {{- else }}

@@ -2,6 +2,7 @@ package threatfeed
 
 import (
 	"maps"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
@@ -72,6 +73,95 @@ func (l SSHLogin) alert(rule *config.AlertRule) Alert {
 		"username": printable(l.Username),
 		"port":     l.Port,
 	})
+}
+
+// HTTPRequest is a request to an HTTP or HTTPS honeypot.
+type HTTPRequest struct {
+	IP     netip.Addr
+	Port   uint16
+	Type   config.ServerType
+	Method string
+	Path   string
+	Query  string
+	Host   string
+	Header http.Header
+
+	// Username and Password are only used if HasLogin is true.
+	Username string
+	Password string
+	HasLogin bool
+}
+
+func (r HTTPRequest) source() (netip.Addr, uint16) { return r.IP, r.Port }
+
+func (r HTTPRequest) matches(rule *config.AlertRule) bool {
+	if rule.Type != config.AlertHTTPRequest {
+		return false
+	}
+	for _, match := range rule.Matches {
+		if !r.matchesTarget(match.Target, rule.Matches) {
+			return false
+		}
+	}
+	return true
+}
+
+// matchesTarget returns whether a part of the request matches any of the
+// patterns for it.
+func (r HTTPRequest) matchesTarget(target string, matches []config.RequestMatch) bool {
+	values := r.values(target)
+	for _, match := range matches {
+		if !strings.EqualFold(match.Target, target) {
+			continue
+		}
+		if slices.ContainsFunc(values, func(value string) bool { return matchesPattern(match.Pattern, value) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// values returns the values of a part of the request. A header can have more
+// than one.
+func (r HTTPRequest) values(target string) []string {
+	switch strings.ToLower(target) {
+	case "method":
+		return []string{r.Method}
+	case "path":
+		return []string{r.Path}
+	case "query":
+		return []string{r.Query}
+	case "host":
+		return []string{r.Host}
+	case "username":
+		if r.HasLogin {
+			return []string{r.Username}
+		}
+		return nil
+	case "password":
+		if r.HasLogin {
+			return []string{r.Password}
+		}
+		return nil
+	default:
+		return r.Header.Values(target)
+	}
+}
+
+// alert returns an alert without the password or the query, which can also have
+// a password.
+func (r HTTPRequest) alert(rule *config.AlertRule) Alert {
+	data := map[string]any{
+		"honeypot":   strings.ToUpper(r.Type.String()),
+		"port":       r.Port,
+		"method":     printable(r.Method),
+		"path":       printable(r.Path),
+		"user_agent": printable(r.Header.Get("User-Agent")),
+	}
+	if r.HasLogin {
+		data["username"] = printable(r.Username)
+	}
+	return newAlert(rule, alertHTTPRequest, r.IP, data)
 }
 
 // CheckAlerts checks if an event causes any alerts. The work is done in the

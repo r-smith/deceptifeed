@@ -4,6 +4,13 @@ IP address: {{ .IP }}
 {{- if .IsSSHLogin }}
 Username: {{ .Data.username }}
 Honeypot: SSH on port {{ .Data.port }}
+{{- else if .IsHTTPRequest }}
+Request: {{ .Data.method }} {{ .Data.path }}
+User agent: {{ .Data.user_agent }}
+{{- with .Data.username }}
+Username: {{ . }}
+{{- end }}
+Honeypot: {{ .Data.honeypot }} on port {{ .Data.port }}
 {{- else if .IsConnection }}
 Connected to: {{ .Data.honeypot }} on port {{ .Data.port }}
 {{- else }}

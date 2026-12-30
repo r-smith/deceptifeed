@@ -15,6 +15,7 @@ const (
 	AlertExcessiveHits AlertType = "excessive-hits" // A high number of hits from one IP.
 	AlertConnection    AlertType = "connection"     // A connection to any honeypot, except UDP.
 	AlertSSHLogin      AlertType = "ssh-login"      // An attempt to log in to an SSH honeypot.
+	AlertHTTPRequest   AlertType = "http-request"   // A request to an HTTP or HTTPS honeypot.
 )
 
 // These are the highest values allowed.
@@ -64,6 +65,11 @@ type AlertRule struct {
 	// values.
 	Usernames []string `xml:"username,omitempty"`
 	Passwords []string `xml:"password,omitempty"`
+
+	// Matches is used by AlertHTTPRequest. An alert is created when a request
+	// matches at least one pattern for each target. If there are none, any
+	// request matches.
+	Matches []RequestMatch `xml:"match,omitempty"`
 }
 
 // AllowsSource returns whether an IP can cause an alert.
@@ -89,6 +95,16 @@ func (c *Config) ChangeHoneypotPort(before uint16, after uint16) {
 			ports[index] = after
 		}
 	}
+}
+
+// RequestMatch is a value to look for in an HTTP request.
+type RequestMatch struct {
+	// Target is the part of the request to check: "method", "path", "query",
+	// "host", "username", "password", or the name of a header.
+	Target string `xml:"target,attr"`
+
+	// Pattern is the value to match. "*" matches any text.
+	Pattern string `xml:",chardata"`
 }
 
 // defaultAlertRules returns the rules to use if the configuration file doesn't
@@ -128,6 +144,12 @@ func validateAlertRules(rules []AlertRule) error {
 				errs = append(errs, fmt.Errorf("invalid <minutes> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Minutes, MaxAlertMinutes))
 			}
 		case AlertConnection, AlertSSHLogin:
+		case AlertHTTPRequest:
+			for _, match := range rule.Matches {
+				if match.Target == "" {
+					errs = append(errs, fmt.Errorf("a <match> for alert #%d needs a target", i+1))
+				}
+			}
 		default:
 			errs = append(errs, fmt.Errorf("invalid type for alert #%d: '%s'", i+1, rule.Type))
 			continue

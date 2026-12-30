@@ -124,6 +124,13 @@ func TestSaveKeepsSettings(t *testing.T) {
       <username>admin*</username>
       <password> spaces </password>
     </alert>
+    <alert id="mno" type="http-request">
+      <name>Scans &amp; probes</name>
+      <enabled>true</enabled>
+      <quietMinutes>60</quietMinutes>
+      <match target="path">/wp-*</match>
+      <match target="user-agent">*&lt;test&gt;*</match>
+    </alert>
   </alerts>
   <notifications>
     <notification id="abc" type="email">

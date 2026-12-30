@@ -25,7 +25,8 @@ func TestReportPages(t *testing.T) {
     {"timestamp": "2026-12-26T10:00:00Z", "ip": "203.0.113.3", "category": 1, "data": {"hits": 1000, "duration": "7m30s"}},
     {"timestamp": "2026-12-26T10:05:00Z", "ip": "203.0.113.4", "category": 1, "rule_id": "abc", "name": "Scans & <probes>", "data": {"hits": 50, "duration": "1m"}},
     {"timestamp": "2026-12-26T10:10:00Z", "ip": "203.0.113.5", "category": 2, "rule_id": "def", "name": "SSH", "data": {"username": "<root>", "port": 2222}},
-    {"timestamp": "2026-12-26T10:15:00Z", "ip": "203.0.113.6", "category": 3, "rule_id": "ghi", "name": "Connection", "data": {"honeypot": "TCP", "port": 23}}
+    {"timestamp": "2026-12-26T10:15:00Z", "ip": "203.0.113.6", "category": 3, "rule_id": "ghi", "name": "Connection", "data": {"honeypot": "TCP", "port": 23}},
+    {"timestamp": "2026-12-26T10:20:00Z", "ip": "203.0.113.7", "category": 4, "rule_id": "jkl", "name": "Request", "data": {"honeypot": "HTTP", "port": 80, "method": "GET", "path": "/<a>", "user_agent": "test"}}
   ]
 }`
 	cfg := &config.Config{FilePath: filepath.Join(t.TempDir(), "config.xml")}
@@ -61,6 +62,8 @@ func TestReportPages(t *testing.T) {
 		{"/reports/alerts.xml", http.StatusOK, "Username: &lt;root&gt;"},
 		{"/reports/alerts.xml", http.StatusOK, "SSH on port 2222"},
 		{"/reports/alerts", http.StatusOK, "Connected to TCP on port 23"},
+		{"/reports/alerts", http.StatusOK, "Requested /&lt;a&gt;"},
+		{"/reports/alerts.xml", http.StatusOK, "Request: GET /&lt;a&gt;"},
 		{"/reports/alerts.xml", http.StatusOK, "Connected to: TCP on port 23"},
 		{"/reports/alerts", http.StatusOK, "<td>Scans &amp; &lt;probes&gt;</td>"},
 		{"/reports/daily.xml", http.StatusOK, `/reports/daily/20261225T0900Z"`},

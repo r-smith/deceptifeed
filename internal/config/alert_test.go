@@ -60,6 +60,12 @@ func TestValidateAlertRules(t *testing.T) {
 		{"no minutes", func(r *AlertRule) { r.Minutes = 0 }, false},
 		{"too many minutes", func(r *AlertRule) { r.Minutes = MaxAlertMinutes + 1 }, false},
 		{"connection", func(r *AlertRule) { *r = AlertRule{ID: "connection", Type: AlertConnection, QuietMinutes: 60} }, true},
+		{"http request", func(r *AlertRule) {
+			*r = AlertRule{ID: "http", Type: AlertHTTPRequest, QuietMinutes: 60, Matches: []RequestMatch{{Target: "path", Pattern: "/test"}}}
+		}, true},
+		{"http request without a target", func(r *AlertRule) {
+			*r = AlertRule{ID: "http", Type: AlertHTTPRequest, QuietMinutes: 60, Matches: []RequestMatch{{Pattern: "/test"}}}
+		}, false},
 		{"ssh login", func(r *AlertRule) { *r = AlertRule{ID: "ssh", Type: AlertSSHLogin, QuietMinutes: 60} }, true},
 		{"ssh login without quiet minutes", func(r *AlertRule) { *r = AlertRule{ID: "ssh", Type: AlertSSHLogin} }, false},
 		{"no quiet minutes", func(r *AlertRule) { r.QuietMinutes = 0 }, false},

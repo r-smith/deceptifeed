@@ -1,6 +1,7 @@
 package threatfeed
 
 import (
+	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -132,6 +133,77 @@ func TestConnectionAlert(t *testing.T) {
 	for _, text := range []string{msg.Text, msg.HTML} {
 		if !strings.Contains(text, "Connected to: HTTPS on port 8443") || strings.Contains(text, "hits") {
 			t.Errorf("the email is wrong: %s", text)
+		}
+	}
+}
+
+// TestHTTPRequestAlerts verifies which requests match a rule.
+func TestHTTPRequestAlerts(t *testing.T) {
+	request := HTTPRequest{
+		Method:   "GET",
+		Path:     "/wp-login.php",
+		Query:    "a=1&b=2",
+		Host:     "example.com:8080",
+		Header:   http.Header{"User-Agent": {"Mozilla/5.0 sqlmap/1.9"}, "X-Test": {"one", "two"}},
+		Username: "admin",
+		Password: "secret",
+		HasLogin: true,
+	}
+	noLogin := request
+	noLogin.HasLogin = false
+
+	tests := []struct {
+		name    string
+		request HTTPRequest
+		matches []string // Each one is a target and a pattern.
+		want    bool
+	}{
+		{"any request", request, nil, true},
+		{"path", request, []string{"path=/wp-*"}, true},
+		{"other path", request, []string{"path=/admin"}, false},
+		{"either path", request, []string{"path=/admin", "path=/wp-*"}, true},
+		{"path and user agent", request, []string{"path=/wp-*", "user-agent=*sqlmap*"}, true},
+		{"path and other user agent", request, []string{"path=/wp-*", "user-agent=*nmap*"}, false},
+		{"method, query, and host", request, []string{"Method=get", "query=*b=2", "HOST=example.com*"}, true},
+		{"second value of a header", request, []string{"x-test=two"}, true},
+		{"missing header", request, []string{"cookie=*"}, false},
+		{"username and password", request, []string{"username=admin", "password=secret"}, true},
+		{"other username", request, []string{"username=root"}, false},
+		{"no login", noLogin, []string{"username=*"}, false},
+	}
+	for _, tt := range tests {
+		rule := &config.AlertRule{Type: config.AlertHTTPRequest}
+		for _, match := range tt.matches {
+			target, pattern, _ := strings.Cut(match, "=")
+			rule.Matches = append(rule.Matches, config.RequestMatch{Target: target, Pattern: pattern})
+		}
+		if got := tt.request.matches(rule); got != tt.want {
+			t.Errorf("%s: got match = %t, want %t", tt.name, got, tt.want)
+		}
+	}
+	if request.matches(&config.AlertRule{Type: config.AlertConnection}) {
+		t.Error("a request matched a rule for connections")
+	}
+
+	// The password and the query aren't included in the alert.
+	request.Path = "/<a>\n"
+	request.Type = config.HTTPS
+	request.Port = 443
+	msg, err := newAlertMessage(request.alert(&config.AlertRule{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(msg.Text, "Request: GET /<a>\ufffd\n") || !strings.Contains(msg.HTML, "Request: GET /&lt;a&gt;\ufffd<") {
+		t.Errorf("the request is wrong: %s\n%s", msg.Text, msg.HTML)
+	}
+	for _, text := range []string{msg.Text, msg.HTML} {
+		for _, want := range []string{"User agent: Mozilla/5.0 sqlmap/1.9", "Username: admin", "Honeypot: HTTPS on port 443"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the alert doesn't have %q: %s", want, text)
+			}
+		}
+		if strings.Contains(text, "secret") || strings.Contains(text, "b=2") {
+			t.Errorf("the alert has the password or the query: %s", text)
 		}
 	}
 }

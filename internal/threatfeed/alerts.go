@@ -24,6 +24,7 @@ const (
 	alertExcessiveHits
 	alertSSHLogin
 	alertConnection
+	alertHTTPRequest
 )
 
 // Alert represents a notable security event detected by the threatfeed.
@@ -48,8 +49,9 @@ func (a Alert) Title() string {
 }
 
 // These return what the alert is for. They're used by the templates.
-func (a Alert) IsSSHLogin() bool   { return a.Category == alertSSHLogin }
-func (a Alert) IsConnection() bool { return a.Category == alertConnection }
+func (a Alert) IsSSHLogin() bool    { return a.Category == alertSSHLogin }
+func (a Alert) IsConnection() bool  { return a.Category == alertConnection }
+func (a Alert) IsHTTPRequest() bool { return a.Category == alertHTTPRequest }
 
 // Duration returns how long the activity lasted, in minutes.
 func (a Alert) Duration() string {
