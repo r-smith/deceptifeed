@@ -13,6 +13,7 @@ type AlertType string
 
 const (
 	AlertExcessiveHits AlertType = "excessive-hits" // A high number of hits from one IP.
+	AlertConnection    AlertType = "connection"     // A connection to any honeypot, except UDP.
 	AlertSSHLogin      AlertType = "ssh-login"      // An attempt to log in to an SSH honeypot.
 )
 
@@ -126,7 +127,7 @@ func validateAlertRules(rules []AlertRule) error {
 			if rule.Minutes < 1 || rule.Minutes > MaxAlertMinutes {
 				errs = append(errs, fmt.Errorf("invalid <minutes> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Minutes, MaxAlertMinutes))
 			}
-		case AlertSSHLogin:
+		case AlertConnection, AlertSSHLogin:
 		default:
 			errs = append(errs, fmt.Errorf("invalid type for alert #%d: '%s'", i+1, rule.Type))
 			continue

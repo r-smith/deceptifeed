@@ -23,6 +23,7 @@ const (
 	alertUnknown = iota
 	alertExcessiveHits
 	alertSSHLogin
+	alertConnection
 )
 
 // Alert represents a notable security event detected by the threatfeed.
@@ -46,9 +47,9 @@ func (a Alert) Title() string {
 	return fmt.Sprintf("%s from %s", a.DisplayName(), a.IP)
 }
 
-// IsSSHLogin returns whether the alert is for an SSH login. It's used by the
-// templates.
-func (a Alert) IsSSHLogin() bool { return a.Category == alertSSHLogin }
+// These return what the alert is for. They're used by the templates.
+func (a Alert) IsSSHLogin() bool   { return a.Category == alertSSHLogin }
+func (a Alert) IsConnection() bool { return a.Category == alertConnection }
 
 // Duration returns how long the activity lasted, in minutes.
 func (a Alert) Duration() string {

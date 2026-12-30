@@ -20,7 +20,7 @@
               <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
               <td>{{ .DisplayName }}</td>
               <td class="ip">{{ .IP }}</td>
-              <td class="hide-small">{{ if .IsSSHLogin }}Tried to log in as {{ .Data.username }}{{ else }}<span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}{{ end }}</td>
+              <td class="hide-small">{{ if .IsSSHLogin }}Tried to log in as {{ .Data.username }}{{ else if .IsConnection }}Connected to {{ .Data.honeypot }} on port {{ .Data.port }}{{ else }}<span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}{{ end }}</td>
             {{- end }}
           </tbody>
         </table>

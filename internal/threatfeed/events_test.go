@@ -102,6 +102,40 @@ func TestSSHLoginAlerts(t *testing.T) {
 	})
 }
 
+// TestConnectionAlert verifies which events cause a connection alert, and what's
+// included in it.
+func TestConnectionAlert(t *testing.T) {
+	tdb := NewDB(config.ThreatFeed{Enabled: true})
+	tdb.SetAlertRules([]config.AlertRule{
+		{ID: "connection", Name: "Test", Type: config.AlertConnection, Enabled: true, QuietMinutes: 60},
+		{ID: "login", Type: config.AlertSSHLogin, Enabled: true, QuietMinutes: 60},
+	})
+	lastMatch := make(map[alertKey]time.Time)
+	ip := netip.MustParseAddr("192.168.1.10")
+
+	tdb.checkEvent(SSHLogin{IP: ip, Port: 2222}, lastMatch)
+	if alert := <-tdb.alertQueue; alert.RuleID != "login" || len(tdb.alertQueue) != 0 {
+		t.Errorf("got alert %+v for a login", alert)
+	}
+
+	// Connecting to another honeypot doesn't cause another alert.
+	tdb.checkEvent(Connection{IP: ip, Port: 8443, Type: config.HTTPS}, lastMatch)
+	tdb.checkEvent(Connection{IP: ip, Port: 23, Type: config.TCP}, lastMatch)
+	alert := <-tdb.alertQueue
+	if alert.RuleID != "connection" || len(tdb.alertQueue) != 0 {
+		t.Errorf("got alert %+v for a connection", alert)
+	}
+	msg, err := newAlertMessage(alert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{msg.Text, msg.HTML} {
+		if !strings.Contains(text, "Connected to: HTTPS on port 8443") || strings.Contains(text, "hits") {
+			t.Errorf("the email is wrong: %s", text)
+		}
+	}
+}
+
 // TestAlertLimits verifies which IPs and honeypots can cause an alert.
 func TestAlertLimits(t *testing.T) {
 	excludePath := filepath.Join(t.TempDir(), "exclude.txt")

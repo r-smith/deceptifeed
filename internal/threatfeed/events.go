@@ -26,6 +26,24 @@ type Event interface {
 	alert(rule *config.AlertRule) Alert
 }
 
+// Connection is a connection to a honeypot.
+type Connection struct {
+	IP   netip.Addr
+	Port uint16
+	Type config.ServerType
+}
+
+func (c Connection) source() (netip.Addr, uint16) { return c.IP, c.Port }
+
+func (c Connection) matches(rule *config.AlertRule) bool { return rule.Type == config.AlertConnection }
+
+func (c Connection) alert(rule *config.AlertRule) Alert {
+	return newAlert(rule, alertConnection, c.IP, map[string]any{
+		"honeypot": strings.ToUpper(c.Type.String()),
+		"port":     c.Port,
+	})
+}
+
 // SSHLogin is an attempt to log in to an SSH honeypot.
 type SSHLogin struct {
 	IP       netip.Addr
