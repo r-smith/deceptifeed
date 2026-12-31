@@ -30,6 +30,11 @@ func main() {
 		return
 	}
 
+	// On Windows, this runs until the service is stopped.
+	if runService(*configPath) {
+		return
+	}
+
 	cfg := prepare(*configPath)
 	if cfg == nil {
 		os.Exit(1)
