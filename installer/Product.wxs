@@ -1,4 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
@@ -40,7 +41,13 @@
           <File Id="deceptifeed.exe"
                 Name="deceptifeed.exe"
                 Source="$(sys.SOURCEFILEDIR)..\bin\deceptifeed_windows_x64.exe"
-                KeyPath="yes" />
+                KeyPath="yes">
+            <!-- Allow connections through Windows Firewall, on any port that Deceptifeed uses. -->
+            <fire:FirewallException Id="FirewallException"
+                                    Name="Deceptifeed"
+                                    Scope="any"
+                                    IgnoreFailure="yes" />
+          </File>
 
           <!-- Install the Windows service. -->
           <ServiceInstall Name="Deceptifeed"
