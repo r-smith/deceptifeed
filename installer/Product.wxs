@@ -1,3 +1,6 @@
+<!-- The web UI's address with the default settings. Used by the shortcut and the last page of the installer. -->
+<?define WebAddress = "http://localhost:9000" ?>
+
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
@@ -28,7 +31,21 @@
                Value="WelcomeDlg"
                Order="2"
                Condition="NOT Installed" />
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="OpenWebUI"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
     </UI>
+
+    <!-- Show a checkbox on the finished page that opens the web UI. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Deceptifeed" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="$(var.WebAddress)" />
+    <CustomAction Id="OpenWebUI"
+                  DllEntry="WixShellExec"
+                  BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  Impersonate="yes" />
 
     <Feature Id="FullInstallation">
       <ComponentRef Id="Program" />
@@ -91,9 +108,18 @@
                             SupportsErrors="yes"
                             SupportsWarnings="yes"
                             SupportsInformationals="yes" />
+
+          <!-- Add a Start menu shortcut to the web UI. -->
+          <util:InternetShortcut Id="WebUIShortcut"
+                                 Directory="ProgramMenuFolder"
+                                 Name="Deceptifeed"
+                                 Target="$(var.WebAddress)" />
         </Component>
       </Directory>
     </StandardDirectory>
+
+    <!-- The shortcut's folder has to be defined, even though nothing else goes in it. -->
+    <StandardDirectory Id="ProgramMenuFolder" />
 
     <StandardDirectory Id="CommonAppDataFolder">
       <Directory Id="DATAFOLDER" Name="Deceptifeed">
