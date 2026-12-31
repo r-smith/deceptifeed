@@ -41,6 +41,9 @@ type fakeServer struct {
 	lifetime  time.Duration
 	refuse443 bool // Whether checking the domain on port 443 fails.
 	refuse80  bool // Whether checking the domain on port 80 fails.
+	slow      bool // Whether nothing is found the first time it's requested.
+
+	requested map[string]bool // The paths that were requested while slow is set.
 
 	accounts map[string]bool // The public keys of the accounts.
 	orders   int
@@ -56,7 +59,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fakeServer{t: t, key: key, lifetime: 90 * 24 * time.Hour, accounts: make(map[string]bool)}
+	return &fakeServer{t: t, key: key, lifetime: 90 * 24 * time.Hour, accounts: make(map[string]bool), requested: make(map[string]bool)}
 }
 
 // RoundTrip responds to a request.
@@ -94,6 +97,16 @@ func (s *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 	reply := func(code int, format string, args ...any) {
 		w.WriteHeader(code)
 		fmt.Fprintf(w, format, args...)
+	}
+
+	if path := r.URL.Path; s.slow && r.Method == http.MethodPost && path != "/account" && !s.requested[path] {
+		s.requested[path] = true
+		if path == "/new-order" {
+			reply(400, `{"type":"urn:ietf:params:acme:error:accountDoesNotExist","detail":"Account not found"}`)
+		} else {
+			reply(404, `{"type":"urn:ietf:params:acme:error:malformed","detail":"Not found"}`)
+		}
+		return
 	}
 
 	switch r.URL.Path {
@@ -212,7 +225,7 @@ func (s *fakeServer) issue(csr string) {
 // newTestCert returns a certificate that's requested from a fake server.
 func newTestCert(s *fakeServer, folder string) *Cert {
 	statuses.Delete(testDomain)
-	return &Cert{domain: testDomain, folder: folder, acmeURL: testURL + "/dir", httpClient: &http.Client{Transport: s}}
+	return &Cert{domain: testDomain, folder: folder, acmeURL: testURL + "/dir", transport: s}
 }
 
 // serial returns a certificate's serial number, or 0 if there isn't one.
@@ -377,6 +390,26 @@ func TestRequestError(t *testing.T) {
 		}
 		if IsChecking() {
 			t.Error("IsChecking is true after the check")
+		}
+	})
+}
+
+// TestNotFound verifies that a request still works if Let's Encrypt doesn't find
+// what it just created right away.
+func TestNotFound(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := newFakeServer(t)
+		server.slow = true
+		c := newTestCert(server, t.TempDir())
+
+		if err := c.renew(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if serial(c) != 1 || server.orderCount() != 1 {
+			t.Errorf("got certificate %d from %d orders, want 1 from 1", serial(c), server.orderCount())
+		}
+		if len(server.requested) != 6 {
+			t.Errorf("got requests for %v, want 6 paths", server.requested)
 		}
 	})
 }

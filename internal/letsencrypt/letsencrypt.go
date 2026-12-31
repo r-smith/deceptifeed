@@ -38,8 +38,8 @@ type Cert struct {
 	current atomic.Pointer[tls.Certificate]
 	cancel  context.CancelFunc
 
-	// httpClient is only set by tests.
-	httpClient *http.Client
+	// transport sends requests. Tests replace it.
+	transport http.RoundTripper
 }
 
 // statuses has the Status of each domain.
@@ -79,7 +79,7 @@ func Start(domain, folder, acmeURL string) *Cert {
 	} else if u, err := url.Parse(acmeURL); err == nil {
 		folder = filepath.Join(folder, u.Hostname())
 	}
-	c := &Cert{domain: domain, folder: folder, acmeURL: acmeURL}
+	c := &Cert{domain: domain, folder: folder, acmeURL: acmeURL, transport: http.DefaultTransport}
 	c.start()
 	return c
 }

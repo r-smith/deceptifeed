@@ -13,7 +13,9 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,7 +89,7 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 	client := &acme.Client{
 		Key:          accountKey,
 		DirectoryURL: c.acmeURL,
-		HTTPClient:   c.httpClient,
+		HTTPClient:   &http.Client{Transport: retryTransport{c.transport}},
 		UserAgent:    "deceptifeed",
 	}
 	if _, err := client.Register(ctx, &acme.Account{}, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
@@ -122,6 +124,34 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 		return nil, nil, err
 	}
 	return buf.Bytes(), keyPEM, nil
+}
+
+// retryTransport has the client try again when Let's Encrypt can't find an
+// account, order, or certificate. It can take a few seconds until it finds one
+// that was just created.
+type retryTransport struct {
+	http.RoundTripper
+}
+
+// RoundTrip sends a request. If something wasn't found, it changes the response's
+// status to one that the client tries again.
+func (t retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := t.RoundTripper.RoundTrip(r)
+	if err != nil || r.Method != http.MethodPost || res.StatusCode < 400 {
+		return res, err
+	}
+
+	body, err := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	res.Body = io.NopCloser(bytes.NewReader(body))
+
+	if res.StatusCode == http.StatusNotFound || bytes.Contains(body, []byte("acme:error:accountDoesNotExist")) {
+		res.StatusCode = http.StatusServiceUnavailable
+	}
+	return res, nil
 }
 
 // authorize proves to Let's Encrypt that the domain is ours. It tries port 443
