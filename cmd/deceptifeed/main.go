@@ -30,38 +30,10 @@ func main() {
 		return
 	}
 
-	version := ""
-	if config.Version != "undefined" {
-		version = " v" + config.Version
-	}
-	console.Info(console.Main, "Starting Deceptifeed%s", version)
-
-	// Create the configuration file, if needed.
-	if _, err := os.Stat(*configPath); errors.Is(err, fs.ErrNotExist) {
-		if err := config.Create(*configPath); err != nil {
-			console.Error(console.Cfg, "Couldn't create the config file: %v", err)
-			os.Exit(1)
-		}
-		console.Info(console.Main, "Created config file '%v'", *configPath)
-	}
-
-	// Load the configuration.
-	console.Info(console.Main, "Using config file '%v'", *configPath)
-	cfg, err := config.Load(*configPath)
-	if err != nil {
-		console.Errors(console.Cfg, "Problem in the config file: ", err)
-		console.Info(console.Main, "Shutting down...")
+	cfg := prepare(*configPath)
+	if cfg == nil {
 		os.Exit(1)
 	}
-
-	// Resolve paths and create missing directories.
-	if err := cfg.Init(); err != nil {
-		console.Error(console.Main, "Couldn't start: %v", err)
-		os.Exit(1)
-	}
-
-	// Resolve the system's hostname for identification in logs.
-	config.InitHostname()
 
 	// Setup signal context. Note: Graceful shutdown is not yet implemented for
 	// the servers. For now, only the threatfeed is saved before exiting.
@@ -70,6 +42,44 @@ func main() {
 
 	// Start the threatfeed and honeypots.
 	run(ctx, cfg)
+}
+
+// prepare loads the configuration and gets everything ready to run. It returns
+// nil if there's a problem. The reason is logged.
+func prepare(configPath string) *config.Config {
+	version := ""
+	if config.Version != "undefined" {
+		version = " v" + config.Version
+	}
+	console.Info(console.Main, "Starting Deceptifeed%s", version)
+
+	// Create the configuration file, if needed.
+	if _, err := os.Stat(configPath); errors.Is(err, fs.ErrNotExist) {
+		if err := config.Create(configPath); err != nil {
+			console.Error(console.Cfg, "Couldn't create the config file: %v", err)
+			return nil
+		}
+		console.Info(console.Main, "Created config file '%v'", configPath)
+	}
+
+	// Load the configuration.
+	console.Info(console.Main, "Using config file '%v'", configPath)
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		console.Errors(console.Cfg, "Problem in the config file: ", err)
+		console.Info(console.Main, "Shutting down...")
+		return nil
+	}
+
+	// Resolve paths and create missing directories.
+	if err := cfg.Init(); err != nil {
+		console.Error(console.Main, "Couldn't start: %v", err)
+		return nil
+	}
+
+	// Resolve the system's hostname for identification in logs.
+	config.InitHostname()
+	return cfg
 }
 
 // run spawns the threatfeed and configured honeypot servers, and blocks until
