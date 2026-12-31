@@ -4,6 +4,8 @@ package letsencrypt
 import (
 	"context"
 	"crypto/tls"
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -88,6 +90,8 @@ func Start(domain, folder, acmeURL string) *Cert {
 func (c *Cert) start() {
 	if cert, err := c.load(); err == nil {
 		c.current.Store(cert)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		console.Warning(console.HTTP, "Couldn't use the saved certificate for %s: %v", c.domain, err)
 	}
 	c.setStatus(nil, time.Time{})
 
@@ -195,6 +199,8 @@ func (c *Cert) renew(ctx context.Context) error {
 
 	if err := c.save(certPEM, keyPEM); err != nil {
 		console.Warning(console.HTTP, "Couldn't save the certificate for %s, so a new one will be requested on the next start: %v", c.domain, err)
+	} else {
+		console.Info(console.HTTP, "Certificate and private key saved to '%s'", c.folder)
 	}
 	return nil
 }

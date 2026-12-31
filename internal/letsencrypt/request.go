@@ -10,6 +10,7 @@ import (
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/r-smith/deceptifeed/internal/console"
 	"golang.org/x/crypto/acme"
 )
 
@@ -82,17 +84,21 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 	if err := os.MkdirAll(c.folder, 0755); err != nil {
 		return nil, nil, err
 	}
-	accountKey, err := loadOrCreateAccountKey(filepath.Join(c.folder, accountKeyFile))
+	accountKeyPath := filepath.Join(c.folder, accountKeyFile)
+	accountKey, err := loadOrCreateAccountKey(accountKeyPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("the key for the Let's Encrypt account: %w", err)
 	}
 	client := &acme.Client{
 		Key:          accountKey,
 		DirectoryURL: c.acmeURL,
-		HTTPClient:   &http.Client{Transport: retryTransport{c.transport}},
+		HTTPClient:   &http.Client{Transport: &retryTransport{RoundTripper: c.transport}},
 		UserAgent:    "deceptifeed",
 	}
-	if _, err := client.Register(ctx, &acme.Account{}, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
+	_, err = client.Register(ctx, &acme.Account{}, acme.AcceptTOS)
+	if err == nil {
+		console.Info(console.HTTP, "Created a Let's Encrypt account, key saved to '%s'", accountKeyPath)
+	} else if !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return nil, nil, simplify(err)
 	}
 
@@ -131,13 +137,14 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 // that was just created.
 type retryTransport struct {
 	http.RoundTripper
+	reason string // The last reason that was logged.
 }
 
 // RoundTrip sends a request. If something wasn't found, it changes the response's
 // status to one that the client tries again.
-func (t retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+func (t *retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	res, err := t.RoundTripper.RoundTrip(r)
-	if err != nil || r.Method != http.MethodPost || res.StatusCode < 400 {
+	if err != nil || r.Method == http.MethodHead || res.StatusCode < 400 {
 		return res, err
 	}
 
@@ -148,10 +155,28 @@ func (t retryTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	res.Body = io.NopCloser(bytes.NewReader(body))
 
-	if res.StatusCode == http.StatusNotFound || bytes.Contains(body, []byte("acme:error:accountDoesNotExist")) {
+	notFound := res.StatusCode == http.StatusNotFound || bytes.Contains(body, []byte("acme:error:accountDoesNotExist"))
+	if notFound && r.Method == http.MethodPost {
 		res.StatusCode = http.StatusServiceUnavailable
 	}
+	if res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests {
+		t.logRetry(res.Status, body)
+	}
 	return res, nil
+}
+
+// logRetry logs why a request is tried again. It's only logged once if it happens
+// repeatedly for the same reason.
+func (t *retryTransport) logRetry(status string, body []byte) {
+	reason := status
+	var problem struct{ Detail string }
+	if err := json.Unmarshal(body, &problem); err == nil && problem.Detail != "" {
+		reason = problem.Detail
+	}
+	if reason != t.reason {
+		t.reason = reason
+		console.Warning(console.HTTP, "Let's Encrypt isn't ready, trying again: %s", reason)
+	}
 }
 
 // authorize proves to Let's Encrypt that the domain is ours. It tries port 443
@@ -202,7 +227,9 @@ func (c *Cert) answerChallenge(ctx context.Context, client *acme.Client, auth *a
 			continue
 		}
 
+		port := 80
 		if check == checkPort443 {
+			port = 443
 			cert, err := client.TLSALPN01ChallengeCert(challenge.Token, c.domain)
 			if err != nil {
 				return err
@@ -225,6 +252,11 @@ func (c *Cert) answerChallenge(ctx context.Context, client *acme.Client, auth *a
 			return err
 		}
 		_, err := client.WaitAuthorization(ctx, auth.URI)
+		if err == nil {
+			console.Info(console.HTTP, "Let's Encrypt verified %s on port %d", c.domain, port)
+		} else if ctx.Err() == nil {
+			console.Warning(console.HTTP, "Let's Encrypt couldn't verify %s on port %d: %v", c.domain, port, simplify(err))
+		}
 		return err
 	}
 	return fmt.Errorf("Let's Encrypt can't check this domain with %s", check)

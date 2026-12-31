@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/certutil"
+	"github.com/r-smith/deceptifeed/internal/console"
 	"golang.org/x/crypto/acme"
 )
 
@@ -42,6 +43,7 @@ type fakeServer struct {
 	refuse443 bool // Whether checking the domain on port 443 fails.
 	refuse80  bool // Whether checking the domain on port 80 fails.
 	slow      bool // Whether nothing is found the first time it's requested.
+	noAccount bool // Whether the account is never found.
 
 	requested map[string]bool // The paths that were requested while slow is set.
 
@@ -99,6 +101,10 @@ func (s *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, format, args...)
 	}
 
+	if s.noAccount && r.URL.Path == "/new-order" {
+		reply(400, `{"type":"urn:ietf:params:acme:error:accountDoesNotExist","detail":"Account not found"}`)
+		return
+	}
 	if path := r.URL.Path; s.slow && r.Method == http.MethodPost && path != "/account" && !s.requested[path] {
 		s.requested[path] = true
 		if path == "/new-order" {
@@ -410,6 +416,31 @@ func TestNotFound(t *testing.T) {
 		}
 		if len(server.requested) != 6 {
 			t.Errorf("got requests for %v, want 6 paths", server.requested)
+		}
+	})
+}
+
+// TestLogRetry verifies that the reason for trying again is only logged once.
+func TestLogRetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := newFakeServer(t)
+		server.noAccount = true
+		c := newTestCert(server, t.TempDir())
+
+		if err := c.renew(t.Context()); err == nil || err.Error() != "Account not found" {
+			t.Errorf("got error %v, want that the account wasn't found", err)
+		}
+		warnings := 0
+		for _, entry := range console.History() {
+			if strings.HasPrefix(entry.Message, "Requesting a certificate") {
+				break // The newest messages are first, so this is where it started.
+			}
+			if strings.HasSuffix(entry.Message, "trying again: Account not found") {
+				warnings++
+			}
+		}
+		if warnings != 1 {
+			t.Errorf("got %d warnings, want 1", warnings)
 		}
 	})
 }
