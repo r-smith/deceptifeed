@@ -110,15 +110,26 @@ type RequestMatch struct {
 // defaultAlertRules returns the rules to use if the configuration file doesn't
 // have any alert settings.
 func defaultAlertRules() []AlertRule {
-	return []AlertRule{{
-		ID:           "default",
-		Type:         AlertExcessiveHits,
-		Name:         "High activity",
-		Enabled:      true,
-		Hits:         1000,
-		Minutes:      60,
-		QuietMinutes: 60,
-	}}
+	return []AlertRule{
+		{
+			ID:           "default",
+			Type:         AlertExcessiveHits,
+			Name:         "High activity",
+			Enabled:      true,
+			Hits:         1000,
+			Minutes:      60,
+			QuietMinutes: 60,
+		},
+		{
+			// This is off by default because connections from private IPs are normal
+			// on some networks, like when there's a proxy.
+			ID:           "possible-intruder",
+			Type:         AlertConnection,
+			Name:         "Possible intruder",
+			FromPrivate:  true,
+			QuietMinutes: 60,
+		},
+	}
 }
 
 // validateAlertRules returns an error if any alert rules have settings that

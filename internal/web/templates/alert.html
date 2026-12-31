@@ -89,6 +89,7 @@
             <option value="private" {{- if eq .From "private" }} selected{{ end }}>Private IPs</option>
             <option value="list" {{- if eq .From "list" }} selected{{ end }}>Certain IPs</option>
           </select>
+          <p class="form-hint" data-show="from=private" {{- if ne .From "private" }} hidden{{ end }}>Private IPs are addresses on your own network. A connection from one can be a sign of an intruder.</p>
 
           <div class="from-ips" data-show="from=list" {{- if ne .From "list" }} hidden{{ end }}>
             <label for="fromIPs">IP addresses</label>

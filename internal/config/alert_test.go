@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestLoadAlerts verifies that the default alert is only used if the config
+// TestLoadAlerts verifies that the default alerts are only used if the config
 // file doesn't have any alert settings.
 func TestLoadAlerts(t *testing.T) {
 	custom := AlertRule{ID: "abc", Type: AlertExcessiveHits, Name: "Test", Enabled: true, Hits: 50, Minutes: 5, QuietMinutes: 60}

@@ -46,16 +46,16 @@ func TestChangeAlert(t *testing.T) {
 	s := newConfigServer(t)
 	notifyID := addNotification(t, s).ID
 	rules := func() []config.AlertRule { return s.cfg.Load().Alerts.Rules }
-	original := rules()[0]
+	defaults := rules()
 
 	// Add an alert.
 	if w := submitAlert(s, "", map[string]string{"notify": notifyID}); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
-	if len(rules()) != 2 {
-		t.Fatalf("got %d alerts, want 2", len(rules()))
+	if len(rules()) != len(defaults)+1 {
+		t.Fatalf("got %d alerts, want %d", len(rules()), len(defaults)+1)
 	}
-	added := rules()[1]
+	added := rules()[len(defaults)]
 	if !added.Enabled || added.Name != "Busy IPs" || added.Hits != 50 || added.Minutes != 5 || added.QuietMinutes != 120 || !slices.Equal(added.Notify, []string{notifyID}) {
 		t.Errorf("wrong settings for the new alert: %+v", added)
 	}
@@ -76,13 +76,14 @@ func TestChangeAlert(t *testing.T) {
 	if w := submitAlert(s, added.ID, map[string]string{"enabled": "", "name": "Changed"}); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
-	if got := rules()[1]; got.ID != added.ID || got.Enabled || got.Name != "Changed" || len(got.Notify) != 0 {
+	if got := rules()[len(defaults)]; got.ID != added.ID || got.Enabled || got.Name != "Changed" || len(got.Notify) != 0 {
 		t.Errorf("wrong settings after changing the alert: %+v", got)
 	}
 
-	// Delete both. The original one isn't added again by saving other settings.
-	for _, id := range []string{added.ID, original.ID} {
-		r.SetPathValue("id", id)
+	// Delete all of them. The default ones aren't added again by saving other
+	// settings.
+	for _, rule := range rules() {
+		r.SetPathValue("id", rule.ID)
 		w := httptest.NewRecorder()
 		s.handleDeleteAlert(w, r)
 		if w.Code != http.StatusSeeOther {
