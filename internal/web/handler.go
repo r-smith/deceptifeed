@@ -16,6 +16,7 @@ import (
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/console"
+	"github.com/r-smith/deceptifeed/internal/letsencrypt"
 	"github.com/r-smith/deceptifeed/internal/stix"
 	"github.com/r-smith/deceptifeed/internal/taxii"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
@@ -358,11 +359,33 @@ func serveFile(name string) http.HandlerFunc {
 	}
 }
 
+// certProblems describes which honeypots couldn't get a certificate from Let's
+// Encrypt, by port number.
+func certProblems(cfg *config.Config) map[uint16]string {
+	problems := make(map[uint16]string)
+	for i := range cfg.Servers {
+		srv := &cfg.Servers[i]
+		if srv.Type != config.HTTPS || srv.Domain == "" || !srv.Enabled {
+			continue
+		}
+		status := letsencrypt.GetStatus(srv.Domain)
+		switch {
+		case status.Err == nil:
+		case status.ValidUntil.IsZero():
+			problems[srv.Port] = "couldn't get a certificate"
+		default:
+			problems[srv.Port] = "couldn't renew the certificate"
+		}
+	}
+	return problems
+}
+
 // handleConfig serves a page that displays the Deceptifeed configuration.
 func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
 		C            *config.Config
 		Failed       map[uint16]error
+		CertProblems map[uint16]string
 		NotifyFailed map[string]error
 		Alerts       []alertRow
 		Reports      []reportRow
@@ -374,6 +397,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	d := templateData{
 		C:            cfg,
 		Failed:       s.honeypots.Failed(),
+		CertProblems: certProblems(cfg),
 		NotifyFailed: s.notifier.Failed(),
 		Alerts:       newAlertRows(cfg),
 		Reports:      newReportRows(cfg),

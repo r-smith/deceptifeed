@@ -211,6 +211,7 @@ func (s *fakeServer) issue(csr string) {
 
 // newTestCert returns a certificate that's requested from a fake server.
 func newTestCert(s *fakeServer, folder string) *Cert {
+	statuses.Delete(testDomain)
 	return &Cert{domain: testDomain, folder: folder, acmeURL: testURL + "/dir", httpClient: &http.Client{Transport: s}}
 }
 
@@ -307,6 +308,9 @@ func TestRetry(t *testing.T) {
 		if got := serial(c); got != 0 {
 			t.Errorf("got certificate %d, want none", got)
 		}
+		if got := GetStatus(testDomain); got.Err == nil || !got.ValidUntil.IsZero() || time.Until(got.RetryAt) <= 0 {
+			t.Errorf("got status %+v, want an error and when it's tried again", got)
+		}
 
 		server.mu.Lock()
 		server.refuse443 = false
@@ -314,6 +318,9 @@ func TestRetry(t *testing.T) {
 		sleep(24 * time.Hour)
 		if got := serial(c); got == 0 {
 			t.Error("there's no certificate after the problem was fixed")
+		}
+		if got := GetStatus(testDomain); got.Err != nil {
+			t.Errorf("got error %v after the problem was fixed", got.Err)
 		}
 	})
 }
@@ -384,7 +391,7 @@ func TestSetupTLS(t *testing.T) {
 		}
 		cfg := &tls.Config{Certificates: []tls.Certificate{selfSigned}}
 		c := newTestCert(server, t.TempDir())
-		c.SetupTLS(cfg)
+		SetupTLS(cfg, c)
 
 		// check connects and compares the certificate's name. The domain can be blank.
 		check := func(domain, want string) {
@@ -406,12 +413,23 @@ func TestSetupTLS(t *testing.T) {
 
 		check(testDomain, "localhost")
 		check("", "localhost")
+		if got := GetStatus(testDomain); !got.ValidUntil.IsZero() {
+			t.Errorf("got status %+v, want no certificate", got)
+		}
 		c.start()
 		defer c.Close()
 		sleep(time.Minute)
 		check(testDomain, testDomain)
 		check("", testDomain)
 		check("other.example.com", testDomain)
+		if got := GetStatus(testDomain); !got.ValidUntil.Equal(c.Certificate().Leaf.NotAfter) || got.Err != nil {
+			t.Errorf("got status %+v, want a valid certificate", got)
+		}
+
+		// A honeypot without a domain only responds to the check.
+		cfg = &tls.Config{Certificates: []tls.Certificate{selfSigned}}
+		SetupTLS(cfg, nil)
+		check(testDomain, "localhost")
 	})
 }
 

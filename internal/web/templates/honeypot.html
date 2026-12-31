@@ -166,9 +166,34 @@
 
       <section>
         <h3>Certificate</h3>
-        <div class="key-files">
-          <p {{- if .CreatedFiles }} class="created" title="{{ .CreatedFiles }}"{{ end }}>Self-signed, created automatically</p>
-          <div>
+        <div>
+          <label for="certType">Type</label>
+          <select id="certType" name="certType">
+            <option value="self-signed">Self-signed</option>
+            <option value="lets-encrypt" {{- if eq .CertType "lets-encrypt" }} selected{{ end }}>Let's Encrypt</option>
+            <option value="files" {{- if eq .CertType "files" }} selected{{ end }}>Certificate files</option>
+          </select>
+          <p class="form-hint" {{- if .CreatedFiles }} title="{{ .CreatedFiles }}"{{ end }} data-show="certType=self-signed" {{- if ne .CertType "self-signed" }} hidden{{ end }}>Created automatically. Browsers will warn that it isn't trusted.</p>
+          <p class="form-hint" data-show="certType=lets-encrypt" {{- if ne .CertType "lets-encrypt" }} hidden{{ end }}>Let's Encrypt provides free certificates. Deceptifeed gets one for your domain and renews it automatically.</p>
+
+          <div data-show="certType=lets-encrypt" {{- if ne .CertType "lets-encrypt" }} hidden{{ end }}>
+            <label for="domain">Domain name</label>
+            <input id="domain" name="domain" type="text" value="{{ .S.Domain }}" placeholder="honeypot.example.com" aria-describedby="domain-hint" autocapitalize="none" spellcheck="false">
+            <p id="domain-hint" class="form-hint">The domain must point to this server. At least one HTTP or HTTPS honeypot must be reachable from the internet on port 80 or 443. By using this, you agree to the <a href="https://letsencrypt.org/repository/" target="_blank" rel="noreferrer">Let's Encrypt terms of service</a>.</p>
+            {{- with .Cert }}
+            {{- if not .ValidUntil.IsZero }}
+            <p><span class="state on">Valid until {{ .ValidUntil.Format "January 2, 2006" }}</span></p>
+            {{- else if not .Err }}
+            <p><span class="state off">Requesting a certificate</span></p>
+            {{- end }}
+            {{- if .Err }}
+            <p><span class="state failed">Couldn't {{ if .ValidUntil.IsZero }}get a{{ else }}renew the{{ end }} certificate, trying again {{ .Retry }}</span></p>
+            <p class="form-hint">{{ .Err }}</p>
+            {{- end }}
+            {{- end }}
+          </div>
+
+          <div data-show="certType=files" {{- if ne .CertType "files" }} hidden{{ end }}>
             <label for="certPath">Certificate file</label>
             <input id="certPath" name="certPath" type="text" value="{{ .S.CertPath }}" aria-describedby="key-files-hint">
 
@@ -176,7 +201,6 @@
             <input id="keyPath" name="keyPath" type="text" value="{{ .S.KeyPath }}" aria-describedby="key-files-hint">
             <p id="key-files-hint" class="form-hint">Both in PEM format. If neither file exists, a self-signed certificate is created there.</p>
           </div>
-          <label class="check"><input name="ownKeyFiles" type="checkbox" {{- if or .S.CertPath .S.KeyPath }} checked{{ end }}> Use a different certificate</label>
         </div>
       </section>
       {{- else if eq $type "ssh" }}
@@ -222,8 +246,21 @@
     </form>
   </main>
   <script>
+    const form = document.querySelector('form.settings');
+
+    // Only show the fields that go with the selected type of certificate.
+    function updateFields() {
+      document.querySelectorAll('[data-show]').forEach((e) => {
+        const [id, value] = e.dataset.show.split('=');
+        e.hidden = document.getElementById(id).value !== value;
+      });
+    }
+
+    form.addEventListener('change', updateFields);
+    window.addEventListener('pageshow', updateFields);
+
     // Add and remove rows in lists, and confirm before deleting the honeypot.
-    document.querySelector('form.settings').addEventListener('click', (event) => {
+    form.addEventListener('click', (event) => {
       if (event.target.matches('.add-row')) {
         const template = event.target.parentElement.querySelector('template');
         template.before(template.content.cloneNode(true));

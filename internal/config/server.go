@@ -59,6 +59,11 @@ func (s *Server) DefaultKeyPath() string {
 // domainPattern matches a full domain name, such as "honeypot.example.com".
 var domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
 
+// IsDomain returns whether text is a full domain name in lowercase.
+func IsDomain(text string) bool {
+	return len(text) <= 253 && domainPattern.MatchString(text)
+}
+
 // checkDomain returns an error if the settings for getting a certificate from
 // Let's Encrypt aren't valid. It also changes the domain to lowercase.
 func (s *Server) checkDomain() error {
@@ -66,7 +71,7 @@ func (s *Server) checkDomain() error {
 		return nil
 	}
 	s.Domain = strings.ToLower(s.Domain)
-	if len(s.Domain) > 253 || !domainPattern.MatchString(s.Domain) {
+	if !IsDomain(s.Domain) {
 		return fmt.Errorf("'%s' isn't a full domain name", s.Domain)
 	}
 	if s.CertPath != "" || s.KeyPath != "" {

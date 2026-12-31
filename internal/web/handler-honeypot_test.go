@@ -166,20 +166,53 @@ func TestChangeLogFile(t *testing.T) {
 	}
 }
 
-// TestChangeKeyFiles verifies that a honeypot only keeps its own certificate and
-// key files while that's turned on.
-func TestChangeKeyFiles(t *testing.T) {
-	for _, tt := range []struct{ ownKeyFiles, cert, key string }{{"on", "my.crt", "my.key"}, {"", "", ""}} {
-		form := url.Values{"port": {"8443"}, "ownKeyFiles": {tt.ownKeyFiles}, "certPath": {"my.crt"}, "keyPath": {"my.key"}}
-		r := httptest.NewRequest(http.MethodPost, "/config/honeypot/8443", strings.NewReader(form.Encode()))
+// TestChangeKeyFile verifies that an SSH honeypot only keeps its own key file
+// while that's turned on.
+func TestChangeKeyFile(t *testing.T) {
+	for _, tt := range []struct{ ownKeyFiles, want string }{{"on", "my.key"}, {"", ""}} {
+		form := url.Values{"port": {"2222"}, "ownKeyFiles": {tt.ownKeyFiles}, "keyPath": {"my.key"}}
+		r := httptest.NewRequest(http.MethodPost, "/config/honeypot/2222", strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-		srv := config.Server{Type: config.HTTPS, CertPath: "old.crt", KeyPath: "old.key"}
+		srv := config.Server{Type: config.SSH, KeyPath: "old.key"}
 		if err := parseHoneypot(r, &srv); err != nil {
 			t.Fatal(err)
 		}
-		if srv.CertPath != tt.cert || srv.KeyPath != tt.key {
-			t.Errorf("ownKeyFiles = %q: got %q and %q, want %q and %q", tt.ownKeyFiles, srv.CertPath, srv.KeyPath, tt.cert, tt.key)
+		if srv.KeyPath != tt.want {
+			t.Errorf("ownKeyFiles = %q: got %q, want %q", tt.ownKeyFiles, srv.KeyPath, tt.want)
+		}
+	}
+}
+
+// TestChangeCertificate verifies that only the settings for the selected type of
+// certificate are kept.
+func TestChangeCertificate(t *testing.T) {
+	tests := []struct {
+		certType, domain      string
+		wantDomain, cert, key string
+		ok                    bool
+	}{
+		{certSelfSigned, "honeypot.example.com", "", "", "", true},
+		{certLetsEncrypt, " Honeypot.Example.com ", "honeypot.example.com", "", "", true},
+		{certFiles, "honeypot.example.com", "", "my.crt", "my.key", true},
+		{certLetsEncrypt, "", "", "", "", false},
+		{certLetsEncrypt, "https://honeypot.example.com", "https://honeypot.example.com", "", "", false},
+	}
+	for _, tt := range tests {
+		form := url.Values{"port": {"8443"}, "certType": {tt.certType}, "domain": {tt.domain}, "certPath": {"my.crt"}, "keyPath": {"my.key"}}
+		r := httptest.NewRequest(http.MethodPost, "/config/honeypot/8443", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		const acmeURL = "https://acme.example.com"
+		srv := config.Server{Type: config.HTTPS, Domain: "old.example.com", ACMEURL: acmeURL, CertPath: "old.crt", KeyPath: "old.key"}
+		if err := parseHoneypot(r, &srv); (err == nil) != tt.ok {
+			t.Errorf("%s with domain %q: got error %v", tt.certType, tt.domain, err)
+		}
+		if srv.Domain != tt.wantDomain || srv.CertPath != tt.cert || srv.KeyPath != tt.key {
+			t.Errorf("%s with domain %q: got %q, %q and %q, want %q, %q and %q", tt.certType, tt.domain, srv.Domain, srv.CertPath, srv.KeyPath, tt.wantDomain, tt.cert, tt.key)
+		}
+		if srv.ACMEURL != acmeURL {
+			t.Errorf("%s with domain %q: the ACME URL was changed to %q", tt.certType, tt.domain, srv.ACMEURL)
 		}
 	}
 }

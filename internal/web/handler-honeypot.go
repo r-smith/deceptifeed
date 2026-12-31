@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/letsencrypt"
 )
 
 // honeypotPage holds the data for the honeypot settings template.
@@ -27,6 +28,11 @@ type honeypotPage struct {
 	// S holds the settings shown in the form.
 	S config.Server
 
+	// CertType is the selected type of certificate for an HTTPS honeypot. Cert is
+	// only set if it's getting one from Let's Encrypt.
+	CertType string
+	Cert     *letsencrypt.Status
+
 	// RuleGroups holds the include and exclude rules shown in the form.
 	RuleGroups []ruleGroup
 
@@ -39,6 +45,25 @@ type honeypotPage struct {
 	DefaultBanner    string
 	DefaultTimeout   int
 	DefaultErrorCode int
+}
+
+// These are the types of certificates in the form.
+const (
+	certSelfSigned  = "self-signed"
+	certLetsEncrypt = "lets-encrypt"
+	certFiles       = "files"
+)
+
+// certType returns the type of certificate that a honeypot uses.
+func certType(srv *config.Server) string {
+	switch {
+	case srv.Domain != "":
+		return certLetsEncrypt
+	case srv.CertPath != "" || srv.KeyPath != "":
+		return certFiles
+	default:
+		return certSelfSigned
+	}
 }
 
 // ruleGroup is a list of rules in the form.
@@ -214,6 +239,16 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 		d.S.Prompts[i].Text = lineBreaks.Replace(d.S.Prompts[i].Text)
 	}
 
+	if srv.Type == config.HTTPS {
+		d.CertType = certType(&srv)
+		if formErr != nil {
+			d.CertType = r.PostFormValue("certType")
+		} else if srv.Domain != "" && srv.Enabled && s.honeypots.Failed()[srv.Port] == nil {
+			status := letsencrypt.GetStatus(srv.Domain)
+			d.Cert = &status
+		}
+	}
+
 	if formErr != nil {
 		d.Error = formMessage(formErr)
 		w.WriteHeader(http.StatusBadRequest)
@@ -284,16 +319,21 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 			}
 		}
 	}
-	if srv.Type == config.HTTPS || srv.Type == config.SSH {
-		// The form only has a certificate for HTTPS.
-		srv.CertPath = ""
-		srv.KeyPath = ""
-		if checked("ownKeyFiles") {
+	if srv.Type == config.HTTPS {
+		srv.CertPath, srv.KeyPath, srv.Domain = "", "", ""
+		switch text("certType") {
+		case certLetsEncrypt:
+			srv.Domain = strings.ToLower(text("domain"))
+		case certFiles:
 			srv.CertPath = text("certPath")
 			srv.KeyPath = text("keyPath")
 		}
 	}
 	if srv.Type == config.SSH {
+		srv.KeyPath = ""
+		if checked("ownKeyFiles") {
+			srv.KeyPath = text("keyPath")
+		}
 		srv.Banner = text("banner")
 	}
 	if srv.Type == config.TCP {
@@ -316,6 +356,9 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 	if srv.Type == config.HTTPS {
 		if err := checkCertPaths(srv.CertPath, srv.KeyPath); err != nil {
 			return err
+		}
+		if text("certType") == certLetsEncrypt && !config.IsDomain(srv.Domain) {
+			return formError(`Enter the full domain name for the certificate, like "honeypot.example.com".`)
 		}
 	}
 	if srv.Type != config.UDP {

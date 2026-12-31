@@ -42,6 +42,34 @@ type Cert struct {
 	httpClient *http.Client
 }
 
+// statuses has the Status of each domain.
+var statuses sync.Map
+
+// Status describes a domain's certificate.
+type Status struct {
+	ValidUntil time.Time // Zero if there isn't a valid certificate.
+	Err        error     // Why the last request failed, or nil if it didn't.
+	RetryAt    time.Time // When a failed request is tried again.
+}
+
+// GetStatus returns the status of a domain's certificate.
+func GetStatus(domain string) Status {
+	value, _ := statuses.Load(domain)
+	status, _ := value.(Status)
+	if time.Now().After(status.ValidUntil) {
+		status.ValidUntil = time.Time{}
+	}
+	return status
+}
+
+// Retry returns when a failed request is tried again, as text.
+func (s Status) Retry() string {
+	if s.RetryAt.Format(time.DateOnly) == time.Now().Format(time.DateOnly) {
+		return s.RetryAt.Format("at 3:04 PM")
+	}
+	return s.RetryAt.Format("on January 2 at 3:04 PM")
+}
+
 // Start returns the certificate for a domain. If one isn't saved in the folder,
 // it's requested in the background. If acmeURL isn't blank, that server is used
 // instead of Let's Encrypt, and its files are saved in their own folder.
@@ -61,6 +89,7 @@ func (c *Cert) start() {
 	if cert, err := c.load(); err == nil {
 		c.current.Store(cert)
 	}
+	c.setStatus(nil, time.Time{})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
@@ -77,9 +106,20 @@ func (c *Cert) Certificate() *tls.Certificate {
 	return c.current.Load()
 }
 
-// SetupTLS changes a TLS configuration to use the certificate. Its current one is
-// used until there's a certificate from Let's Encrypt.
-func (c *Cert) SetupTLS(cfg *tls.Config) {
+// setStatus updates the domain's status. If a request failed, err is the reason.
+func (c *Cert) setStatus(err error, retryAt time.Time) Status {
+	status := Status{Err: err, RetryAt: retryAt}
+	if cert := c.current.Load(); cert != nil {
+		status.ValidUntil = cert.Leaf.NotAfter.Local()
+	}
+	statuses.Store(c.domain, status)
+	return status
+}
+
+// SetupTLS changes a TLS configuration to respond when Let's Encrypt checks a
+// domain, and to use a certificate from Let's Encrypt. The current one is used
+// until there is one, or if c is nil.
+func SetupTLS(cfg *tls.Config, c *Cert) {
 	fallback := cfg.Certificates[0]
 
 	// If Certificates is set, GetCertificate isn't called for clients that don't
@@ -89,8 +129,8 @@ func (c *Cert) SetupTLS(cfg *tls.Config) {
 		if challenge := challengeCertificate(hello); challenge != nil {
 			return challenge, nil
 		}
-		if current := c.Certificate(); current != nil {
-			return current, nil
+		if c != nil && c.Certificate() != nil {
+			return c.Certificate(), nil
 		}
 		return &fallback, nil
 	}
@@ -110,8 +150,10 @@ func (c *Cert) run(ctx context.Context) {
 			if err != nil {
 				wait = retry
 				retry = min(retry*2, maxWait)
-				console.Error(console.HTTP, "Couldn't get a certificate for %s, trying again at %s: %v", c.domain, time.Now().Add(wait).Format("3:04 PM"), err)
+				status := c.setStatus(err, time.Now().Add(wait))
+				console.Error(console.HTTP, "Couldn't get a certificate for %s, trying again %s: %v", c.domain, status.Retry(), err)
 			} else {
+				c.setStatus(nil, time.Time{})
 				retry = firstRetry
 				wait = max(time.Until(renewTime(c.current.Load())), firstRetry)
 			}

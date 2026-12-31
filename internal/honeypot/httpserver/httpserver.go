@@ -195,9 +195,11 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 	console.Info(console.HTTP, "Honeypot running on port %d", srv.Port)
 
 	h := &honeypot{server: s, listener: l, response: response}
-	if srv.Type == config.HTTPS && srv.Domain != "" {
-		h.cert = letsencrypt.Start(srv.Domain, filepath.Dir(srv.CertPath), srv.ACMEURL)
-		h.cert.SetupTLS(s.TLSConfig)
+	if srv.Type == config.HTTPS {
+		if srv.Domain != "" {
+			h.cert = letsencrypt.Start(srv.Domain, filepath.Dir(srv.CertPath), srv.ACMEURL)
+		}
+		letsencrypt.SetupTLS(s.TLSConfig, h.cert)
 	}
 	go serve(s, l, srv)
 	return h, nil
