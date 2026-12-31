@@ -2,16 +2,30 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/r-smith/deceptifeed/internal/console"
 	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/eventlog"
+)
+
+// serviceName is also the source of the events in the Windows event log.
+const serviceName = "Deceptifeed"
+
+// These are the IDs of the events in the Windows event log.
+const (
+	eventStarted = 1
+	eventStopped = 2
+	eventWarning = 3
+	eventError   = 4
 )
 
 // service runs Deceptifeed as a Windows service.
 type service struct {
 	configPath string
+	events     *eventlog.Log
 }
 
 // runService checks if Windows started the program as a service. If so, it runs
@@ -28,7 +42,20 @@ func runService(configPath string) bool {
 		_ = os.Chdir(filepath.Dir(exe))
 	}
 
-	if err := svc.Run("Deceptifeed", service{configPath}); err != nil {
+	// A service doesn't have a console, so log problems to the event log.
+	events, err := eventlog.Open(serviceName)
+	if err != nil {
+		events = &eventlog.Log{} // Nothing is logged.
+	}
+	console.Forward(func(level string, msg string) {
+		if level == "WARN" {
+			_ = events.Warning(eventWarning, msg)
+		} else {
+			_ = events.Error(eventError, msg)
+		}
+	})
+
+	if err := svc.Run(serviceName, service{configPath, events}); err != nil {
 		console.Error(console.Main, "Couldn't run as a service: %v", err)
 	}
 	return true
@@ -48,7 +75,9 @@ func (s service) Execute(_ []string, requests <-chan svc.ChangeRequest, status c
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
+		_ = s.events.Info(eventStarted, fmt.Sprintf("Deceptifeed started with config file '%s'.", cfg.FilePath))
 		run(ctx, cfg)
+		_ = s.events.Info(eventStopped, "Deceptifeed stopped.")
 	}()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 

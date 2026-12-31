@@ -21,6 +21,16 @@ const (
 	Msg  Component = "MSG"
 )
 
+// forward is called with every warning and error that's printed to the console.
+// It's nil if they aren't sent anywhere else.
+var forward func(level string, msg string)
+
+// Forward sets a function that's called with every warning and error, in addition
+// to printing them. It must be called before anything is logged.
+func Forward(f func(level string, msg string)) {
+	forward = f
+}
+
 // Info logs a general informational message to stdout.
 func Info(c Component, msg string, args ...any) {
 	print(os.Stdout, "INFO", c, msg, args...)
@@ -66,5 +76,8 @@ func print(w io.Writer, level string, c Component, msg string, args ...any) {
 	fmt.Fprintf(w, "%-5s | %-4s | %s\n", level, c, userMsg)
 	if level != "DEBUG" {
 		record(level, c, userMsg)
+	}
+	if forward != nil && (level == "WARN" || level == "ERROR") {
+		forward(level, userMsg)
 	}
 }
