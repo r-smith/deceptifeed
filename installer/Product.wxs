@@ -1,0 +1,108 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Deceptifeed"
+           Manufacturer="Ryan Smith"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="{9D551966-B7C3-4ABD-B090-7FDF86FC2850}"
+           InstallerVersion="500">
+
+    <!-- Allow upgrades and prevent downgrades. -->
+    <MajorUpgrade DowngradeErrorMessage="A later version of [ProductName] is already installed. Setup will now exit."
+                  Schedule="afterInstallValidate" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Show the welcome, ready to install, and finished pages. Skip the license and folder pages. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg"
+               Control="Next"
+               Event="NewDialog"
+               Value="VerifyReadyDlg"
+               Order="2" />
+      <Publish Dialog="VerifyReadyDlg"
+               Control="Back"
+               Event="NewDialog"
+               Value="WelcomeDlg"
+               Order="2"
+               Condition="NOT Installed" />
+    </UI>
+
+    <Feature Id="FullInstallation">
+      <ComponentRef Id="Program" />
+      <ComponentRef Id="DataFolder" />
+    </Feature>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Deceptifeed">
+        <Component Id="Program" Guid="{05AFFE18-1C9B-4F8C-AC06-BA66945133EF}">
+          <File Id="deceptifeed.exe"
+                Name="deceptifeed.exe"
+                Source="$(sys.SOURCEFILEDIR)..\bin\deceptifeed_windows_x64.exe"
+                KeyPath="yes" />
+
+          <!-- Install the Windows service. -->
+          <ServiceInstall Name="Deceptifeed"
+                          DisplayName="Deceptifeed"
+                          Description="Honeypot and threat feed server"
+                          Arguments="-config &quot;[DATAFOLDER]config.xml&quot;"
+                          Type="ownProcess"
+                          Start="auto"
+                          Account="NT AUTHORITY\LocalService"
+                          ErrorControl="normal"
+                          Vital="yes">
+            <!-- Give the service its own SID. Remove every privilege that it doesn't need. -->
+            <ServiceConfig ServiceSid="unrestricted" OnInstall="yes" OnReinstall="yes">
+              <RequiredPrivilege Name="SeChangeNotifyPrivilege" />
+            </ServiceConfig>
+
+            <!-- Restart the service a minute after a crash. The failure count resets after a day. -->
+            <util:ServiceConfig FirstFailureActionType="restart"
+                                SecondFailureActionType="restart"
+                                ThirdFailureActionType="restart"
+                                RestartServiceDelayInSeconds="60"
+                                ResetPeriodInDays="1" />
+          </ServiceInstall>
+
+          <!-- Stop the service on upgrades and uninstalls, and wait until it's stopped. -->
+          <ServiceControl Id="StopService"
+                          Name="Deceptifeed"
+                          Stop="both"
+                          Remove="uninstall"
+                          Wait="yes" />
+          <!-- Start the service after installing. A problem starting it doesn't stop the installation. -->
+          <ServiceControl Id="StartService"
+                          Name="Deceptifeed"
+                          Start="install"
+                          Wait="no" />
+
+          <!-- Register the source of the service's events. EventCreate.exe has the message templates. -->
+          <util:EventSource Log="Application"
+                            Name="Deceptifeed"
+                            EventMessageFile="%SystemRoot%\System32\EventCreate.exe"
+                            SupportsErrors="yes"
+                            SupportsWarnings="yes"
+                            SupportsInformationals="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DATAFOLDER" Name="Deceptifeed">
+        <!-- Create the folder for the config, threat feed, certificates, and logs. It's kept on uninstall. -->
+        <Component Id="DataFolder" Guid="{2A91EBD6-1F97-444D-93AF-118B9AE21A60}">
+          <CreateFolder>
+            <!--
+              Only these can open the folder and everything in it:
+              - SYSTEM                   Full control
+              - Administrators           Full control, and owns the folder even if it already existed
+              - NT SERVICE\Deceptifeed   Modify (S-1-5-80-1201...)
+            -->
+            <PermissionEx Sddl="O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;S-1-5-80-1201595147-1807734864-3313290434-3588254489-4198722674)" />
+          </CreateFolder>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>

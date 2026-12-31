@@ -25,5 +25,8 @@ deceptifeed
 # Ignore local config and data used for development.
 /_dev/
 
+# Ignore temporary files from building the Windows installer.
+/installer/obj/
+
 # Ignore build output directory used by Makefile.
 bin/

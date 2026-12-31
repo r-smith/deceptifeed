@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Builds the Windows installer. It has to be built on Windows, after bin\deceptifeed_windows_x64.exe:
+      dotnet build installer -c Release
+    The installer is saved in the same bin folder.
+  -->
+  <PropertyGroup>
+    <!-- The version of the installer. Change it for each release. -->
+    <DeceptifeedVersion>0.80.0</DeceptifeedVersion>
+    <OutputName>deceptifeed-$(DeceptifeedVersion)-x64</OutputName>
+    <OutputPath>..\bin\</OutputPath>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DebugType>none</DebugType>
+    <DefineConstants>ProductVersion=$(DeceptifeedVersion)</DefineConstants>
+    <!-- WIX1149 is about recovery actions set with ServiceConfig. They're set with util:ServiceConfig here. -->
+    <SuppressSpecificWarnings>1149</SuppressSpecificWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>
