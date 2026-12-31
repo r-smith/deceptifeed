@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/crypto/acme"
 )
@@ -25,9 +26,42 @@ import (
 // accountKeyFile is the file with the private key for the Let's Encrypt account.
 const accountKeyFile = "letsencrypt.key"
 
-// challenges has the certificates to use while Let's Encrypt is checking a
-// domain. The keys are domains, and the values are *tls.Certificate.
-var challenges sync.Map
+// The ways that Let's Encrypt can check a domain.
+const (
+	checkPort443 = "tls-alpn-01"
+	checkPort80  = "http-01"
+)
+
+// These are only used while Let's Encrypt is checking a domain.
+var (
+	// checking is whether a domain is being checked.
+	checking atomic.Bool
+
+	// challengeCerts has a *tls.Certificate for each domain checked on port 443.
+	challengeCerts sync.Map
+
+	// challengeAnswers has the text for each path requested on port 80.
+	challengeAnswers sync.Map
+)
+
+// IsChecking returns whether Let's Encrypt is checking a domain. It connects from
+// several IPs, and they can't be recognized.
+func IsChecking() bool {
+	return checking.Load()
+}
+
+// ChallengeAnswer returns the text to respond with if a request is from Let's
+// Encrypt checking a domain.
+func ChallengeAnswer(path string) (answer string, ok bool) {
+	if !strings.HasPrefix(path, "/.well-known/acme-challenge/") {
+		return "", false
+	}
+	value, ok := challengeAnswers.Load(path)
+	if !ok {
+		return "", false
+	}
+	return value.(string), true
+}
 
 // challengeCertificate returns the certificate to use if a connection is from
 // Let's Encrypt checking a domain, or nil if it isn't.
@@ -35,7 +69,7 @@ func challengeCertificate(hello *tls.ClientHelloInfo) *tls.Certificate {
 	if len(hello.SupportedProtos) != 1 || hello.SupportedProtos[0] != acme.ALPNProto {
 		return nil
 	}
-	cert, _ := challenges.Load(strings.ToLower(hello.ServerName))
+	cert, _ := challengeCerts.Load(strings.ToLower(hello.ServerName))
 	challenge, _ := cert.(*tls.Certificate)
 	return challenge
 }
@@ -90,9 +124,27 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 	return buf.Bytes(), keyPEM, nil
 }
 
-// authorize proves to Let's Encrypt that the domain is ours. It returns an order
-// that's ready for a certificate.
+// authorize proves to Let's Encrypt that the domain is ours. It tries port 443
+// first, and then port 80. It returns an order that's ready for a certificate.
 func (c *Cert) authorize(ctx context.Context, client *acme.Client) (*acme.Order, error) {
+	order, err443 := c.authorizeWith(ctx, client, checkPort443)
+	if _, ok := errors.AsType[*acme.AuthorizationError](err443); !ok {
+		return order, err443 // It worked, or the problem isn't the check.
+	}
+	order, err80 := c.authorizeWith(ctx, client, checkPort80)
+	if err80 == nil {
+		return order, nil
+	}
+
+	err443, err80 = simplify(err443), simplify(err80)
+	if err443.Error() == err80.Error() {
+		return nil, err443
+	}
+	return nil, fmt.Errorf("port 443: %w; port 80: %w", err443, err80)
+}
+
+// authorizeWith proves that the domain is ours with one of the ways to check it.
+func (c *Cert) authorizeWith(ctx context.Context, client *acme.Client, check string) (*acme.Order, error) {
 	order, err := client.AuthorizeOrder(ctx, acme.DomainIDs(c.domain))
 	if err != nil {
 		return nil, err
@@ -106,35 +158,46 @@ func (c *Cert) authorize(ctx context.Context, client *acme.Client) (*acme.Order,
 		if auth.Status == acme.StatusValid {
 			continue // It was checked recently.
 		}
-		if err := c.answerChallenge(ctx, client, auth); err != nil {
+		if err := c.answerChallenge(ctx, client, auth, check); err != nil {
 			return nil, err
 		}
 	}
 	return client.WaitOrder(ctx, order.URI)
 }
 
-// answerChallenge has Let's Encrypt check the domain by connecting to port 443,
-// and waits for the result.
-func (c *Cert) answerChallenge(ctx context.Context, client *acme.Client, auth *acme.Authorization) error {
+// answerChallenge has Let's Encrypt check the domain, and waits for the result.
+func (c *Cert) answerChallenge(ctx context.Context, client *acme.Client, auth *acme.Authorization, check string) error {
 	for _, challenge := range auth.Challenges {
-		if challenge.Type != "tls-alpn-01" {
+		if challenge.Type != check {
 			continue
 		}
 
-		cert, err := client.TLSALPN01ChallengeCert(challenge.Token, c.domain)
-		if err != nil {
-			return err
+		if check == checkPort443 {
+			cert, err := client.TLSALPN01ChallengeCert(challenge.Token, c.domain)
+			if err != nil {
+				return err
+			}
+			challengeCerts.Store(c.domain, &cert)
+			defer challengeCerts.Delete(c.domain)
+		} else {
+			answer, err := client.HTTP01ChallengeResponse(challenge.Token)
+			if err != nil {
+				return err
+			}
+			path := client.HTTP01ChallengePath(challenge.Token)
+			challengeAnswers.Store(path, answer)
+			defer challengeAnswers.Delete(path)
 		}
-		challenges.Store(c.domain, &cert)
-		defer challenges.Delete(c.domain)
+		checking.Store(true)
+		defer checking.Store(false)
 
 		if _, err := client.Accept(ctx, challenge); err != nil {
 			return err
 		}
-		_, err = client.WaitAuthorization(ctx, auth.URI)
+		_, err := client.WaitAuthorization(ctx, auth.URI)
 		return err
 	}
-	return errors.New("Let's Encrypt didn't offer to check the domain on port 443")
+	return fmt.Errorf("Let's Encrypt can't check this domain with %s", check)
 }
 
 // simplify returns only the explanation from Let's Encrypt if an error has one.

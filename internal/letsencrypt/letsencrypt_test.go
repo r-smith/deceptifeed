@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -36,14 +37,17 @@ type fakeServer struct {
 	t   *testing.T
 	key *ecdsa.PrivateKey
 
-	mu       sync.Mutex // Protects the fields below.
-	lifetime time.Duration
-	refuse   bool // Whether checking the domain fails.
+	mu        sync.Mutex // Protects the fields below.
+	lifetime  time.Duration
+	refuse443 bool // Whether checking the domain on port 443 fails.
+	refuse80  bool // Whether checking the domain on port 80 fails.
 
 	accounts map[string]bool // The public keys of the accounts.
 	orders   int
-	valid    bool // Whether the domain was checked.
-	invalid  bool // Whether checking the domain failed.
+	valid    bool   // Whether the domain was checked.
+	invalid  bool   // Whether checking the domain failed.
+	checked  string // The last way that was used to check the domain.
+	problem  string // Why checking the domain failed.
 	cert     []byte
 }
 
@@ -112,13 +116,23 @@ func (s *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", testURL+"/order")
 		reply(201, `{"status":"pending","authorizations":["%[1]s/auth"],"finalize":"%[1]s/finalize"}`, testURL)
 	case "/auth":
+		result := status(s.valid, "pending")
+		if s.invalid {
+			reply(200, `{"status":"invalid","identifier":{"type":"dns","value":"%s"},"challenges":[
+				{"type":"%s","token":"token","status":"invalid","error":{"type":"urn:ietf:params:acme:error:connection","detail":"%s"}}]}`,
+				testDomain, s.checked, s.problem)
+			return
+		}
 		reply(200, `{"status":"%s","identifier":{"type":"dns","value":"%s"},"challenges":[
-			{"type":"http-01","url":"%[3]s/other","token":"other"},
-			{"type":"tls-alpn-01","url":"%[3]s/challenge","token":"token","status":"%[1]s","error":%[4]s}]}`,
-			status(s.valid, "pending"), testDomain, testURL, `{"type":"urn:ietf:params:acme:error:connection","detail":"203.0.113.5: Connection refused"}`)
-	case "/challenge":
-		s.checkDomain()
-		reply(200, `{"type":"tls-alpn-01","url":"%s/challenge","token":"token","status":"processing"}`, testURL)
+			{"type":"http-01","url":"%[3]s/check80","token":"token","status":"pending"},
+			{"type":"tls-alpn-01","url":"%[3]s/check443","token":"token","status":"pending"}]}`,
+			result, testDomain, testURL)
+	case "/check443":
+		s.checkDomain443()
+		reply(200, `{"type":"tls-alpn-01","url":"%s/check443","token":"token","status":"processing"}`, testURL)
+	case "/check80":
+		s.checkDomain80()
+		reply(200, `{"type":"http-01","url":"%s/check80","token":"token","status":"processing"}`, testURL)
 	case "/order":
 		order := status(s.valid, "pending")
 		if s.valid && s.cert == nil {
@@ -146,8 +160,8 @@ func (s *fakeServer) orderCount() int {
 	return s.orders
 }
 
-// checkDomain does what Let's Encrypt does when it connects to port 443.
-func (s *fakeServer) checkDomain() {
+// checkDomain443 does what Let's Encrypt does when it connects to port 443.
+func (s *fakeServer) checkDomain443() {
 	cert := challengeCertificate(&tls.ClientHelloInfo{ServerName: "Honeypot.example.com", SupportedProtos: []string{acme.ALPNProto}})
 	if cert == nil {
 		s.t.Error("there's no certificate for the challenge")
@@ -155,7 +169,25 @@ func (s *fakeServer) checkDomain() {
 	if visitor := challengeCertificate(&tls.ClientHelloInfo{ServerName: testDomain, SupportedProtos: []string{"h2", "http/1.1"}}); visitor != nil {
 		s.t.Error("a visitor got the certificate for the challenge")
 	}
-	s.valid, s.invalid = !s.refuse, s.refuse
+	if !IsChecking() {
+		s.t.Error("IsChecking is false during a check")
+	}
+	s.valid, s.invalid = !s.refuse443, s.refuse443
+	s.checked, s.problem = checkPort443, "443 refused"
+}
+
+// checkDomain80 does what Let's Encrypt does when it connects to port 80.
+func (s *fakeServer) checkDomain80() {
+	if answer, ok := ChallengeAnswer("/.well-known/acme-challenge/token"); !ok || !strings.HasPrefix(answer, "token.") {
+		s.t.Errorf("got answer %q, want one that starts with the token", answer)
+	}
+	for _, path := range []string{"/", "/token", "/.well-known/acme-challenge/", "/.well-known/acme-challenge/other"} {
+		if _, ok := ChallengeAnswer(path); ok {
+			s.t.Errorf("got an answer for %s", path)
+		}
+	}
+	s.valid, s.invalid = !s.refuse80, s.refuse80
+	s.checked, s.problem = checkPort80, "80 refused"
 }
 
 // issue creates a certificate from a request.
@@ -258,17 +290,18 @@ func TestRenew(t *testing.T) {
 func TestRetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server := newFakeServer(t)
-		server.refuse = true
+		server.refuse443, server.refuse80 = true, true
 		c := newTestCert(server, t.TempDir())
 		c.start()
 		defer c.Close()
 
-		// The waits are 1, 2, 4, 8, 16, and then always 24 hours.
+		// Each time, there's an order for port 443 and another one for port 80. The
+		// waits are 1, 2, 4, 8, 16, and then always 24 hours.
 		start := time.Now()
 		for i, hours := range []int{0, 1, 3, 7, 15, 31, 55, 79} {
 			sleep(time.Until(start.Add(time.Duration(hours)*time.Hour + 30*time.Minute)))
-			if server.orderCount() != i+1 {
-				t.Errorf("got %d orders after %d hours, want %d", server.orderCount(), hours, i+1)
+			if got, want := server.orderCount(), 2*(i+1); got != want {
+				t.Errorf("got %d orders after %d hours, want %d", got, hours, want)
 			}
 		}
 		if got := serial(c); got != 0 {
@@ -276,11 +309,26 @@ func TestRetry(t *testing.T) {
 		}
 
 		server.mu.Lock()
-		server.refuse = false
+		server.refuse443 = false
 		server.mu.Unlock()
 		sleep(24 * time.Hour)
 		if got := serial(c); got == 0 {
 			t.Error("there's no certificate after the problem was fixed")
+		}
+	})
+}
+
+// TestPort80 verifies that port 80 is used if the check on port 443 fails.
+func TestPort80(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := newFakeServer(t)
+		server.refuse443 = true
+		c := newTestCert(server, t.TempDir())
+		if err := c.renew(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if serial(c) == 0 || server.checked != checkPort80 {
+			t.Errorf("got certificate %d after checking with %s, want one after %s", serial(c), server.checked, checkPort80)
 		}
 	})
 }
@@ -307,15 +355,21 @@ func TestExpired(t *testing.T) {
 func TestRequestError(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server := newFakeServer(t)
-		server.refuse = true
+		server.refuse443, server.refuse80 = true, true
 		c := newTestCert(server, t.TempDir())
 
 		err := c.renew(t.Context())
-		if want := "203.0.113.5: Connection refused"; err == nil || err.Error() != want {
+		if want := "port 443: 443 refused; port 80: 80 refused"; err == nil || err.Error() != want {
 			t.Errorf("got error %v, want %s", err, want)
 		}
-		if _, exists := challenges.Load(testDomain); exists {
+		if _, exists := challengeCerts.Load(testDomain); exists {
 			t.Error("the certificate for the challenge wasn't removed")
+		}
+		if _, ok := ChallengeAnswer("/.well-known/acme-challenge/token"); ok {
+			t.Error("the answer for the challenge wasn't removed")
+		}
+		if IsChecking() {
+			t.Error("IsChecking is true after the check")
 		}
 	})
 }

@@ -163,7 +163,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 				}
 				go handleConnection(c, srv, feed)
 			case http.StateClosed:
-				if _, ok := noRequest.LoadAndDelete(c); ok {
+				if _, ok := noRequest.LoadAndDelete(c); ok && !letsencrypt.IsChecking() {
 					evt := eventdata.FromConn(c)
 					feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
 				}
@@ -252,6 +252,13 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 		if c, ok := r.Context().Value("conn").(net.Conn); ok {
 			evt = eventdata.FromConn(c)
 			noRequest.Delete(c)
+		}
+
+		// Respond to Let's Encrypt if it's checking a domain. It doesn't matter
+		// which honeypot the domain is for. The request isn't logged or reported.
+		if answer, ok := letsencrypt.ChallengeAnswer(r.URL.Path); ok {
+			_, _ = io.WriteString(w, answer)
+			return
 		}
 
 		// If configured to use a proxy header, extract the client IP and
@@ -370,12 +377,14 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	evt := eventdata.FromConn(c)
 
-	// Report and log the connection.
+	// Report and log the connection. While Let's Encrypt is validating a domain,
+	// only log it.
 	reported := false
-	if srv.ReportConnections {
+	isChecking := letsencrypt.IsChecking()
+	if srv.ReportConnections && !isChecking {
 		reported = feed.Update(evt.SourceIP)
 	}
-	if srv.SourceIPHeader == "" {
+	if srv.SourceIPHeader == "" && !isChecking {
 		feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
 	}
 	if srv.LogConnections {
