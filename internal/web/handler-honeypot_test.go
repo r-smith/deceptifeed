@@ -217,6 +217,23 @@ func TestChangeCertificate(t *testing.T) {
 	}
 }
 
+// TestCertStates verifies that only enabled honeypots with a domain are waiting
+// for a certificate.
+func TestCertStates(t *testing.T) {
+	cfg := &config.Config{Servers: []config.Server{
+		{Type: config.HTTPS, Port: 8441, Enabled: true, Domain: "honeypot.example.com"},
+		{Type: config.HTTPS, Port: 8442, Enabled: false, Domain: "honeypot.example.com"},
+		{Type: config.HTTPS, Port: 8443, Enabled: true},
+	}}
+	requesting, problems := certStates(cfg)
+	if !requesting[8441] || requesting[8442] || requesting[8443] {
+		t.Errorf("got honeypots %v requesting a certificate, want only 8441", requesting)
+	}
+	if len(problems) != 0 {
+		t.Errorf("got problems %v, want none", problems)
+	}
+}
+
 // TestSSHVersionString verifies that SSH version strings are checked.
 func TestSSHVersionString(t *testing.T) {
 	for _, tt := range []struct {

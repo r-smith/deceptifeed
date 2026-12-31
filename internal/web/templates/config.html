@@ -18,7 +18,7 @@
           <tr>
             <td class="uppercase"><a href="/config/honeypot/{{ .Port }}">{{ .Type }}</a>
             <td class="port">{{ .Port }}
-            <td>{{ if index $.Failed .Port }}<span class="state failed">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if index $.CertProblems .Port }}<span class="state failed">Running, but {{ index $.CertProblems .Port }}</span>{{ else if .Enabled }}<span class="state on">Running</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td id="state-{{ .Port }}">{{ if index $.Failed .Port }}<span class="state failed">Couldn't start: {{ index $.Failed .Port }}</span>{{ else if index $.CertProblems .Port }}<span class="state failed">Running, but {{ index $.CertProblems .Port }}</span>{{ else if index $.Requesting .Port }}<span class="state on requesting">Running, requesting a certificate</span>{{ else if .Enabled }}<span class="state on">Running</span>{{ else }}<span class="state off">Off</span>{{ end }}
             <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ if and .ReportConnections .ReportInteractions }}Connections, interactions{{ else if .ReportConnections }}Connections{{ else if .ReportInteractions }}Interactions{{ else }}<span class="dim">Nothing</span>{{ end }}
           {{- end }}
         </tbody>
@@ -133,6 +133,31 @@
         }
       });
     });
+
+    // While a honeypot is requesting a certificate, check if it's done.
+    function waitForCertificates() {
+      if (document.querySelector('.requesting')) {
+        setTimeout(updateStates, 3000);
+      }
+    }
+
+    // Update the state of the honeypots that are requesting a certificate. It
+    // stops if they aren't on the page anymore, like when the login expired.
+    async function updateStates() {
+      const response = await fetch('/config');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      for (const state of document.querySelectorAll('.requesting')) {
+        const cell = state.closest('td');
+        const updated = page.getElementById(cell.id);
+        if (!updated) {
+          return;
+        }
+        cell.replaceWith(updated);
+      }
+      waitForCertificates();
+    }
+
+    waitForCertificates();
   </script>
 </body>
 </html>

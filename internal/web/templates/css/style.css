@@ -632,6 +632,10 @@ footer p {
     color: var(--text-dim);
 }
 
+.state.requesting {
+    white-space: normal;
+}
+
 .state.failed {
     color: var(--red);
     white-space: normal;

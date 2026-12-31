@@ -359,10 +359,11 @@ func serveFile(name string) http.HandlerFunc {
 	}
 }
 
-// certProblems describes which honeypots couldn't get a certificate from Let's
-// Encrypt, by port number.
-func certProblems(cfg *config.Config) map[uint16]string {
-	problems := make(map[uint16]string)
+// certStates returns which honeypots are requesting their first certificate from
+// Let's Encrypt, and describes the ones that couldn't get one, by port number.
+func certStates(cfg *config.Config) (requesting map[uint16]bool, problems map[uint16]string) {
+	requesting = make(map[uint16]bool)
+	problems = make(map[uint16]string)
 	for i := range cfg.Servers {
 		srv := &cfg.Servers[i]
 		if srv.Type != config.HTTPS || srv.Domain == "" || !srv.Enabled {
@@ -371,13 +372,14 @@ func certProblems(cfg *config.Config) map[uint16]string {
 		status := letsencrypt.GetStatus(srv.Domain)
 		switch {
 		case status.Err == nil:
+			requesting[srv.Port] = status.ValidUntil.IsZero()
 		case status.ValidUntil.IsZero():
 			problems[srv.Port] = "couldn't get a certificate"
 		default:
 			problems[srv.Port] = "couldn't renew the certificate"
 		}
 	}
-	return problems
+	return requesting, problems
 }
 
 // handleConfig serves a page that displays the Deceptifeed configuration.
@@ -385,6 +387,7 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	type templateData struct {
 		C            *config.Config
 		Failed       map[uint16]error
+		Requesting   map[uint16]bool
 		CertProblems map[uint16]string
 		NotifyFailed map[string]error
 		Alerts       []alertRow
@@ -394,10 +397,12 @@ func (s *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 		NavData      string
 	}
 	cfg := s.cfg.Load()
+	requesting, certProblems := certStates(cfg)
 	d := templateData{
 		C:            cfg,
 		Failed:       s.honeypots.Failed(),
-		CertProblems: certProblems(cfg),
+		Requesting:   requesting,
+		CertProblems: certProblems,
 		NotifyFailed: s.notifier.Failed(),
 		Alerts:       newAlertRows(cfg),
 		Reports:      newReportRows(cfg),
