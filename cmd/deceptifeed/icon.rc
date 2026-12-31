@@ -1,0 +1,6 @@
+// The icon for deceptifeed.exe. Go adds icon_windows_amd64.syso to Windows builds.
+//
+// If the icon changes, compile it again from this folder on Linux. It needs the
+// gcc-mingw-w64-x86-64 package. Go can't use files made with Microsoft's cvtres.
+//   x86_64-w64-mingw32-windres -O coff icon.rc icon_windows_amd64.syso
+1 ICON "../../installer/deceptifeed.ico"
