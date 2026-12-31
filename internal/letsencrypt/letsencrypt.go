@@ -5,20 +5,17 @@ import (
 	"context"
 	"crypto/tls"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/crypto/acme"
-
 	"github.com/r-smith/deceptifeed/internal/console"
+	"golang.org/x/crypto/acme"
 )
 
 const (
-	// certFolder is where the certificates and the account's key are saved.
-	certFolder = "certs"
-
 	// firstRetry is how long to wait before trying again if a request fails. It
 	// doubles each time, up to maxWait.
 	firstRetry = 1 * time.Hour
@@ -36,19 +33,25 @@ var requestMu sync.Mutex
 // Cert is a certificate for a domain. It's renewed until Close is called.
 type Cert struct {
 	domain  string
-	folder  string
+	folder  string // Where the certificate and the account's key are saved.
+	acmeURL string
 	current atomic.Pointer[tls.Certificate]
 	cancel  context.CancelFunc
 
-	// These are only changed by tests.
-	directoryURL string
-	httpClient   *http.Client
+	// httpClient is only set by tests.
+	httpClient *http.Client
 }
 
-// Start returns the certificate for a domain. If one isn't saved, it's requested
-// in the background.
-func Start(domain string) *Cert {
-	c := &Cert{domain: domain, folder: certFolder, directoryURL: acme.LetsEncryptURL}
+// Start returns the certificate for a domain. If one isn't saved in the folder,
+// it's requested in the background. If acmeURL isn't blank, that server is used
+// instead of Let's Encrypt, and its files are saved in their own folder.
+func Start(domain, folder, acmeURL string) *Cert {
+	if acmeURL == "" {
+		acmeURL = acme.LetsEncryptURL
+	} else if u, err := url.Parse(acmeURL); err == nil {
+		folder = filepath.Join(folder, u.Hostname())
+	}
+	c := &Cert{domain: domain, folder: folder, acmeURL: acmeURL}
 	c.start()
 	return c
 }
@@ -72,6 +75,26 @@ func (c *Cert) Close() {
 // Certificate returns the current certificate, or nil if there isn't one yet.
 func (c *Cert) Certificate() *tls.Certificate {
 	return c.current.Load()
+}
+
+// SetupTLS changes a TLS configuration to use the certificate. Its current one is
+// used until there's a certificate from Let's Encrypt.
+func (c *Cert) SetupTLS(cfg *tls.Config) {
+	fallback := cfg.Certificates[0]
+
+	// If Certificates is set, GetCertificate isn't called for clients that don't
+	// send a domain name.
+	cfg.Certificates = nil
+	cfg.GetCertificate = func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		if challenge := challengeCertificate(hello); challenge != nil {
+			return challenge, nil
+		}
+		if current := c.Certificate(); current != nil {
+			return current, nil
+		}
+		return &fallback, nil
+	}
+	cfg.NextProtos = append(cfg.NextProtos, acme.ALPNProto)
 }
 
 // run requests a new certificate whenever it's time to, until ctx is canceled.

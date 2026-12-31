@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/r-smith/deceptifeed/internal/certutil"
 	"golang.org/x/crypto/acme"
 )
 
@@ -146,11 +148,11 @@ func (s *fakeServer) orderCount() int {
 
 // checkDomain does what Let's Encrypt does when it connects to port 443.
 func (s *fakeServer) checkDomain() {
-	cert := ChallengeCertificate(&tls.ClientHelloInfo{ServerName: "Honeypot.example.com", SupportedProtos: []string{acme.ALPNProto}})
+	cert := challengeCertificate(&tls.ClientHelloInfo{ServerName: "Honeypot.example.com", SupportedProtos: []string{acme.ALPNProto}})
 	if cert == nil {
 		s.t.Error("there's no certificate for the challenge")
 	}
-	if visitor := ChallengeCertificate(&tls.ClientHelloInfo{ServerName: testDomain, SupportedProtos: []string{"h2", "http/1.1"}}); visitor != nil {
+	if visitor := challengeCertificate(&tls.ClientHelloInfo{ServerName: testDomain, SupportedProtos: []string{"h2", "http/1.1"}}); visitor != nil {
 		s.t.Error("a visitor got the certificate for the challenge")
 	}
 	s.valid, s.invalid = !s.refuse, s.refuse
@@ -177,7 +179,7 @@ func (s *fakeServer) issue(csr string) {
 
 // newTestCert returns a certificate that's requested from a fake server.
 func newTestCert(s *fakeServer, folder string) *Cert {
-	return &Cert{domain: testDomain, folder: folder, directoryURL: testURL + "/dir", httpClient: &http.Client{Transport: s}}
+	return &Cert{domain: testDomain, folder: folder, acmeURL: testURL + "/dir", httpClient: &http.Client{Transport: s}}
 }
 
 // serial returns a certificate's serial number, or 0 if there isn't one.
@@ -315,6 +317,47 @@ func TestRequestError(t *testing.T) {
 		if _, exists := challenges.Load(testDomain); exists {
 			t.Error("the certificate for the challenge wasn't removed")
 		}
+	})
+}
+
+// TestSetupTLS verifies which certificate is used for a connection.
+func TestSetupTLS(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := newFakeServer(t)
+		selfSigned, err := certutil.GenerateSelfSigned("", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg := &tls.Config{Certificates: []tls.Certificate{selfSigned}}
+		c := newTestCert(server, t.TempDir())
+		c.SetupTLS(cfg)
+
+		// check connects and compares the certificate's name. The domain can be blank.
+		check := func(domain, want string) {
+			t.Helper()
+			serverConn, clientConn := net.Pipe()
+			defer clientConn.Close()
+			go func() {
+				_ = tls.Server(serverConn, cfg).Handshake()
+			}()
+			conn := tls.Client(clientConn, &tls.Config{ServerName: domain, InsecureSkipVerify: true})
+			if err := conn.Handshake(); err != nil {
+				t.Fatal(err)
+			}
+			leaf := conn.ConnectionState().PeerCertificates[0]
+			if got := append(leaf.DNSNames, leaf.Subject.CommonName)[0]; got != want {
+				t.Errorf("with domain %q: got the certificate for %q, want %q", domain, got, want)
+			}
+		}
+
+		check(testDomain, "localhost")
+		check("", "localhost")
+		c.start()
+		defer c.Close()
+		sleep(time.Minute)
+		check(testDomain, testDomain)
+		check("", testDomain)
+		check("other.example.com", testDomain)
 	})
 }
 

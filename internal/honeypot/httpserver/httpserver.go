@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/connlimit"
 	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/eventdata"
+	"github.com/r-smith/deceptifeed/internal/letsencrypt"
 	"github.com/r-smith/deceptifeed/internal/proxyproto"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
 )
@@ -109,12 +111,16 @@ type honeypot struct {
 	server   *http.Server
 	listener net.Listener
 	response *responseConfig
+	cert     *letsencrypt.Cert // Only set if there's a domain.
 }
 
 // Close stops the honeypot from accepting new connections. Open connections can
 // finish their current request.
 func (h *honeypot) Close() error {
 	err := h.listener.Close()
+	if h.cert != nil {
+		h.cert.Close()
+	}
 
 	// Close idle connections now, and the rest after their current request.
 	h.server.SetKeepAlivesEnabled(false)
@@ -188,8 +194,13 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 	}
 	console.Info(console.HTTP, "Honeypot running on port %d", srv.Port)
 
+	h := &honeypot{server: s, listener: l, response: response}
+	if srv.Type == config.HTTPS && srv.Domain != "" {
+		h.cert = letsencrypt.Start(srv.Domain, filepath.Dir(srv.CertPath), srv.ACMEURL)
+		h.cert.SetupTLS(s.TLSConfig)
+	}
 	go serve(s, l, srv)
-	return &honeypot{server: s, listener: l, response: response}, nil
+	return h, nil
 }
 
 // serve accepts incoming connections until the listener is closed.

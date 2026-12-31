@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
@@ -28,9 +29,9 @@ const accountKeyFile = "letsencrypt.key"
 // domain. The keys are domains, and the values are *tls.Certificate.
 var challenges sync.Map
 
-// ChallengeCertificate returns the certificate to use if a connection is from
+// challengeCertificate returns the certificate to use if a connection is from
 // Let's Encrypt checking a domain, or nil if it isn't.
-func ChallengeCertificate(hello *tls.ClientHelloInfo) *tls.Certificate {
+func challengeCertificate(hello *tls.ClientHelloInfo) *tls.Certificate {
 	if len(hello.SupportedProtos) != 1 || hello.SupportedProtos[0] != acme.ALPNProto {
 		return nil
 	}
@@ -42,13 +43,16 @@ func ChallengeCertificate(hello *tls.ClientHelloInfo) *tls.Certificate {
 // request gets a new certificate. It returns the certificate and its private key
 // in PEM format.
 func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) {
+	if err := os.MkdirAll(c.folder, 0755); err != nil {
+		return nil, nil, err
+	}
 	accountKey, err := loadOrCreateAccountKey(filepath.Join(c.folder, accountKeyFile))
 	if err != nil {
 		return nil, nil, fmt.Errorf("the key for the Let's Encrypt account: %w", err)
 	}
 	client := &acme.Client{
 		Key:          accountKey,
-		DirectoryURL: c.directoryURL,
+		DirectoryURL: c.acmeURL,
 		HTTPClient:   c.httpClient,
 		UserAgent:    "deceptifeed",
 	}
@@ -61,7 +65,8 @@ func (c *Cert) request(ctx context.Context) (certPEM, keyPEM []byte, err error) 
 		return nil, nil, simplify(err)
 	}
 
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	// Every client supports RSA, but some older ones don't support ECDSA.
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -178,7 +183,7 @@ func loadOrCreateAccountKey(path string) (crypto.Signer, error) {
 }
 
 // encodeKey returns a private key in PEM format.
-func encodeKey(key *ecdsa.PrivateKey) ([]byte, error) {
+func encodeKey(key crypto.Signer) ([]byte, error) {
 	der, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
 		return nil, err

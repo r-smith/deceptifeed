@@ -175,6 +175,11 @@ func (c *Config) Prepare() error {
 			errs = append(errs, fmt.Errorf("invalid <rules> defined for honeypot #%d (%s/%d): %w", i+1, s.Type, s.Port, err))
 		}
 
+		// Validate the domain for Let's Encrypt.
+		if err := s.checkDomain(); err != nil {
+			errs = append(errs, fmt.Errorf("invalid <domain> settings for honeypot #%d (%s/%d): %w", i+1, s.Type, s.Port, err))
+		}
+
 		// Ensure only one proxy method is used.
 		if (s.Type == HTTP || s.Type == HTTPS) && (s.UseProxyProtocol && s.SourceIPHeader != "") {
 			errs = append(errs, fmt.Errorf("conflicting proxy settings defined for honeypot #%d (%s/%d); choose either <useProxyProtocol> or <sourceIpHeader>", i+1, s.Type, s.Port))

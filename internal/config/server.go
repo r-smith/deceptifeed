@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -24,6 +25,8 @@ type Server struct {
 	SourceIPHeader     string            `xml:"sourceIpHeader,omitempty"`
 	CertPath           string            `xml:"certPath,omitempty"`
 	KeyPath            string            `xml:"keyPath,omitempty"`
+	Domain             string            `xml:"domain,omitempty"`
+	ACMEURL            string            `xml:"acmeUrl,omitempty"`
 	HomePagePath       string            `xml:"homePagePath,omitempty"`
 	ErrorPagePath      string            `xml:"errorPagePath,omitempty"`
 	ErrorCode          int               `xml:"errorCode,omitempty"`
@@ -51,6 +54,28 @@ func (s *Server) DefaultCertPath() string {
 // includes the port, so each honeypot has its own.
 func (s *Server) DefaultKeyPath() string {
 	return fmt.Sprintf("certs/honeypot-%s-%d.key", s.Type, s.Port)
+}
+
+// domainPattern matches a full domain name, such as "honeypot.example.com".
+var domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
+
+// checkDomain returns an error if the settings for getting a certificate from
+// Let's Encrypt aren't valid. It also changes the domain to lowercase.
+func (s *Server) checkDomain() error {
+	if s.Type != HTTPS || s.Domain == "" {
+		return nil
+	}
+	s.Domain = strings.ToLower(s.Domain)
+	if len(s.Domain) > 253 || !domainPattern.MatchString(s.Domain) {
+		return fmt.Errorf("'%s' isn't a full domain name", s.Domain)
+	}
+	if s.CertPath != "" || s.KeyPath != "" {
+		return errors.New("choose either <domain> or <certPath> and <keyPath>")
+	}
+	if s.ACMEURL != "" && !strings.HasPrefix(s.ACMEURL, "https://") {
+		return errors.New("<acmeUrl> must start with https://")
+	}
+	return nil
 }
 
 // Rule represents a regex pattern.

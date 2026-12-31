@@ -2,10 +2,15 @@ package httpserver
 
 import (
 	"bufio"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"os"
@@ -126,6 +131,50 @@ func TestStartAndStop(t *testing.T) {
 			defer honeypot.Close()
 			connect(t, srv, logs)
 		})
+	}
+}
+
+// TestDomain verifies that a saved certificate for the honeypot's domain is used.
+func TestDomain(t *testing.T) {
+	const domain = "honeypot.example.com"
+	folder := t.TempDir()
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		DNSNames:     []string{domain},
+		NotBefore:    time.Now(),
+		NotAfter:     time.Now().Add(90 * 24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, block := range map[string]*pem.Block{
+		domain + ".crt": {Type: "CERTIFICATE", Bytes: der},
+		domain + ".key": {Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)},
+	} {
+		if err := os.WriteFile(filepath.Join(folder, name), pem.EncodeToMemory(block), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	srv, logs := newTestServer(t, config.HTTPS)
+	srv.Domain = domain
+	srv.CertPath = filepath.Join(folder, "self-signed.crt")
+	srv.KeyPath = filepath.Join(folder, "self-signed.key")
+	honeypot, err := Start(srv, threatfeed.NewDB(config.ThreatFeed{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer honeypot.Close()
+
+	conn := connect(t, srv, logs).(*tls.Conn)
+	if err := conn.ConnectionState().PeerCertificates[0].VerifyHostname(domain); err != nil {
+		t.Error(err)
 	}
 }
 

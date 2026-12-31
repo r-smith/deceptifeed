@@ -224,6 +224,16 @@ func TestLoadEnableAtom(t *testing.T) {
 	}
 }
 
+func TestLoadDomain(t *testing.T) {
+	cfg, err := loadTestConfig(t, `<server type="https"><port>443</port><domain>Honeypot.Example.com</domain></server>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := cfg.Servers[0].Domain, "honeypot.example.com"; got != want {
+		t.Errorf("got domain %q, want %q", got, want)
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -237,6 +247,12 @@ func TestLoadErrors(t *testing.T) {
 		{"unknown server type", `<server type="ftp"><port>21</port></server>`, "invalid server type"},
 		{"invalid rule", `<server type="http"><port>80</port><rules><include target="path">(</include></rules></server>`, "invalid regex"},
 		{"two proxy settings", `<server type="http"><port>80</port><useProxyProtocol>true</useProxyProtocol><sourceIpHeader>X-Real-IP</sourceIpHeader></server>`, "conflicting proxy settings"},
+		{"invalid domain", `<server type="https"><port>443</port><domain>https://example.com</domain></server>`, "full domain name"},
+		{"IP as a domain", `<server type="https"><port>443</port><domain>203.0.113.5</domain></server>`, "full domain name"},
+		{"wildcard domain", `<server type="https"><port>443</port><domain>*.example.com</domain></server>`, "full domain name"},
+		{"path as a domain", `<server type="https"><port>443</port><domain>../example.com</domain></server>`, "full domain name"},
+		{"domain and certificate", `<server type="https"><port>443</port><domain>honeypot.example.com</domain><certPath>a.crt</certPath></server>`, "choose either"},
+		{"unencrypted ACME server", `<server type="https"><port>443</port><domain>honeypot.example.com</domain><acmeUrl>http://example.com</acmeUrl></server>`, "must start with"},
 		{"broken XML", `<server type="ssh">`, "XML syntax error"},
 	}
 
