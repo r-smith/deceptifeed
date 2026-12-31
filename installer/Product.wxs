@@ -17,6 +17,12 @@
                   Schedule="afterInstallValidate" />
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- Set the installer's images, and the icon in the list of installed programs. -->
+    <WixVariable Id="WixUIDialogBmp" Value="Dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="Banner.bmp" />
+    <Icon Id="deceptifeed.ico" SourceFile="deceptifeed.ico" />
+    <Property Id="ARPPRODUCTICON" Value="deceptifeed.ico" />
+
     <!-- Show the welcome, ready to install, and finished pages. Skip the license and folder pages. -->
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <UI>
@@ -113,7 +119,8 @@
           <util:InternetShortcut Id="WebUIShortcut"
                                  Directory="ProgramMenuFolder"
                                  Name="Deceptifeed"
-                                 Target="$(var.WebAddress)" />
+                                 Target="$(var.WebAddress)"
+                                 IconFile="[#deceptifeed.exe]" />
         </Component>
       </Directory>
     </StandardDirectory>
