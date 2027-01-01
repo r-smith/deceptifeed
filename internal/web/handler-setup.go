@@ -33,13 +33,8 @@ func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	password := r.PostFormValue("password")
-
-	if utf8.RuneCountInString(password) < minPasswordLength {
-		s.showSetup(w, fmt.Sprintf("The password must be at least %d characters.", minPasswordLength))
-		return
-	}
-	if password != r.PostFormValue("confirm") {
-		s.showSetup(w, "The passwords don't match.")
+	if err := checkNewPassword(password, r.PostFormValue("confirm")); err != nil {
+		s.showSetup(w, err.Error())
 		return
 	}
 
@@ -52,6 +47,17 @@ func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	console.Info(console.Feed, "Web UI password saved to '%s'", s.auth.path)
 	s.startSession(w, r)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// checkNewPassword returns an error if a new password can't be used.
+func checkNewPassword(password string, confirm string) error {
+	if utf8.RuneCountInString(password) < minPasswordLength {
+		return formError(fmt.Sprintf("The password must be at least %d characters.", minPasswordLength))
+	}
+	if password != confirm {
+		return formError("The passwords don't match.")
+	}
+	return nil
 }
 
 // showSetup displays the setup form. If errMsg is set, it's shown above the

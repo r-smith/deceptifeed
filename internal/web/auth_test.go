@@ -137,6 +137,59 @@ func TestLoginLog(t *testing.T) {
 	})
 }
 
+// TestChangePassword verifies that the password can be changed, and that it logs
+// out all other browsers.
+func TestChangePassword(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), authFileName)
+		s := &webServer{auth: newAuth(path), db: threatfeed.NewDB(config.ThreatFeed{})}
+		s.cfg.Store(&config.Config{})
+		const before, after = "correct horse battery", "a different password"
+		if err := s.auth.setup(before); err != nil {
+			t.Fatal(err)
+		}
+		session, other := s.auth.newSession(), s.auth.newSession()
+
+		submit := func(current string, password string, confirm string) *httptest.ResponseRecorder {
+			form := url.Values{"current": {current}, "password": {password}, "confirm": {confirm}}
+			r := httptest.NewRequest(http.MethodPost, "/config/password", strings.NewReader(form.Encode()))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			r.AddCookie(&http.Cookie{Name: sessionCookie, Value: session})
+			w := httptest.NewRecorder()
+			s.handlePasswordSubmit(w, r)
+			return w
+		}
+
+		// Nothing changes if there's a problem.
+		for _, tt := range [][3]string{{"wrong", after, after}, {"", after, after}, {before, "short", "short"}, {before, after, before}} {
+			w := submit(tt[0], tt[1], tt[2])
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "form-error") {
+				t.Errorf("%q: got status %d without an error message", tt, w.Code)
+			}
+		}
+		if !s.auth.checkPassword(before) || !s.auth.validSession(session) || !s.auth.validSession(other) {
+			t.Error("the password changed or a browser was logged out after an error")
+		}
+
+		// This browser gets a new session. The old ones are ended.
+		w := submit(before, after, after)
+		cookies := w.Result().Cookies()
+		if w.Code != http.StatusSeeOther || len(cookies) != 1 || !s.auth.validSession(cookies[0].Value) {
+			t.Fatalf("got status %d and cookies %v, want %d and a new session", w.Code, cookies, http.StatusSeeOther)
+		}
+		if s.auth.validSession(session) || s.auth.validSession(other) {
+			t.Error("the old sessions still work")
+		}
+
+		// Only the new password works, also after a restart.
+		for _, a := range []*auth{s.auth, newAuth(path)} {
+			if a.checkPassword(before) || !a.checkPassword(after) {
+				t.Error("the new password wasn't saved")
+			}
+		}
+	})
+}
+
 // TestLogin verifies only the correct password logs in.
 func TestLogin(t *testing.T) {
 	synctest.Test(t, testLogin)
@@ -248,7 +301,7 @@ func TestRequireLogin(t *testing.T) {
 		return w.Code, w.Header().Get("Location")
 	}
 
-	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/logs/console", "/logs/feed", "/reports", "/reports/daily", "/reports/alerts", "/reports/daily/20261226T0900Z", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
+	for _, path := range []string{"/", "/webfeed", "/logs", "/logs/http", "/logs/http/ip", "/logs/console", "/logs/feed", "/reports", "/reports/daily", "/reports/alerts", "/reports/daily/20261226T0900Z", "/live", "/live-ws", "/docs", "/config", "/config/exclude-list", "/config/threatfeed", "/config/password", "/config/honeypot/22", "/config/honeypot/new?type=ssh"} {
 		if code, location := get(path, nil); code != http.StatusSeeOther || !strings.HasPrefix(location, "/login") {
 			t.Errorf("%s: got status %d without a login, want a redirect to /login", path, code)
 		}

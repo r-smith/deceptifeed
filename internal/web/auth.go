@@ -112,7 +112,27 @@ func (a *auth) setup(password string) error {
 	if !a.needsSetup {
 		return errors.New("a password is already set")
 	}
+	if err := a.save(password); err != nil {
+		return err
+	}
+	a.needsSetup = false
+	return nil
+}
 
+// change replaces the password and ends all login sessions.
+func (a *auth) change(password string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if err := a.save(password); err != nil {
+		return err
+	}
+	clear(a.sessions)
+	return nil
+}
+
+// save hashes a password and saves it. The caller must hold a.mu.
+func (a *auth) save(password string) error {
 	hash, err := newPasswordHash(password)
 	if err != nil {
 		return err
@@ -121,12 +141,17 @@ func (a *auth) setup(password string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(a.path, data, 0600); err != nil {
+
+	// Write to a temporary file, then replace the original.
+	tmpFile := a.path + ".tmp"
+	defer os.Remove(tmpFile)
+	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
 		return err
 	}
-
+	if err := os.Rename(tmpFile, a.path); err != nil {
+		return err
+	}
 	a.password = hash
-	a.needsSetup = false
 	return nil
 }
 

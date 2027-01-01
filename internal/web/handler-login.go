@@ -40,9 +40,7 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 // handleLoginSubmit handles the submitted login form. It logs in or shows the
 // form again with an error.
 func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.checkPassword(r.PostFormValue("password")) {
-		console.Warning(console.Feed, "Wrong web UI password entered from %s", clientIP(r))
-		s.db.FailedLogin(clientIP(r))
+	if !s.checkPassword(r, "password") {
 		s.showLogin(w, "The password is incorrect.")
 		return
 	}
@@ -50,6 +48,17 @@ func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	console.Info(console.Feed, "Web UI login from %s", clientIP(r))
 	s.startSession(w, r)
 	http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
+}
+
+// checkPassword reports whether the form field with the given name has the correct
+// password. A wrong password is logged, and can cause an alert.
+func (s *webServer) checkPassword(r *http.Request, field string) bool {
+	if s.auth.checkPassword(r.PostFormValue(field)) {
+		return true
+	}
+	console.Warning(console.Feed, "Wrong web UI password entered from %s", clientIP(r))
+	s.db.FailedLogin(clientIP(r))
+	return false
 }
 
 // clientIP returns the IP address of the browser that sent a request.

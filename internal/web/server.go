@@ -102,6 +102,8 @@ func (s *webServer) newHandler(rpt *threatfeed.Reporter) http.Handler {
 	mux.HandleFunc("POST /config/exclude-list", s.enforceWebAccess(s.requireLogin(s.handleExcludeListSubmit)))
 	mux.HandleFunc("GET /config/threatfeed", s.enforceWebAccess(s.requireLogin(s.handleThreatFeed)))
 	mux.HandleFunc("POST /config/threatfeed", s.enforceWebAccess(s.requireLogin(s.handleThreatFeedSubmit)))
+	mux.HandleFunc("GET /config/password", s.enforceWebAccess(s.requireLogin(s.handlePassword)))
+	mux.HandleFunc("POST /config/password", s.enforceWebAccess(s.requireLogin(s.handlePasswordSubmit)))
 	mux.HandleFunc("GET /config/honeypot/{port}", s.enforceWebAccess(s.requireLogin(s.handleHoneypot)))
 	mux.HandleFunc("POST /config/honeypot/{port}", s.enforceWebAccess(s.requireLogin(s.handleHoneypotSubmit)))
 	mux.HandleFunc("POST /config/honeypot/{port}/delete", s.enforceWebAccess(s.requireLogin(s.handleDeleteHoneypot)))
