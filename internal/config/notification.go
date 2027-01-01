@@ -9,7 +9,10 @@ import (
 // NotificationType is a way to send notifications.
 type NotificationType string
 
-const NotificationEmail NotificationType = "email"
+const (
+	NotificationEmail        NotificationType = "email"        // Email, using a mail server.
+	NotificationMicrosoft365 NotificationType = "microsoft365" // Email, using Microsoft 365.
+)
 
 // These are the choices for how the connection to a mail server is encrypted.
 const (
@@ -26,15 +29,27 @@ type Notification struct {
 	Name    string           `xml:"name"`
 	Enabled bool             `xml:"enabled"`
 
-	// These are used by email notifications. The username and password are
+	From string   `xml:"from,omitempty"`
+	To   []string `xml:"to,omitempty"`
+
+	// These are used by NotificationEmail. The username and password are
 	// optional.
-	From     string   `xml:"from,omitempty"`
-	To       []string `xml:"to,omitempty"`
-	Server   string   `xml:"server,omitempty"`
-	Port     uint16   `xml:"port,omitempty"`
-	Security string   `xml:"security,omitempty"`
-	Username string   `xml:"username,omitempty"`
-	Password Secret   `xml:"password"`
+	Server   string `xml:"server,omitempty"`
+	Port     uint16 `xml:"port,omitempty"`
+	Security string `xml:"security,omitempty"`
+	Username string `xml:"username,omitempty"`
+	Password Secret `xml:"password"`
+
+	// These are used by NotificationMicrosoft365. They're for an app registration
+	// in Microsoft Entra that's allowed to send email.
+	TenantID     string `xml:"tenantID,omitempty"`
+	ClientID     string `xml:"clientID,omitempty"`
+	ClientSecret Secret `xml:"clientSecret"`
+}
+
+// secrets returns the settings that are encrypted in the configuration file.
+func (n *Notification) secrets() []*Secret {
+	return []*Secret{&n.Password, &n.ClientSecret}
 }
 
 // DeleteNotification deletes the notification with the given ID, and removes it
@@ -66,14 +81,17 @@ func validateNotifications(notifications []Notification) error {
 		}
 		seenIDs[n.ID] = true
 
-		if n.Type != NotificationEmail {
-			errs = append(errs, fmt.Errorf("invalid type for notification #%d: '%s'", i+1, n.Type))
-			continue
-		}
-		switch n.Security {
-		case MailTLS, MailStartTLS, MailNoTLS:
+		switch n.Type {
+		case NotificationEmail:
+			if !slices.Contains([]string{MailTLS, MailStartTLS, MailNoTLS}, n.Security) {
+				errs = append(errs, fmt.Errorf("invalid <security> for notification #%d: '%s'; use '%s', '%s', or '%s'", i+1, n.Security, MailTLS, MailStartTLS, MailNoTLS))
+			}
+		case NotificationMicrosoft365:
+			if n.TenantID == "" || n.ClientID == "" {
+				errs = append(errs, fmt.Errorf("notification #%d needs a <tenantID> and a <clientID>", i+1))
+			}
 		default:
-			errs = append(errs, fmt.Errorf("invalid <security> for notification #%d: '%s'; use '%s', '%s', or '%s'", i+1, n.Security, MailTLS, MailStartTLS, MailNoTLS))
+			errs = append(errs, fmt.Errorf("invalid type for notification #%d: '%s'", i+1, n.Type))
 		}
 	}
 	return errors.Join(errs...)

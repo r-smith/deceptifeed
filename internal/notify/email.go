@@ -28,6 +28,9 @@ func SendEmail(n config.Notification, msg Message) error {
 	if n.Password.Encrypted {
 		return errors.New("the saved password can't be read")
 	}
+	if n.ClientSecret.Encrypted {
+		return errors.New("the saved client secret can't be read")
+	}
 	from, err := mail.ParseAddress(n.From)
 	if err != nil {
 		return fmt.Errorf("invalid from address: %w", err)
@@ -40,7 +43,11 @@ func SendEmail(n config.Notification, msg Message) error {
 		}
 		to = append(to, parsed)
 	}
+	email := newEmail(from, to, msg)
 
+	if n.Type == config.NotificationMicrosoft365 {
+		return sendMicrosoft365(n, from.Address, email)
+	}
 	client, err := connect(n)
 	if err != nil {
 		return err
@@ -59,7 +66,7 @@ func SendEmail(n config.Notification, msg Message) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(newEmail(from, to, msg)); err != nil {
+	if _, err := w.Write(email); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {

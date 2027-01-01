@@ -55,23 +55,24 @@ func (s Secret) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 // Secrets that can't be decrypted are left as they are.
 func (c *Config) decryptSecrets() {
 	for i := range c.Notifications {
-		secret := &c.Notifications[i].Password
-		if !secret.Encrypted {
-			continue
+		for _, secret := range c.Notifications[i].secrets() {
+			if !secret.Encrypted {
+				continue
+			}
+			aead, err := c.loadCipher()
+			if err != nil {
+				return
+			}
+			data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(secret.Value))
+			if err != nil {
+				continue
+			}
+			value, err := aead.Open(nil, nil, data, nil)
+			if err != nil {
+				continue
+			}
+			*secret = Secret{Value: string(value)}
 		}
-		aead, err := c.loadCipher()
-		if err != nil {
-			return
-		}
-		data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(secret.Value))
-		if err != nil {
-			continue
-		}
-		value, err := aead.Open(nil, nil, data, nil)
-		if err != nil {
-			continue
-		}
-		*secret = Secret{Value: string(value)}
 	}
 }
 
@@ -82,22 +83,23 @@ func (c *Config) encryptSecrets() (*Config, error) {
 	encrypted.Notifications = slices.Clone(c.Notifications)
 
 	for i := range encrypted.Notifications {
-		secret := &encrypted.Notifications[i].Password
-		if !secret.IsSet() {
-			continue
-		}
-		aead, err := c.loadCipher()
-		if errors.Is(err, fs.ErrNotExist) {
-			if err := c.createKey(); err != nil {
+		for _, secret := range encrypted.Notifications[i].secrets() {
+			if !secret.IsSet() {
+				continue
+			}
+			aead, err := c.loadCipher()
+			if errors.Is(err, fs.ErrNotExist) {
+				if err := c.createKey(); err != nil {
+					return nil, err
+				}
+				aead, err = c.loadCipher()
+			}
+			if err != nil {
 				return nil, err
 			}
-			aead, err = c.loadCipher()
+			data := aead.Seal(nil, nil, []byte(secret.Value), nil)
+			*secret = Secret{Value: base64.StdEncoding.EncodeToString(data), Encrypted: true}
 		}
-		if err != nil {
-			return nil, err
-		}
-		data := aead.Seal(nil, nil, []byte(secret.Value), nil)
-		*secret = Secret{Value: base64.StdEncoding.EncodeToString(data), Encrypted: true}
 	}
 	return &encrypted, nil
 }
