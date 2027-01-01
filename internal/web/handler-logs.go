@@ -206,6 +206,7 @@ func (s *webServer) displayStats(w http.ResponseWriter, page string, fc fieldCou
 		map[string]any{
 			"Data":   results,
 			"Header": fc.title(),
+			"Column": fc.column(),
 			"Page":   page,
 		},
 	)
@@ -217,15 +218,18 @@ type statsResult struct {
 	Count int
 }
 
-// fieldCounter is the interface that wraps the count and title methods.
+// fieldCounter is the interface that wraps the count, title, and column methods.
 //
 // count returns the unique values and their counts from a JSON log.
 //
 // title returns a friendly name for the log field and is used as a page header
 // when displaying results.
+//
+// column returns the name of a single value and is used as a table header.
 type fieldCounter interface {
 	count(io.Reader) map[string]int
 	title() string
+	column() string
 }
 
 // eventTyper is the interface that wraps the eventType method.
@@ -269,6 +273,7 @@ type sshIPStats struct {
 
 func (s sshIPStats) eventType() string { return s.EventType }
 func (sshIPStats) title() string       { return "SSH source IPs" }
+func (sshIPStats) column() string      { return "Source IP" }
 func (sshIPStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshIPStats) string { return e.SourceIP })
 }
@@ -283,6 +288,7 @@ type sshClientStats struct {
 
 func (s sshClientStats) eventType() string { return s.EventType }
 func (sshClientStats) title() string       { return "SSH clients" }
+func (sshClientStats) column() string      { return "Client" }
 func (sshClientStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshClientStats) string { return e.Details.Client })
 }
@@ -297,6 +303,7 @@ type sshUsernameStats struct {
 
 func (s sshUsernameStats) eventType() string { return s.EventType }
 func (sshUsernameStats) title() string       { return "SSH usernames" }
+func (sshUsernameStats) column() string      { return "Username" }
 func (sshUsernameStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshUsernameStats) string { return e.Details.Username })
 }
@@ -311,6 +318,7 @@ type sshPasswordStats struct {
 
 func (s sshPasswordStats) eventType() string { return s.EventType }
 func (sshPasswordStats) title() string       { return "SSH passwords" }
+func (sshPasswordStats) column() string      { return "Password" }
 func (sshPasswordStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "ssh", func(e sshPasswordStats) string { return e.Details.Password })
 }
@@ -323,6 +331,7 @@ type httpIPStats struct {
 
 func (h httpIPStats) eventType() string { return h.EventType }
 func (httpIPStats) title() string       { return "HTTP source IPs" }
+func (httpIPStats) column() string      { return "Source IP" }
 func (httpIPStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpIPStats) string { return e.SourceIP })
 }
@@ -337,6 +346,7 @@ type httpUserAgentStats struct {
 
 func (h httpUserAgentStats) eventType() string { return h.EventType }
 func (httpUserAgentStats) title() string       { return "HTTP user agents" }
+func (httpUserAgentStats) column() string      { return "User agent" }
 func (httpUserAgentStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpUserAgentStats) string { return e.Details.UserAgent })
 }
@@ -351,6 +361,7 @@ type httpPathStats struct {
 
 func (h httpPathStats) eventType() string { return h.EventType }
 func (httpPathStats) title() string       { return "HTTP URL paths" }
+func (httpPathStats) column() string      { return "URL path" }
 func (httpPathStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpPathStats) string { return e.Details.Path })
 }
@@ -365,6 +376,7 @@ type httpQueryStats struct {
 
 func (h httpQueryStats) eventType() string { return h.EventType }
 func (httpQueryStats) title() string       { return "HTTP query strings" }
+func (httpQueryStats) column() string      { return "Query string" }
 func (httpQueryStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpQueryStats) string { return e.Details.Query })
 }
@@ -379,6 +391,7 @@ type httpMethodStats struct {
 
 func (h httpMethodStats) eventType() string { return h.EventType }
 func (httpMethodStats) title() string       { return "HTTP methods" }
+func (httpMethodStats) column() string      { return "Method" }
 func (httpMethodStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpMethodStats) string { return e.Details.Method })
 }
@@ -393,6 +406,7 @@ type httpHostStats struct {
 
 func (h httpHostStats) eventType() string { return h.EventType }
 func (httpHostStats) title() string       { return "HTTP hosts" }
+func (httpHostStats) column() string      { return "Host" }
 func (httpHostStats) count(r io.Reader) map[string]int {
 	return fieldCount(r, "http", func(e httpHostStats) string { return e.Details.Host })
 }
