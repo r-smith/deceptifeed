@@ -10,14 +10,14 @@
       {{- template "reports-menu" "alerts" }}
       <div>
         {{- if . }}
-        <table class="compact reports">
+        <table class="compact reports alerts">
           <thead>
             <tr><th>Time<th>Alert<th>IP address<th class="hide-small">Activity
           </thead>
           <tbody>
             {{- range . }}
             <tr>
-              <td class="dim">{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
+              <td class="date dim">{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
               <td>{{ .DisplayName }}</td>
               <td class="ip">{{ .IP }}</td>
               <td class="hide-small dim">{{ if .Data.hits }}<span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}{{ else }}{{ .Activity }}{{ end }}</td>

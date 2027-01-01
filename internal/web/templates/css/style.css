@@ -1235,6 +1235,20 @@ main.login {
         min-width: calc(15ch + 3.6rem);
     }
 
+    /* Alerts have more text than other tables, so the columns are closer. */
+    .alerts th:not(:last-child),
+    .alerts td:not(:last-child) {
+        padding-right: 1.5rem;
+    }
+
+    .alerts .ip:not(:last-child) {
+        min-width: calc(15ch + 2.1rem);
+    }
+
+    .alerts .date {
+        white-space: nowrap;
+    }
+
     /* Trim the client to fit on one line. */
     .logs .client {
         max-width: 0;
