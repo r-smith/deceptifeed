@@ -4,7 +4,7 @@
     {{- template "nav" .NavData }}
   </header>
   <main>
-    <div class="title"><h1>{{ if .IsNew }}New email{{ else }}Email{{ end }} notification</h1></div>
+    <div class="title"><h1>{{ if .IsNew }}New {{ if .IsWebhook }}webhook{{ else }}email{{ end }}{{ else if .IsWebhook }}Webhook{{ else }}Email{{ end }} notification</h1></div>
     {{- if .Error }}
     <p class="form-error" role="alert">{{ .Error }}</p>
     {{- end }}
@@ -18,6 +18,53 @@
           <input id="name" name="name" type="text" maxlength="50" value="{{ .Name }}" required>
         </div>
       </section>
+      {{- if .IsWebhook }}
+
+      <section>
+        <h3>Connection</h3>
+        <div>
+          <label for="type">Service</label>
+          <select id="type" name="type">
+            <option value="slack" {{- if eq .Type "slack" }} selected{{ end }}>Slack</option>
+            <option value="teams" {{- if eq .Type "teams" }} selected{{ end }}>Microsoft Teams</option>
+            <option value="discord" {{- if eq .Type "discord" }} selected{{ end }}>Discord</option>
+            <option value="ntfy" {{- if eq .Type "ntfy" }} selected{{ end }}>ntfy</option>
+          </select>
+
+          <div {{- if .HasWebhookURL }} class="saved-password"{{ end }}>
+            <label for="webhookURL">URL</label>
+            {{- if .HasWebhookURL }}
+            <p class="created">Saved</p>
+            {{- end }}
+            <input id="webhookURL" name="webhookURL" type="url" value="{{ .WebhookURL }}" placeholder="https://" spellcheck="false" aria-describedby="webhookURL-hint" {{- if not .HasWebhookURL }} required{{ end }}>
+            {{- if .HasWebhookURL }}
+            <label class="check"><input name="newWebhookURL" type="checkbox" {{- if .NewWebhookURL }} checked{{ end }}> Enter a new URL</label>
+            {{- end }}
+          </div>
+          <div id="webhookURL-hint" class="saved-hint">
+            <p class="form-hint" data-type="slack">In Slack, create an app, turn on Incoming Webhooks, and add a webhook for the channel.</p>
+            <p class="form-hint" data-type="teams">In the channel's menu, choose Workflows, then "Send webhook alerts to a channel".</p>
+            <p class="form-hint" data-type="discord">In the channel's settings, choose Integrations, then Webhooks, and create a webhook.</p>
+            <p class="form-hint" data-type="ntfy">Your topic's URL, like https://ntfy.sh/your-topic. Anyone who knows it can read the messages, so pick a name that's hard to guess.</p>
+            <p id="unencrypted" class="form-hint form-warning" role="status" hidden>Messages will be sent unencrypted.</p>
+          </div>
+
+          {{- /* Fields that are disabled aren't submitted or checked by the browser. */}}
+          <fieldset data-type="ntfy" {{- if ne .Type "ntfy" }} hidden disabled{{ end }}>
+            <div {{- if .HasToken }} class="saved-password"{{ end }}>
+              <label for="token">Access token {{- if not .HasToken }} <span class="dim">(optional)</span>{{ end }}</label>
+              {{- if .HasToken }}
+              <p class="created">Saved</p>
+              {{- end }}
+              <input id="token" name="token" type="password" value="{{ .Token }}" autocomplete="new-password">
+              {{- if .HasToken }}
+              <label class="check"><input name="newToken" type="checkbox" {{- if .NewToken }} checked{{ end }}> Enter a new access token</label>
+              {{- end }}
+            </div>
+          </fieldset>
+        </div>
+      </section>
+      {{- else }}
 
       <section>
         <h3>Connection</h3>
@@ -86,7 +133,7 @@
               <label class="check"><input name="newClientSecret" type="checkbox" {{- if .NewClientSecret }} checked{{ end }}> Enter a new client secret</label>
               {{- end }}
             </div>
-            <p id="clientSecret-hint" class="form-hint">Use the secret's Value, not its Secret ID.</p>
+            <p id="clientSecret-hint" class="form-hint saved-hint">Use the secret's Value, not its Secret ID.</p>
 
             <label for="clientSecretExpires">Secret expires <span class="dim">(optional)</span></label>
             <input id="clientSecretExpires" name="clientSecretExpires" type="date" value="{{ .ClientSecretExpires }}" aria-describedby="clientSecretExpires-hint">
@@ -107,11 +154,12 @@
           <p id="from-hint" class="form-hint" data-type="microsoft365" {{- if ne .Type "microsoft365" }} hidden{{ end }}>Must be a mailbox in your tenant.</p>
         </div>
       </section>
+      {{- end }}
 
       <section>
         <h3>Test</h3>
         <div>
-          <button id="test" type="button">Send test email</button>
+          <button id="test" type="button">Send test message</button>
           <p class="form-hint">Uses the settings on this page, even if they aren't saved yet.</p>
           <p id="test-result" role="status" hidden></p>
         </div>
@@ -137,28 +185,9 @@
     type.addEventListener('change', updateFields);
     window.addEventListener('pageshow', updateFields);
 
-    // Change the port to match the security, unless it's a custom port.
-    const ports = { starttls: '587', tls: '465', none: '25' };
-    const port = document.getElementById('port');
-    const security = document.getElementById('security');
-    security.addEventListener('change', () => {
-      if (port.value === '' || Object.values(ports).includes(port.value)) {
-        port.value = ports[security.value];
-      }
-    });
-
-    // Show a warning if the username and password won't be encrypted.
-    const username = document.getElementById('username');
-    const password = document.getElementById('password');
     const form = document.querySelector('form.settings');
-    function updateWarning() {
-      const hasLogin = username.value !== '' || password.value !== '';
-      document.getElementById('unencrypted').hidden = security.value !== 'none' || !hasLogin;
-    }
-    form.addEventListener('input', updateWarning);
-    updateWarning();
 
-    // Send a test email and show the result.
+    // Send a test message and show the result.
     const testButton = document.getElementById('test');
     const testResult = document.getElementById('test-result');
     function showResult(message, className) {
@@ -175,7 +204,7 @@
       try {
         const response = await fetch('/config/notification/test?id={{ .ID }}', { method: 'POST', body: new URLSearchParams(new FormData(form)) });
         if (response.redirected) {
-          showResult('You were logged out. Log in again to send a test email.', 'form-error');
+          showResult('You were logged out. Log in again to send a test message.', 'form-error');
         } else {
           showResult(await response.text(), response.ok ? 'created' : 'form-error');
         }
@@ -192,5 +221,38 @@
       }
     });
   </script>
+  {{- if .IsWebhook }}
+  <script>
+    // Show a warning if messages won't be encrypted.
+    const webhookURL = document.getElementById('webhookURL');
+    function updateURLWarning() {
+      document.getElementById('unencrypted').hidden = !/^http:/i.test(webhookURL.value.trim());
+    }
+    form.addEventListener('input', updateURLWarning);
+    updateURLWarning();
+  </script>
+  {{- else }}
+  <script>
+    // Change the port to match the security, unless it's a custom port.
+    const ports = { starttls: '587', tls: '465', none: '25' };
+    const port = document.getElementById('port');
+    const security = document.getElementById('security');
+    security.addEventListener('change', () => {
+      if (port.value === '' || Object.values(ports).includes(port.value)) {
+        port.value = ports[security.value];
+      }
+    });
+
+    // Show a warning if the username and password won't be encrypted.
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    function updateLoginWarning() {
+      const hasLogin = username.value !== '' || password.value !== '';
+      document.getElementById('unencrypted').hidden = security.value !== 'none' || !hasLogin;
+    }
+    form.addEventListener('input', updateLoginWarning);
+    updateLoginWarning();
+  </script>
+  {{- end }}
 </body>
 </html>

@@ -92,9 +92,9 @@
           {{- range .C.Notifications }}
           <tr>
             <td><a href="/config/notification/{{ .ID }}">{{ .Name }}</a>
-            <td>Email{{ if eq .Type "microsoft365" }} (Microsoft 365){{ end }}
-            <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if .ClientSecret.Encrypted }}<span class="state failed">Client secret needed</span>{{ else if index $.NotifyFailed .ID }}<span class="state failed">Last attempt failed: {{ index $.NotifyFailed .ID }}</span>{{ else if and .Enabled .SecretExpiry }}<span class="state failed">Client secret {{ .SecretExpiry }}</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
-            <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}
+            <td>{{ .Type.Label }}
+            <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if .ClientSecret.Encrypted }}<span class="state failed">Client secret needed</span>{{ else if .URL.Encrypted }}<span class="state failed">URL needed</span>{{ else if .Token.Encrypted }}<span class="state failed">Access token needed</span>{{ else if index $.NotifyFailed .ID }}<span class="state failed">Last attempt failed: {{ index $.NotifyFailed .ID }}</span>{{ else if and .Enabled .SecretExpiry }}<span class="state failed">Client secret {{ .SecretExpiry }}</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}{{ if .Type.IsWebhook }}{{ .URLHost }}{{ end }}
           {{- end }}
           {{- with .C.ThreatFeed.Reporting }}
           <tr>
@@ -108,6 +108,7 @@
       <form class="inline-form section-end" method="get" action="/config/notification/new">
         <select name="type" aria-label="Notification type">
           <option value="email">Email</option>
+          <option value="webhook">Webhook</option>
         </select>
         <button type="submit">Add notification</button>
       </form>

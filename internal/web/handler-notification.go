@@ -52,7 +52,29 @@ type notificationPage struct {
 	NewClientSecret bool
 
 	ClientSecretExpires string
+
+	// These are used by webhooks. The webhook URL and the access token work like
+	// the password.
+	IsWebhook     bool
+	WebhookURL    string
+	HasWebhookURL bool
+	NewWebhookURL bool
+	Token         string
+	HasToken      bool
+	NewToken      bool
 }
+
+// setSaved sets which of the secrets in a notification are saved.
+func (p *notificationPage) setSaved(n *config.Notification) {
+	p.HasPassword = n.Password.IsSet()
+	p.HasClientSecret = n.ClientSecret.IsSet()
+	p.HasWebhookURL = n.URL.IsSet()
+	p.HasToken = n.Token.IsSet()
+}
+
+// typeWebhook is used in the address of the page for adding a webhook. The
+// service is picked on the page.
+const typeWebhook = "webhook"
 
 // notifyChoice is a notification in a form that something can be sent to.
 type notifyChoice struct {
@@ -94,10 +116,10 @@ func findNotification(cfg *config.Config, id string) (*config.Notification, erro
 }
 
 // newNotificationPage returns the data for a new notification's page.
-func newNotificationPage() notificationPage {
+func newNotificationPage(notificationType config.NotificationType) notificationPage {
 	return notificationPage{
 		Enabled:  true,
-		Type:     string(config.NotificationEmail),
+		Type:     string(notificationType),
 		Port:     "587",
 		Security: config.MailStartTLS,
 	}
@@ -110,10 +132,10 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		handleNotFound(w, r)
 		return
 	}
-	p := newNotificationPage()
+	p := newNotificationPage(n.Type)
+	p.setSaved(n)
 	p.Enabled = n.Enabled
 	p.Name = n.Name
-	p.Type = string(n.Type)
 	p.From = n.From
 	p.To = strings.Join(n.To, "\n")
 	switch n.Type {
@@ -122,17 +144,20 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		p.Port = strconv.Itoa(int(n.Port))
 		p.Security = n.Security
 		p.Username = n.Username
-		p.HasPassword = n.Password.IsSet()
 	case config.NotificationMicrosoft365:
 		p.TenantID = n.TenantID
 		p.ClientID = n.ClientID
-		p.HasClientSecret = n.ClientSecret.IsSet()
 		p.ClientSecretExpires = n.ClientSecretExpires
 	}
-	if n.Password.Encrypted {
+	switch {
+	case n.Password.Encrypted:
 		p.Error = "The saved password can't be read, so it needs to be entered again."
-	} else if n.ClientSecret.Encrypted {
+	case n.ClientSecret.Encrypted:
 		p.Error = "The saved client secret can't be read, so it needs to be entered again."
+	case n.URL.Encrypted:
+		p.Error = "The saved URL can't be read, so it needs to be entered again."
+	case n.Token.Encrypted:
+		p.Error = "The saved access token can't be read, so it needs to be entered again."
 	}
 	showNotification(w, r, p, nil)
 }
@@ -147,20 +172,19 @@ func (s *webServer) handleNotificationSubmit(w http.ResponseWriter, r *http.Requ
 
 // handleNewNotification serves the page for adding a notification.
 func (s *webServer) handleNewNotification(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("type") != string(config.NotificationEmail) {
+	switch r.URL.Query().Get("type") {
+	case string(config.NotificationEmail):
+		showNotification(w, r, newNotificationPage(config.NotificationEmail), nil)
+	case typeWebhook:
+		showNotification(w, r, newNotificationPage(config.NotificationSlack), nil)
+	default:
 		handleNotFound(w, r)
-		return
 	}
-	showNotification(w, r, newNotificationPage(), nil)
 }
 
 // handleNewNotificationSubmit handles the submitted form for adding a
 // notification.
 func (s *webServer) handleNewNotificationSubmit(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("type") != string(config.NotificationEmail) {
-		handleNotFound(w, r)
-		return
-	}
 	s.saveNotification(w, r, func(cfg *config.Config) (*config.Notification, error) {
 		cfg.Notifications = append(cfg.Notifications, config.Notification{ID: newID()})
 		return &cfg.Notifications[len(cfg.Notifications)-1], nil
@@ -199,8 +223,7 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 		if err != nil {
 			return err
 		}
-		p.HasPassword = n.Password.IsSet()
-		p.HasClientSecret = n.ClientSecret.IsSet()
+		p.setSaved(n)
 		for _, other := range cfg.Notifications {
 			if other.ID != n.ID && strings.EqualFold(other.Name, p.Name) {
 				return formError(fmt.Sprintf("Another notification is already named %q.", other.Name))
@@ -219,7 +242,7 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 	http.Redirect(w, r, "/config", http.StatusSeeOther)
 }
 
-// handleTestNotification sends a test email using the submitted form, without
+// handleTestNotification sends a test message using the submitted form, without
 // saving it. The response is a message to show on the page.
 func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Request) {
 	var n config.Notification
@@ -233,21 +256,20 @@ func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Reques
 	}
 
 	p := readNotificationForm(r)
-	p.HasPassword = n.Password.IsSet()
-	p.HasClientSecret = n.ClientSecret.IsSet()
+	p.setSaved(&n)
 	if err := parseNotification(&p, &n); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	body := fmt.Sprintf("This is a test of the %q notification from Deceptifeed on %s.\n\nIf you received this, it's working.\n", n.Name, config.Hostname)
-	err := notify.SendNow(n, notify.Message{Subject: "Deceptifeed test email", Text: body})
+	err := notify.SendNow(n, notify.Message{Subject: "Deceptifeed test message", Text: body})
 	s.notifier.SetResult(n, err)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("The email couldn't be sent: %v", err), http.StatusBadGateway)
+		http.Error(w, fmt.Sprintf("The test failed: %v", err), http.StatusBadGateway)
 		return
 	}
-	fmt.Fprint(w, "The test email was sent.")
+	fmt.Fprint(w, "The test message was sent.")
 }
 
 // readNotificationForm returns the submitted form.
@@ -271,6 +293,11 @@ func readNotificationForm(r *http.Request) notificationPage {
 		NewClientSecret: r.PostFormValue("newClientSecret") != "",
 
 		ClientSecretExpires: text("clientSecretExpires"),
+
+		WebhookURL:    text("webhookURL"),
+		NewWebhookURL: r.PostFormValue("newWebhookURL") != "",
+		Token:         text("token"),
+		NewToken:      r.PostFormValue("newToken") != "",
 	}
 }
 
@@ -280,38 +307,21 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 	if p.Name == "" {
 		return formError("Enter a name.")
 	}
-	if _, err := mail.ParseAddress(p.From); err != nil {
-		return formError("The from address must be an email address.")
-	}
-	var to []string
-	for line := range strings.Lines(p.To) {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if _, err := mail.ParseAddress(line); err != nil {
-			return formError(fmt.Sprintf("%q isn't an email address. Enter one address per line.", line))
-		}
-		to = append(to, line)
-	}
-	if len(to) == 0 {
-		return formError("Enter at least one address to send to.")
-	}
 
 	updated := config.Notification{
 		ID:      n.ID,
 		Type:    config.NotificationType(p.Type),
 		Name:    p.Name,
 		Enabled: p.Enabled,
-		From:    p.From,
-		To:      to,
 	}
 	var err error
-	switch updated.Type {
-	case config.NotificationEmail:
+	switch {
+	case updated.Type == config.NotificationEmail:
 		err = parseMailServer(p, n, &updated)
-	case config.NotificationMicrosoft365:
+	case updated.Type == config.NotificationMicrosoft365:
 		err = parseMicrosoft365(p, n, &updated)
+	case updated.Type.IsWebhook():
+		err = parseWebhook(p, n, &updated)
 	}
 	if err != nil {
 		return err
@@ -320,9 +330,35 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 	return nil
 }
 
+// parseAddresses updates the addresses for an email.
+func parseAddresses(p *notificationPage, n *config.Notification) error {
+	if _, err := mail.ParseAddress(p.From); err != nil {
+		return formError("The from address must be an email address.")
+	}
+	n.From = p.From
+
+	for line := range strings.Lines(p.To) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if _, err := mail.ParseAddress(line); err != nil {
+			return formError(fmt.Sprintf("%q isn't an email address. Enter one address per line.", line))
+		}
+		n.To = append(n.To, line)
+	}
+	if len(n.To) == 0 {
+		return formError("Enter at least one address to send to.")
+	}
+	return nil
+}
+
 // parseMailServer updates the settings for a mail server. The old settings are
 // used for the saved password.
 func parseMailServer(p *notificationPage, old *config.Notification, n *config.Notification) error {
+	if err := parseAddresses(p, n); err != nil {
+		return err
+	}
 	if !isServerName(p.Server) {
 		return formError("The server must be a name or an IP address, without a port.")
 	}
@@ -358,6 +394,9 @@ func parseMailServer(p *notificationPage, old *config.Notification, n *config.No
 // parseMicrosoft365 updates the settings for Microsoft 365. The old settings are
 // used for the saved client secret.
 func parseMicrosoft365(p *notificationPage, old *config.Notification, n *config.Notification) error {
+	if err := parseAddresses(p, n); err != nil {
+		return err
+	}
 	if p.TenantID == "" {
 		return formError("Enter the tenant ID.")
 	}
@@ -382,6 +421,36 @@ func parseMicrosoft365(p *notificationPage, old *config.Notification, n *config.
 	return nil
 }
 
+// parseWebhook updates the settings for a webhook. The old settings are used for
+// the saved URL and access token.
+func parseWebhook(p *notificationPage, old *config.Notification, n *config.Notification) error {
+	n.URL = config.Secret{Value: p.WebhookURL}
+	if p.HasWebhookURL && !p.NewWebhookURL {
+		if n.Type != old.Type {
+			p.NewWebhookURL = true
+			return formError("The service was changed, so the URL needs to be entered again.")
+		}
+		n.URL = old.URL
+	}
+	if !n.URL.Encrypted && !config.IsWebURL(n.URL.Value) {
+		return formError("Enter a URL that starts with https:// or http://.")
+	}
+	if n.Type != config.NotificationNtfy {
+		return nil
+	}
+
+	// The saved access token is only used with the server it was entered for.
+	n.Token = config.Secret{Value: p.Token}
+	if p.HasToken && !p.NewToken {
+		if n.URLHost() != old.URLHost() {
+			p.NewToken = true
+			return formError("The server was changed, so the access token needs to be entered again.")
+		}
+		n.Token = old.Token
+	}
+	return nil
+}
+
 // isServerName returns whether a form value is a host name or an IP address.
 func isServerName(value string) bool {
 	if _, err := netip.ParseAddr(value); err == nil {
@@ -395,10 +464,14 @@ func isServerName(value string) bool {
 func showNotification(w http.ResponseWriter, r *http.Request, p notificationPage, formErr error) {
 	p.NavData = "config"
 	p.ID = r.PathValue("id")
+	p.IsNew = p.ID == ""
+	p.IsWebhook = config.NotificationType(p.Type).IsWebhook()
 	p.URL = "/config/notification/" + p.ID
-	if p.ID == "" {
-		p.URL = "/config/notification/new?type=email"
-		p.IsNew = true
+	if p.IsNew {
+		p.URL = "/config/notification/new?type=" + string(config.NotificationEmail)
+		if p.IsWebhook {
+			p.URL = "/config/notification/new?type=" + typeWebhook
+		}
 	}
 	if formErr != nil {
 		p.Error = formMessage(formErr)

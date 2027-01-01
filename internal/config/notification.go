@@ -22,6 +22,34 @@ const (
 	NotificationNtfy    NotificationType = "ntfy"
 )
 
+// IsWebhook returns whether notifications are sent to a webhook URL.
+func (t NotificationType) IsWebhook() bool {
+	switch t {
+	case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Label returns the name to show in the web UI.
+func (t NotificationType) Label() string {
+	switch t {
+	case NotificationEmail:
+		return "Email"
+	case NotificationMicrosoft365:
+		return "Email (Microsoft 365)"
+	case NotificationSlack:
+		return "Slack"
+	case NotificationTeams:
+		return "Microsoft Teams"
+	case NotificationDiscord:
+		return "Discord"
+	default:
+		return string(t)
+	}
+}
+
 // These are the choices for how the connection to a mail server is encrypted.
 const (
 	MailTLS      = "tls"      // Encrypted from the start.
@@ -99,6 +127,15 @@ func (n Notification) SecretExpiry() string {
 	default:
 		return "has expired"
 	}
+}
+
+// URLHost returns the server in the webhook URL.
+func (n Notification) URLHost() string {
+	u, err := url.Parse(n.URL.Value)
+	if err != nil || n.URL.Encrypted {
+		return ""
+	}
+	return u.Host
 }
 
 // secrets returns the settings that are encrypted in the configuration file.

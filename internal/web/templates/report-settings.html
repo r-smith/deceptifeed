@@ -35,7 +35,7 @@
           <label class="check"><input name="notify" type="checkbox" value="{{ .ID }}" {{- if .Checked }} checked{{ end }}> {{ .Name }}{{ if not .Enabled }} <span class="dim">(off)</span>{{ end }}</label>
           {{- end }}
           {{- else }}
-          <p class="form-hint">To get this report by email, add a notification on the Config page.</p>
+          <p class="form-hint">To be sent this report, add a notification on the Config page.</p>
           {{- end }}
         </div>
       </section>

@@ -34,7 +34,7 @@ func submitNotification(s *webServer, id string, changes map[string]string) *htt
 		form.Set(name, value)
 	}
 
-	r := httptest.NewRequest(http.MethodPost, "/?type=email", strings.NewReader(form.Encode()))
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
 	if id == "" {
@@ -163,8 +163,79 @@ func TestChangeNotificationType(t *testing.T) {
 	}
 }
 
+// TestChangeWebhook verifies the settings for a webhook.
+func TestChangeWebhook(t *testing.T) {
+	s := newConfigServer(t)
+	get := func() config.Notification { return s.cfg.Load().Notifications[0] }
+
+	ntfy := map[string]string{"type": "ntfy", "webhookURL": " https://ntfy.example.com/test-topic ", "token": "test-token"}
+	if w := submitNotification(s, "", ntfy); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	saved := get()
+	want := config.Notification{ID: saved.ID, Type: config.NotificationNtfy, Name: "IT team", Enabled: true,
+		URL: config.Secret{Value: "https://ntfy.example.com/test-topic"}, Token: config.Secret{Value: "test-token"}}
+	if !reflect.DeepEqual(saved, want) {
+		t.Errorf("got %+v, want %+v", saved, want)
+	}
+
+	// The saved URL and access token aren't shown.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", saved.ID)
+	page, configPage := httptest.NewRecorder(), httptest.NewRecorder()
+	s.handleNotification(page, r)
+	s.handleConfig(configPage, r)
+	for _, body := range []string{page.Body.String(), configPage.Body.String()} {
+		if !strings.Contains(body, "</html>") || strings.Contains(body, "test-topic") || strings.Contains(body, "test-token") {
+			t.Errorf("the page is incomplete or shows the URL or access token: %s", body)
+		}
+	}
+	if !strings.Contains(configPage.Body.String(), "ntfy.example.com") {
+		t.Error("the Config page doesn't show the server")
+	}
+
+	// They're kept unless there are new ones.
+	submitNotification(s, saved.ID, map[string]string{"type": "ntfy", "name": "Phone", "webhookURL": "", "token": ""})
+	if got := get(); got.Name != "Phone" || got.URL != saved.URL || got.Token != saved.Token {
+		t.Errorf("got %+v, want a new name with the same URL and access token", got)
+	}
+	submitNotification(s, saved.ID, map[string]string{"type": "ntfy", "webhookURL": "https://ntfy.example.com/other", "newWebhookURL": "on"})
+	if got := get(); got.URL.Value != "https://ntfy.example.com/other" || got.Token != saved.Token {
+		t.Errorf("got %+v, want a new URL with the same access token", got)
+	}
+
+	tests := []struct {
+		name    string
+		changes map[string]string
+		want    string
+	}{
+		{"new server with the saved access token", map[string]string{"type": "ntfy", "webhookURL": "https://ntfy.sh/other", "newWebhookURL": "on"}, "The server was changed"},
+		{"new service with the saved URL", map[string]string{"type": "slack"}, "The service was changed"},
+		{"no URL", map[string]string{"type": "ntfy", "newWebhookURL": "on"}, "Enter a URL"},
+		{"invalid URL", map[string]string{"type": "ntfy", "webhookURL": "ntfy.sh/test", "newWebhookURL": "on"}, "Enter a URL"},
+	}
+	before := get()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := submitNotification(s, saved.ID, tt.changes)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), tt.want) {
+				t.Errorf("got status %d, want %d and %q: %s", w.Code, http.StatusBadRequest, tt.want, w.Body)
+			}
+		})
+	}
+	if got := get(); !reflect.DeepEqual(got, before) {
+		t.Errorf("the settings changed: %+v", got)
+	}
+
+	// The access token is only kept for ntfy.
+	submitNotification(s, saved.ID, map[string]string{"type": "slack", "webhookURL": "https://hooks.example.com/a", "newWebhookURL": "on", "token": "a"})
+	if got := get(); got.Type != config.NotificationSlack || got.Token.IsSet() {
+		t.Errorf("got %+v, want Slack without an access token", got)
+	}
+}
+
 // TestNotificationError verifies that the Config page shows the last error, and
-// that a test email with the saved settings updates it.
+// that a test message with the saved settings updates it.
 func TestNotificationError(t *testing.T) {
 	s := newConfigServer(t)
 	submitNotification(s, "", map[string]string{"server": "127.0.0.1", "port": "1"})
