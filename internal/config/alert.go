@@ -134,6 +134,15 @@ func defaultAlertRules() []AlertRule {
 			FromPrivate:  true,
 			QuietMinutes: 60,
 		},
+		{
+			ID:           "failed-logins",
+			Type:         AlertFailedLogins,
+			Name:         "Failed web UI logins",
+			Enabled:      true,
+			Hits:         3,
+			Minutes:      30,
+			QuietMinutes: 60,
+		},
 	}
 }
 
