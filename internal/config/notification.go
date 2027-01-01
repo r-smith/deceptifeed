@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"time"
 )
@@ -13,6 +14,12 @@ type NotificationType string
 const (
 	NotificationEmail        NotificationType = "email"        // Email, using a mail server.
 	NotificationMicrosoft365 NotificationType = "microsoft365" // Email, using Microsoft 365.
+
+	// These use a webhook URL.
+	NotificationSlack   NotificationType = "slack"
+	NotificationTeams   NotificationType = "teams"
+	NotificationDiscord NotificationType = "discord"
+	NotificationNtfy    NotificationType = "ntfy"
 )
 
 // These are the choices for how the connection to a mail server is encrypted.
@@ -30,6 +37,7 @@ type Notification struct {
 	Name    string           `xml:"name"`
 	Enabled bool             `xml:"enabled"`
 
+	// These are used by email, with either type.
 	From string   `xml:"from,omitempty"`
 	To   []string `xml:"to,omitempty"`
 
@@ -50,6 +58,12 @@ type Notification struct {
 	// ClientSecretExpires is the date that the client secret expires, such as
 	// 2028-11-23. It's optional, and only used for reminders.
 	ClientSecretExpires string `xml:"clientSecretExpires,omitempty"`
+
+	// URL is the webhook URL. Anyone who knows it can use it, so it's a secret.
+	URL Secret `xml:"url"`
+
+	// Token is an access token for NotificationNtfy. It's optional.
+	Token Secret `xml:"token"`
 }
 
 // SecretReminderDays is how many days before a client secret expires to send a
@@ -89,7 +103,7 @@ func (n Notification) SecretExpiry() string {
 
 // secrets returns the settings that are encrypted in the configuration file.
 func (n *Notification) secrets() []*Secret {
-	return []*Secret{&n.Password, &n.ClientSecret}
+	return []*Secret{&n.Password, &n.ClientSecret, &n.URL, &n.Token}
 }
 
 // DeleteNotification deletes the notification with the given ID, and removes it
@@ -133,9 +147,19 @@ func validateNotifications(notifications []Notification) error {
 			if _, err := time.Parse(time.DateOnly, n.ClientSecretExpires); err != nil && n.ClientSecretExpires != "" {
 				errs = append(errs, fmt.Errorf("invalid <clientSecretExpires> for notification #%d: '%s'; use a date like 2028-11-23", i+1, n.ClientSecretExpires))
 			}
+		case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy:
+			if !n.URL.Encrypted && !IsWebURL(n.URL.Value) {
+				errs = append(errs, fmt.Errorf("invalid <url> for notification #%d; it must start with https:// or http://", i+1))
+			}
 		default:
 			errs = append(errs, fmt.Errorf("invalid type for notification #%d: '%s'", i+1, n.Type))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// IsWebURL returns whether text is a complete http or https address.
+func IsWebURL(text string) bool {
+	u, err := url.Parse(text)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }

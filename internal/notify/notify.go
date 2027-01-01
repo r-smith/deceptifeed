@@ -59,10 +59,21 @@ type Notifier struct {
 // New returns a Notifier that sends to the given notifications.
 func New(notifications []config.Notification) *Notifier {
 	return &Notifier{
-		send:          SendEmail,
+		send:          SendNow,
 		notifications: notifications,
 		failed:        make(map[string]error),
 		waiting:       make(map[string][]waitingMessage),
+	}
+}
+
+// SendNow sends a message using the settings of a notification. It waits for the
+// message to be sent, and doesn't try again.
+func SendNow(n config.Notification, msg Message) error {
+	switch n.Type {
+	case config.NotificationEmail, config.NotificationMicrosoft365:
+		return SendEmail(n, msg)
+	default:
+		return sendWebhook(n, msg)
 	}
 }
 

@@ -23,6 +23,10 @@ func TestNotificationTypes(t *testing.T) {
 		{"Microsoft 365 without a client ID", Notification{Type: NotificationMicrosoft365, TenantID: "a"}, false},
 		{"Microsoft 365 with an expiry date", Notification{Type: NotificationMicrosoft365, TenantID: "a", ClientID: "b", ClientSecretExpires: "2028-11-23"}, true},
 		{"Microsoft 365 with an invalid expiry date", Notification{Type: NotificationMicrosoft365, TenantID: "a", ClientID: "b", ClientSecretExpires: "2028-23-11"}, false},
+		{"Slack", Notification{Type: NotificationSlack, URL: Secret{Value: "https://hooks.example.com/abc"}}, true},
+		{"Slack without a URL", Notification{Type: NotificationSlack}, false},
+		{"Slack with an incomplete URL", Notification{Type: NotificationSlack, URL: Secret{Value: "hooks.example.com/abc"}}, false},
+		{"Slack with a URL that can't be read", Notification{Type: NotificationSlack, URL: Secret{Value: "abc", Encrypted: true}}, true},
 		{"unknown type", Notification{Type: "test", Security: MailTLS}, false},
 	}
 	for _, tt := range tests {
