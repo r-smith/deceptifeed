@@ -213,6 +213,19 @@ func TestChangeAlertLimits(t *testing.T) {
 		}
 	}
 
+	// The IPs to ignore are kept with any choice, and shown on the page.
+	submitAlert(s, id, map[string]string{"type": "connection", "from": "private", "ignoreIPs": "192.168.1.20\r\n10.0.50.7/24\r\n"})
+	if got := rule(); !got.FromPrivate || formatNetworks(got.IgnoreIPs) != "192.168.1.20\n10.0.50.0/24" {
+		t.Errorf("wrong settings: %+v", got)
+	}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	s.handleAlert(w, r)
+	if body := w.Body.String(); !strings.Contains(body, ">192.168.1.20\n10.0.50.0/24</textarea>") {
+		t.Errorf("the page doesn't have the IPs to ignore: %s", body)
+	}
+
 	// The alert keeps its honeypot when the honeypot's port is changed.
 	submitAlert(s, id, map[string]string{"type": "connection", "ignoreExcluded": "on", "honeypots": "some", "honeypot": "8080"})
 	if text := (alertRow{AlertRule: rule()}).When(); text != "Any connection on port 8080" {
@@ -234,8 +247,8 @@ func TestChangeAlertLimits(t *testing.T) {
 	}
 
 	// None of this is kept for excessive hits.
-	submitAlert(s, id, map[string]string{"from": "private", "honeypots": "some", "honeypot": "8081"})
-	if got := rule(); got.FromPrivate || len(got.Honeypots) != 0 {
+	submitAlert(s, id, map[string]string{"from": "private", "ignoreIPs": "192.168.1.20", "honeypots": "some", "honeypot": "8081"})
+	if got := rule(); got.FromPrivate || len(got.IgnoreIPs) != 0 || len(got.Honeypots) != 0 {
 		t.Errorf("wrong settings for another type: %+v", got)
 	}
 }
@@ -321,6 +334,7 @@ func TestChangeAlertErrors(t *testing.T) {
 		{"no IPs", "", map[string]string{"type": "ssh-login", "from": "list"}, http.StatusBadRequest},
 		{"no honeypots", "", map[string]string{"type": "ssh-login", "honeypots": "some"}, http.StatusBadRequest},
 		{"not an IP", "", map[string]string{"type": "ssh-login", "from": "list", "fromIPs": "office"}, http.StatusBadRequest},
+		{"not an IP to ignore", "", map[string]string{"type": "ssh-login", "ignoreIPs": "office"}, http.StatusBadRequest},
 		{"deleted alert", "deleted", nil, http.StatusNotFound},
 	}
 	for _, tt := range tests {

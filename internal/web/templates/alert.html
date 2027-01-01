@@ -90,7 +90,7 @@
         </div>
       </section>
 
-      <section class="alert-limits" data-show="type=connection,ssh-login,http-request" {{- if eq .Type "excessive-hits" "failed-logins" }} hidden{{ end }}>
+      <section data-show="type=connection,ssh-login,http-request" {{- if eq .Type "excessive-hits" "failed-logins" }} hidden{{ end }}>
         <h3>Applies to</h3>
         <div>
           <label for="from">From</label>
@@ -101,11 +101,15 @@
           </select>
           <p class="form-hint" data-show="from=private" {{- if ne .From "private" }} hidden{{ end }}>Private IPs are addresses on your own network. A connection from one can be a sign of an intruder.</p>
 
-          <div class="from-ips" data-show="from=list" {{- if ne .From "list" }} hidden{{ end }}>
+          <div data-show="from=list" {{- if ne .From "list" }} hidden{{ end }}>
             <label for="fromIPs">IP addresses</label>
             <textarea id="fromIPs" name="fromIPs" rows="3" spellcheck="false" aria-describedby="fromIPs-hint">{{ .FromIPs }}</textarea>
             <p id="fromIPs-hint" class="form-hint">One IP or network per line.</p>
           </div>
+
+          <label for="ignoreIPs">Ignore these IPs <span class="dim">(optional)</span></label>
+          <textarea id="ignoreIPs" name="ignoreIPs" rows="3" spellcheck="false" aria-describedby="ignoreIPs-hint">{{ .IgnoreIPs }}</textarea>
+          <p id="ignoreIPs-hint" class="form-hint">One IP or network per line.</p>
 
           <label class="check"><input name="ignoreExcluded" type="checkbox" {{- if .IgnoreExcluded }} checked{{ end }}> Ignore IPs on the exclude list</label>
 

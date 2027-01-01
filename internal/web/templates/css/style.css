@@ -838,8 +838,7 @@ label.check {
 }
 
 /* In a list of settings, a checkbox has the same space above it as a label. */
-.alert-limits select+.check,
-.from-ips+.check {
+.settings #ignoreIPs-hint+.check {
     margin-top: 1.25rem;
 }
 

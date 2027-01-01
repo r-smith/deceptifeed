@@ -54,10 +54,11 @@ type AlertRule struct {
 	Minutes int `xml:"minutes,omitempty"`
 
 	// These limit which IPs can cause an alert. If FromPrivate is false and there
-	// are no FromIPs, any IP can. They aren't used by AlertExcessiveHits or
-	// AlertFailedLogins.
+	// are no FromIPs, any IP can, except for IgnoreIPs. They aren't used by
+	// AlertExcessiveHits or AlertFailedLogins.
 	FromPrivate     bool      `xml:"fromPrivateIPs,omitempty"`
 	FromIPs         []Network `xml:"fromIP,omitempty"`
+	IgnoreIPs       []Network `xml:"ignoreIP,omitempty"`
 	IncludeExcluded bool      `xml:"includeExcludedIPs,omitempty"`
 
 	// Honeypots has the port numbers of the honeypots that can cause an alert. If
@@ -79,11 +80,14 @@ type AlertRule struct {
 
 // AllowsSource returns whether an IP can cause an alert.
 func (r *AlertRule) AllowsSource(ip netip.Addr) bool {
+	hasIP := func(network Network) bool { return network.Contains(ip) }
+	if slices.ContainsFunc(r.IgnoreIPs, hasIP) {
+		return false
+	}
 	if !r.FromPrivate && len(r.FromIPs) == 0 {
 		return true
 	}
-	return (r.FromPrivate && isPrivateIP(ip)) ||
-		slices.ContainsFunc(r.FromIPs, func(network Network) bool { return network.Contains(ip) })
+	return (r.FromPrivate && isPrivateIP(ip)) || slices.ContainsFunc(r.FromIPs, hasIP)
 }
 
 // AllowsHoneypot returns whether activity on the honeypot using the given port

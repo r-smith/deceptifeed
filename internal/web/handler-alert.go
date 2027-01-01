@@ -49,6 +49,7 @@ type alertPage struct {
 	// used by "list". Honeypots is only used if AllHoneypots is false.
 	From           string
 	FromIPs        string
+	IgnoreIPs      string
 	IgnoreExcluded bool
 	AllHoneypots   bool
 	Honeypots      []honeypotChoice
@@ -136,6 +137,7 @@ func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
 		Matches:        rule.Matches,
 		From:           "any",
 		FromIPs:        formatNetworks(rule.FromIPs),
+		IgnoreIPs:      formatNetworks(rule.IgnoreIPs),
 		IgnoreExcluded: !rule.IncludeExcluded,
 		AllHoneypots:   len(rule.Honeypots) == 0,
 		Honeypots:      newHoneypotChoices(cfg.Servers, rule.Honeypots),
@@ -322,6 +324,7 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 		Passwords:      text("passwords"),
 		From:           text("from"),
 		FromIPs:        text("fromIPs"),
+		IgnoreIPs:      text("ignoreIPs"),
 		IgnoreExcluded: r.PostFormValue("ignoreExcluded") != "",
 		AllHoneypots:   r.PostFormValue("honeypots") != "some",
 	}
@@ -452,6 +455,11 @@ func parseAlertLimits(p alertPage, rule *config.AlertRule) error {
 		rule.FromIPs = networks
 	}
 
+	networks, err := parseNetworks(p.IgnoreIPs)
+	if err != nil {
+		return formError(fmt.Sprintf("Ignore these IPs: %v.", err))
+	}
+	rule.IgnoreIPs = networks
 	rule.IncludeExcluded = !p.IgnoreExcluded
 	if p.AllHoneypots {
 		return nil
