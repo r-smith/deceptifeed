@@ -127,11 +127,11 @@ func TestLoginLog(t *testing.T) {
 		}
 
 		submitLogin(s, "wrong")
-		if got, want := console.History()[0].Message, "Wrong web interface password entered from 192.0.2.1"; got != want {
+		if got, want := console.History()[0].Message, "Wrong web UI password entered from 192.0.2.1"; got != want {
 			t.Errorf("got %q after a wrong password, want %q", got, want)
 		}
 		submitLogin(s, password)
-		if got, want := console.History()[0].Message, "Web interface login from 192.0.2.1"; got != want {
+		if got, want := console.History()[0].Message, "Web UI login from 192.0.2.1"; got != want {
 			t.Errorf("got %q after logging in, want %q", got, want)
 		}
 	})
@@ -224,7 +224,7 @@ func TestSessionExpires(t *testing.T) {
 	})
 }
 
-// TestRequireLogin verifies the web interface needs a login and the feeds don't.
+// TestRequireLogin verifies the web UI needs a login and the feeds don't.
 func TestRequireLogin(t *testing.T) {
 	s := &webServer{
 		db:        threatfeed.NewDB(config.ThreatFeed{}),

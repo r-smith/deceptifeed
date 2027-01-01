@@ -44,12 +44,12 @@ func (s *webServer) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.auth.setup(password); err != nil {
-		console.Error(console.Feed, "Couldn't save the web interface password: %v", err)
+		console.Error(console.Feed, "Couldn't save the web UI password: %v", err)
 		s.showSetup(w, fmt.Sprintf("The password couldn't be saved: %v", err))
 		return
 	}
 
-	console.Info(console.Feed, "Web interface password saved to '%s'", s.auth.path)
+	console.Info(console.Feed, "Web UI password saved to '%s'", s.auth.path)
 	s.startSession(w, r)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

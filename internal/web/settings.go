@@ -30,7 +30,7 @@ func (s *webServer) changeConfig(r *http.Request, change func(*config.Config) er
 	if err != nil {
 		return err
 	}
-	console.Info(console.Cfg, "Settings saved to '%s' by %s", cfg.FilePath, clientIP(r))
+	console.Info(console.Cfg, "Settings saved by %s", clientIP(r))
 	s.cfg.Store(ready)
 	s.notifier.Apply(ready.Notifications)
 	s.db.Apply(ready.ThreatFeed)

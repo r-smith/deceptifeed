@@ -14,7 +14,7 @@ import (
 	"github.com/r-smith/deceptifeed/internal/console"
 )
 
-// listener is an open port for the web interface. It serves the web pages once
+// listener is an open port for the web UI. It serves the web pages once
 // it's passed to serve.
 type listener struct {
 	*net.TCPListener

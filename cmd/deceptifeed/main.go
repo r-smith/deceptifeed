@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/r-smith/deceptifeed/internal/config"
@@ -58,6 +59,11 @@ func prepare(configPath string) *config.Config {
 	}
 	console.Info(console.Main, "Starting Deceptifeed%s", version)
 
+	// Show the full path of the configuration file in the log.
+	if path, err := filepath.Abs(configPath); err == nil {
+		configPath = path
+	}
+
 	// Create the configuration file, if needed.
 	if _, err := os.Stat(configPath); errors.Is(err, fs.ErrNotExist) {
 		if err := config.Create(configPath); err != nil {
@@ -94,7 +100,7 @@ func run(ctx context.Context, cfg *config.Config) {
 	feed := threatfeed.NewDB(cfg.ThreatFeed)
 	feed.SetAlertRules(cfg.Alerts.Rules)
 
-	// Everything the honeypots log is also shown live in the web interface.
+	// Everything the honeypots log is also shown live in the web UI.
 	monitor := logmonitor.New()
 
 	honeypots := honeypot.NewManager(feed, monitor)

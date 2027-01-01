@@ -60,7 +60,7 @@ func (p passwordHash) matches(password string) bool {
 	return err == nil && subtle.ConstantTimeCompare(hash, p.Hash) == 1
 }
 
-// auth manages the password and login sessions for the web interface.
+// auth manages the password and login sessions for the web UI.
 type auth struct {
 	path    string
 	loadErr error // Set if the saved password couldn't be loaded.

@@ -73,7 +73,7 @@ func broadcastLogsToClients(logs <-chan []byte) {
 }
 
 // checkOrigin verifies that a WebSocket connection was opened from the
-// threatfeed's own web interface.
+// threatfeed's own web UI.
 func checkOrigin(c *websocket.Config, r *http.Request) error {
 	origin, err := websocket.Origin(c, r)
 	if err != nil {

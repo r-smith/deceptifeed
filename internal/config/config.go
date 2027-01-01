@@ -262,7 +262,7 @@ func (c *Config) setDefaultPaths() {
 func (c *Config) ResolvePaths() error {
 	dir := filepath.Dir(c.FilePath)
 
-	// The logs of disabled honeypots can still be viewed in the web interface.
+	// The logs of disabled honeypots can still be viewed in the web UI.
 	paths := c.ActivePaths()
 	for i := range c.Servers {
 		if s := &c.Servers[i]; !s.Enabled {

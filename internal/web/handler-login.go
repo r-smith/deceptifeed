@@ -41,13 +41,13 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 // form again with an error.
 func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.checkPassword(r.PostFormValue("password")) {
-		console.Warning(console.Feed, "Wrong web interface password entered from %s", clientIP(r))
+		console.Warning(console.Feed, "Wrong web UI password entered from %s", clientIP(r))
 		s.db.FailedLogin(clientIP(r))
 		s.showLogin(w, "The password is incorrect.")
 		return
 	}
 
-	console.Info(console.Feed, "Web interface login from %s", clientIP(r))
+	console.Info(console.Feed, "Web UI login from %s", clientIP(r))
 	s.startSession(w, r)
 	http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
 }

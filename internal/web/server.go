@@ -61,10 +61,10 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 	// Handle WebSocket clients in the web UI (/live).
 	go broadcastLogsToClients(monitor.Channel)
 
-	// Load the web interface password.
+	// Load the web UI password.
 	pw := newAuth(filepath.Join(filepath.Dir(c.FilePath), authFileName))
 	if pw.loadErr != nil {
-		console.Error(console.Feed, "Couldn't load the web interface password: %v", pw.loadErr)
+		console.Error(console.Feed, "Couldn't load the web UI password: %v", pw.loadErr)
 	}
 
 	web := &webServer{db: db, auth: pw, honeypots: honeypots, notifier: notifier, failed: make(chan struct{})}
