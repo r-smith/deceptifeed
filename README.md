@@ -157,6 +157,8 @@ docker run --detach --name deceptifeed \
 --publish 8443:8443 \
 --publish 0.0.0.0:9000:9000 \
 --restart unless-stopped \
+--cap-drop ALL \
+--security-opt no-new-privileges \
 --volume /opt/deceptifeed/:/data/ \
 deceptifeed/server:latest
 ```
@@ -169,6 +171,7 @@ Here is a breakdown of the `docker run` arguments:
   - If you add a honeypot in the web UI, it also needs its own `--publish` argument. Remove the container and run it again with the new port. Your settings and data are kept.
   - For UDP honeypots, add `/udp` to the end, such as `--publish 5060:5060/udp`.
 - `--restart unless-stopped` ensures Deceptifeed starts automatically when the host boots.
+- `--cap-drop ALL` and `--security-opt no-new-privileges` limit what the container can do. Deceptifeed doesn't need any special privileges.
 - `--volume /opt/deceptifeed/:/data/` specifies the directory on your host machine where persistent data is stored. If you used a different directory, adjust the path accordingly, but keep `:/data/` unchanged. For example: `--volume /path/to/deceptifeed/directory/:/data/ \`.
 - `deceptifeed/server:latest` is the latest Docker image for Deceptifeed, hosted on *Docker Hub*. The image is updated with each official release and can be viewed on [Docker Hub](https://hub.docker.com/r/deceptifeed/server).
 
@@ -439,6 +442,8 @@ docker run --detach --name deceptifeed \
 --publish 8443:8443 \
 --publish 0.0.0.0:9000:9000 \
 --restart unless-stopped \
+--cap-drop ALL \
+--security-opt no-new-privileges \
 --volume /opt/deceptifeed/:/data/ \
 deceptifeed/server:latest
 ```
