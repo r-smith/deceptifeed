@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,51 @@ func TestSecrets(t *testing.T) {
 	cfg.Notifications[0].Password = Secret{Value: "new"}
 	if _, err := cfg.Save(); err == nil {
 		t.Error("saved a new password with a damaged key")
+	}
+}
+
+// TestHeaders verifies that the values of headers are encrypted when saving, and
+// that the settings in use don't change.
+func TestHeaders(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.xml")
+	const original = `<config>
+  <threatFeed><port>9000</port></threatFeed>
+  <notifications>
+    <notification id="abc" type="json">
+      <url>https://example.com</url>
+      <header name="X-Id">first</header>
+      <header name="X-Secret">second</header>
+    </notification>
+  </notifications>
+</config>`
+	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want := []Header{{Name: "X-Id", Secret: Secret{Value: "first"}}, {Name: "X-Secret", Secret: Secret{Value: "second"}}}
+
+	for range 2 {
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Notifications[0].Headers; !slices.Equal(got, want) {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
+		if _, err := cfg.Save(); err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Notifications[0].Headers; !slices.Equal(got, want) {
+			t.Errorf("got %+v after saving, want %+v", got, want)
+		}
+
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if strings.Contains(text, "first") || strings.Contains(text, "second") || !strings.Contains(text, `<header name="X-Secret" encrypted="true">`) {
+			t.Fatalf("the headers aren't encrypted: %s", text)
+		}
 	}
 }
 

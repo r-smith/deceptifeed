@@ -70,5 +70,6 @@ Sent by Deceptifeed on %s
 	return Message{
 		Subject: "Deceptifeed: Microsoft 365 client secret " + expiry,
 		Text:    fmt.Sprintf(text, n.Name, expiry, n.ClientSecretExpires, n.TenantID, n.ClientID, config.Hostname),
+		Data:    map[string]any{"type": "reminder"},
 	}
 }

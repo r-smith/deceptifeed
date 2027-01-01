@@ -1,10 +1,12 @@
 package config
 
 import (
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -20,12 +22,13 @@ const (
 	NotificationTeams   NotificationType = "teams"
 	NotificationDiscord NotificationType = "discord"
 	NotificationNtfy    NotificationType = "ntfy"
+	NotificationJSON    NotificationType = "json" // Any other program or service.
 )
 
 // IsWebhook returns whether notifications are sent to a webhook URL.
 func (t NotificationType) IsWebhook() bool {
 	switch t {
-	case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy:
+	case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy, NotificationJSON:
 		return true
 	default:
 		return false
@@ -92,6 +95,23 @@ type Notification struct {
 
 	// Token is an access token for NotificationNtfy. It's optional.
 	Token Secret `xml:"token"`
+
+	// Headers are HTTP headers to send with NotificationJSON, such as an API key.
+	// They're optional.
+	Headers []Header `xml:"header"`
+}
+
+// Header is an HTTP header. Its value is a secret.
+type Header struct {
+	Name string `xml:"name,attr"`
+	Secret
+}
+
+// MarshalXML is a custom marshaler for the Header struct. It adds the name to
+// the secret.
+func (h Header) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	start.Attr = append(start.Attr, xml.Attr{Name: xml.Name{Local: "name"}, Value: h.Name})
+	return h.Secret.MarshalXML(e, start)
 }
 
 // SecretReminderDays is how many days before a client secret expires to send a
@@ -140,7 +160,11 @@ func (n Notification) URLHost() string {
 
 // secrets returns the settings that are encrypted in the configuration file.
 func (n *Notification) secrets() []*Secret {
-	return []*Secret{&n.Password, &n.ClientSecret, &n.URL, &n.Token}
+	secrets := []*Secret{&n.Password, &n.ClientSecret, &n.URL, &n.Token}
+	for i := range n.Headers {
+		secrets = append(secrets, &n.Headers[i].Secret)
+	}
+	return secrets
 }
 
 // DeleteNotification deletes the notification with the given ID, and removes it
@@ -184,9 +208,14 @@ func validateNotifications(notifications []Notification) error {
 			if _, err := time.Parse(time.DateOnly, n.ClientSecretExpires); err != nil && n.ClientSecretExpires != "" {
 				errs = append(errs, fmt.Errorf("invalid <clientSecretExpires> for notification #%d: '%s'; use a date like 2028-11-23", i+1, n.ClientSecretExpires))
 			}
-		case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy:
+		case NotificationSlack, NotificationTeams, NotificationDiscord, NotificationNtfy, NotificationJSON:
 			if !n.URL.Encrypted && !IsWebURL(n.URL.Value) {
 				errs = append(errs, fmt.Errorf("invalid <url> for notification #%d; it must start with https:// or http://", i+1))
+			}
+			for _, header := range n.Headers {
+				if !IsHeaderName(header.Name) || header.Value == "" {
+					errs = append(errs, fmt.Errorf("invalid <header> for notification #%d: '%s'; it must have a name and a value", i+1, header.Name))
+				}
 			}
 		default:
 			errs = append(errs, fmt.Errorf("invalid type for notification #%d: '%s'", i+1, n.Type))
@@ -199,4 +228,10 @@ func validateNotifications(notifications []Notification) error {
 func IsWebURL(text string) bool {
 	u, err := url.Parse(text)
 	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
+// IsHeaderName returns whether text can be the name of an HTTP header.
+func IsHeaderName(text string) bool {
+	const allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+	return text != "" && strings.Trim(text, allowed) == ""
 }

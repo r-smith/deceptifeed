@@ -27,6 +27,10 @@ func TestNotificationTypes(t *testing.T) {
 		{"Slack without a URL", Notification{Type: NotificationSlack}, false},
 		{"Slack with an incomplete URL", Notification{Type: NotificationSlack, URL: Secret{Value: "hooks.example.com/abc"}}, false},
 		{"Slack with a URL that can't be read", Notification{Type: NotificationSlack, URL: Secret{Value: "abc", Encrypted: true}}, true},
+		{"JSON without a header", Notification{Type: NotificationJSON, URL: Secret{Value: "http://192.0.2.1:8080/"}}, true},
+		{"JSON with a header", Notification{Type: NotificationJSON, URL: Secret{Value: "https://example.com"}, Headers: []Header{{Name: "X-API-Key", Secret: Secret{Value: "a"}}}}, true},
+		{"JSON with an invalid header name", Notification{Type: NotificationJSON, URL: Secret{Value: "https://example.com"}, Headers: []Header{{Name: "X-API-Key: a", Secret: Secret{Value: "a"}}}}, false},
+		{"JSON with a header without a value", Notification{Type: NotificationJSON, URL: Secret{Value: "https://example.com"}, Headers: []Header{{Name: "X-API-Key", Secret: Secret{Value: ""}}}}, false},
 		{"unknown type", Notification{Type: "test", Security: MailTLS}, false},
 	}
 	for _, tt := range tests {

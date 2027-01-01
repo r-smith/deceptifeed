@@ -1,6 +1,7 @@
 package threatfeed
 
 import (
+	"encoding/json"
 	"net/netip"
 	"strings"
 	"testing"
@@ -88,5 +89,38 @@ func TestAlertMessage(t *testing.T) {
 	}
 	if !strings.Contains(msg.Text, "Scans & <probes>") || !strings.Contains(msg.HTML, "Scans &amp; &lt;probes&gt;") {
 		t.Errorf("the name isn't shown correctly: %s\n%s", msg.Text, msg.HTML)
+	}
+}
+
+// TestMessageData verifies the values for alerts and reports that are sent as
+// JSON.
+func TestMessageData(t *testing.T) {
+	ip := netip.MustParseAddr("203.0.113.5")
+	now := time.Date(2026, time.December, 28, 14, 5, 0, 0, time.UTC)
+	alert := Alert{Timestamp: now, IP: ip, Category: alertConnection, RuleID: "abc", Name: "Test", Data: map[string]any{"honeypot": "SSH", "port": 22}}
+	alerts, err := newAlertsMessage(heldAlerts{Alerts: []Alert{alert}, Count: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := newReportMessage(daily, Report{Timestamp: now, FeedSize: 5, NewIPs: 1, ActiveIPs: 2, Hits: 3, MostHits: []ipScore{{IP: ip, Count: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		got  map[string]any
+		want string
+	}{
+		{alerts.Data, `{"alerts":[{"data":{"honeypot":"SSH","port":22},"ip":"203.0.113.5","name":"Test","timestamp":"2026-12-28T14:05:00Z","type":"connection"}],"count":1,"type":"alert"}`},
+		{report.Data, `{"interval":"daily","report":{"timestamp":"2026-12-28T14:05:00Z","feed_size":5,"new_ips":1,"active_ips":2,"hits":3,"most_hits":[{"ip":"203.0.113.5","count":3}]},"type":"report"}`},
+	}
+	for _, tt := range tests {
+		got, err := json.Marshal(tt.got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != tt.want {
+			t.Errorf("got %s, want %s", got, tt.want)
+		}
 	}
 }

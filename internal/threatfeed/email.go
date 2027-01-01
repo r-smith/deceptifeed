@@ -42,11 +42,35 @@ func newReportMessage(interval reportInterval, report Report) (notify.Message, e
 	}
 
 	subject := fmt.Sprintf("Deceptifeed %s report for %s", interval, report.Timestamp.Format("January 2, 2006"))
-	return newMessage(subject, "report", data)
+	msg, err := newMessage(subject, "report", data)
+	msg.Data = map[string]any{"type": "report", "interval": interval.String(), "report": report}
+	return msg, err
 }
 
 // newAlertsMessage returns one or more alerts from the same rule as an email.
 func newAlertsMessage(held heldAlerts) (notify.Message, error) {
+	msg, err := newAlertsEmail(held)
+	msg.Data = map[string]any{"type": "alert", "alerts": alertValues(held.Alerts), "count": held.Count}
+	return msg, err
+}
+
+// alertValues returns the values of alerts to send as JSON.
+func alertValues(alerts []Alert) []map[string]any {
+	values := make([]map[string]any, len(alerts))
+	for i, a := range alerts {
+		values[i] = map[string]any{
+			"timestamp": a.Timestamp,
+			"name":      a.DisplayName(),
+			"type":      a.Category.String(),
+			"ip":        a.IP,
+			"data":      a.Data,
+		}
+	}
+	return values
+}
+
+// newAlertsEmail returns the text and HTML for newAlertsMessage.
+func newAlertsEmail(held heldAlerts) (notify.Message, error) {
 	if held.Count == 1 {
 		return newAlertMessage(held.First())
 	}

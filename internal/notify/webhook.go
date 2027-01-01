@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +39,9 @@ func sendWebhook(n config.Notification, msg Message) error {
 	if n.Token.Encrypted {
 		return errors.New("the saved access token can't be read")
 	}
+	if slices.ContainsFunc(n.Headers, func(h config.Header) bool { return h.Encrypted }) {
+		return errors.New("the saved headers can't be read")
+	}
 
 	title, text := msg.Subject, webhookText(msg)
 	switch n.Type {
@@ -64,6 +69,10 @@ func sendWebhook(n config.Notification, msg Message) error {
 			header.Set("Authorization", "Bearer "+n.Token.Value)
 		}
 		return post(n.URL.Value, "ntfy", header, []byte(shorten(text, maxWebhookText)))
+	case config.NotificationJSON:
+		body := object{"title": title, "message": text, "hostname": config.Hostname}
+		maps.Copy(body, msg.Data)
+		return postJSON(n, "The server", body)
 	default:
 		return fmt.Errorf("unknown notification type '%s'", n.Type)
 	}
@@ -132,7 +141,11 @@ func postJSON(n config.Notification, service string, body object) error {
 	if err != nil {
 		return err
 	}
-	return post(n.URL.Value, service, http.Header{"Content-Type": {"application/json"}}, data)
+	header := http.Header{"Content-Type": {"application/json"}}
+	for _, h := range n.Headers {
+		header.Set(h.Name, h.Value)
+	}
+	return post(n.URL.Value, service, header, data)
 }
 
 // post sends a request to a webhook. Errors never have the address, since anyone
@@ -170,7 +183,7 @@ func post(address string, service string, header http.Header, body []byte) error
 // isn't one. Each service uses a different format.
 func responseMessage(data []byte) string {
 	var result struct {
-		Message string `json:"message"` // Discord.
+		Message string `json:"message"` // Discord, and many others.
 		Error   any    `json:"error"`   // ntfy uses text. Teams uses an object.
 	}
 	if err := json.Unmarshal(data, &result); err != nil {

@@ -114,6 +114,35 @@ func TestSendNtfy(t *testing.T) {
 	}
 }
 
+// TestSendJSON verifies the values and the headers that are sent as JSON.
+func TestSendJSON(t *testing.T) {
+	n, got := newWebhook(t, config.NotificationJSON, http.StatusOK, "")
+	msg := Message{Subject: "Test alert", Text: "One <a>\nTwo\n", Data: map[string]any{"type": "alert", "count": 1}}
+	if err := SendNow(n, msg); err != nil {
+		t.Fatal(err)
+	}
+	hostname, err := json.Marshal(config.Hostname)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type": "alert", "title": "Test alert", "message": "One <a>\nTwo", "hostname": ` + string(hostname) + `, "count": 1}`
+	if got.header.Get("Content-Type") != "application/json" || normalize(t, got.body) != normalize(t, want) {
+		t.Errorf("got %s, want %s", got.body, want)
+	}
+
+	n.Headers = []config.Header{{Name: "X-Id", Secret: config.Secret{Value: "one"}}, {Name: "X-Secret", Secret: config.Secret{Value: "two"}}}
+	if err := SendNow(n, msg); err != nil {
+		t.Fatal(err)
+	}
+	if id, secret := got.header.Get("X-Id"), got.header.Get("X-Secret"); id != "one" || secret != "two" {
+		t.Errorf("got header values %q and %q", id, secret)
+	}
+	n.Headers[1].Encrypted = true
+	if err := SendNow(n, msg); err == nil {
+		t.Error("no error for headers that can't be read")
+	}
+}
+
 // TestSendWebhookLong verifies that a long message is cut short.
 func TestSendWebhookLong(t *testing.T) {
 	n, got := newWebhook(t, config.NotificationDiscord, http.StatusNoContent, "")

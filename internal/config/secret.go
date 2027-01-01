@@ -83,7 +83,9 @@ func (c *Config) encryptSecrets() (*Config, error) {
 	encrypted.Notifications = slices.Clone(c.Notifications)
 
 	for i := range encrypted.Notifications {
-		for _, secret := range encrypted.Notifications[i].secrets() {
+		n := &encrypted.Notifications[i]
+		n.Headers = slices.Clone(n.Headers)
+		for _, secret := range n.secrets() {
 			if !secret.IsSet() {
 				continue
 			}

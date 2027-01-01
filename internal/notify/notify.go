@@ -35,6 +35,10 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string // Optional. Email clients that can't show it use Text.
+
+	// Data has more values to send with NotificationJSON. It must have a "type",
+	// which says what the message is for.
+	Data map[string]any
 }
 
 // waitingMessage is a message that hasn't been sent yet.

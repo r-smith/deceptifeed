@@ -263,7 +263,7 @@ func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Reques
 	}
 
 	body := fmt.Sprintf("This is a test of the %q notification from Deceptifeed on %s.\n\nIf you received this, it's working.\n", n.Name, config.Hostname)
-	err := notify.SendNow(n, notify.Message{Subject: "Deceptifeed test message", Text: body})
+	err := notify.SendNow(n, notify.Message{Subject: "Deceptifeed test message", Text: body, Data: map[string]any{"type": "test"}})
 	s.notifier.SetResult(n, err)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("The test failed: %v", err), http.StatusBadGateway)

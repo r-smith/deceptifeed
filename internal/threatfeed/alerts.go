@@ -32,6 +32,22 @@ const (
 	alertFailedLogins
 )
 
+// String returns the type of alert rule that the category is for.
+func (c alertCategory) String() string {
+	switch c {
+	case alertSSHLogin:
+		return string(config.AlertSSHLogin)
+	case alertConnection:
+		return string(config.AlertConnection)
+	case alertHTTPRequest:
+		return string(config.AlertHTTPRequest)
+	case alertFailedLogins:
+		return string(config.AlertFailedLogins)
+	default:
+		return string(config.AlertExcessiveHits)
+	}
+}
+
 // Alert represents a notable security event detected by the threatfeed.
 type Alert struct {
 	Timestamp time.Time      `json:"timestamp"`
