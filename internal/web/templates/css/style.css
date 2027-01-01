@@ -706,45 +706,103 @@ footer p {
     white-space: nowrap;
 }
 
-.reports td.time,
-.reports td.time a {
-    color: var(--text-soft);
-    text-decoration: none;
-}
-
-.reports .hits,
 .reports .count {
     color: var(--yellow);
 }
 
-.reports .active {
+/* Lists of reports. Each row is a link, except for hourly reports. The last
+   column is for the arrow. */
+.report-list {
+    display: grid;
+    grid-template-columns: repeat(4, auto) min-content;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.report-list li,
+.report-list .report {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.report-list .report {
+    color: var(--text-soft);
+    padding: 0.5rem 0;
+    text-decoration: none;
+}
+
+.report-list li {
+    border-bottom: 1px solid var(--line);
+}
+
+.report-list li:last-child {
+    border: 0;
+}
+
+.report-list .report:not(.header)>* {
+    white-space: nowrap;
+}
+
+.report-list .header {
+    align-items: end;
+    border-color: var(--line-strong);
+    color: var(--text-dim);
+    font-size: 0.9375rem;
+}
+
+.report-list .report>* {
+    padding-left: 0.25rem;
+    padding-right: 0.75rem;
+}
+
+.report-list .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.report-list .hits {
+    color: var(--yellow);
+}
+
+.report-list .active {
     color: var(--cyan);
 }
 
-.reports .new {
+.report-list .new {
     color: var(--green);
 }
 
-/* Shows that a row opens a report */
-.reports .arrow {
+.report-list a::after {
+    align-self: center;
     color: var(--text-faint);
+    content: '\203a';
     font-size: 1.25rem;
     line-height: 1;
+    padding: 0 0.25rem;
 }
 
-.reports tr:hover td.time a {
+.report-list a:focus-visible {
+    outline-offset: -2px;
+}
+
+.report-list a:hover {
+    background: var(--bg-hover);
     color: var(--text);
 }
 
-.reports tr:hover .arrow {
+.report-list a:hover::after {
     color: var(--accent-hover);
 }
 
-/* Leave room for an IPv4 address. Long IPv6 addresses wrap. */
+/* Leave room for an IPv4 address. Long IPv6 addresses wrap. The line height keeps
+   this font from making the row taller. */
 .reports .ip {
     color: var(--cyan);
     font-family: var(--mono);
     font-size: 0.9375rem;
+    line-height: 1.25;
     min-width: calc(15ch + 1rem);
     overflow-wrap: anywhere;
 }
@@ -1235,6 +1293,33 @@ main.login {
         min-width: calc(15ch + 3.6rem);
     }
 
+    .report-list {
+        grid-template-columns: repeat(5, auto) min-content;
+        width: fit-content;
+    }
+
+    .report-list .report {
+        padding: 0.35rem 0;
+    }
+
+    .report-list li:not(.header) {
+        border: 0;
+    }
+
+    .report-list .header {
+        margin-bottom: 0.25rem;
+        padding: 0.45rem 0;
+    }
+
+    .report-list .report>* {
+        padding-left: 0.6rem;
+        padding-right: 3rem;
+    }
+
+    .report-list a::after {
+        padding: 0 0.6rem 0 0;
+    }
+
     /* Alerts have more text than other tables, so the columns are closer. */
     .alerts th:not(:last-child),
     .alerts td:not(:last-child) {
@@ -1406,6 +1491,10 @@ main.login {
     td {
         padding-left: 0.25rem;
         padding-right: 0.75rem;
+    }
+
+    .report-list .report>* {
+        padding-left: 0.25rem;
     }
 
     .facts {

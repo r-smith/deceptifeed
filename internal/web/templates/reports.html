@@ -10,38 +10,48 @@
       {{- template "reports-menu" .Type }}
       <div>
         {{- if .Reports }}
-        {{- $hasPages := ne .Type "hourly" }}
-        <table class="compact reports {{- if $hasPages }} clickable{{ end }}">
-          <thead>
-            <tr><th>{{ if $hasPages }}Date{{ else }}Time{{ end }}<th class="number">Hits<th class="number">Active IPs<th class="number">New IPs<th class="number hide-small">Feed size {{- if $hasPages }}<th>{{ end }}
-          </thead>
-          <tbody>
-            {{- range .Reports }}
-            <tr>
-              <td class="time">{{ if $hasPages }}<a href="/reports/{{ $.Type }}/{{ .ID }}">{{ .Timestamp.Format "Jan 2, 2006" }}</a>{{ else }}{{ .Timestamp.Format "Jan 2, 3:04 PM" }}{{ end }}</td>
-              <td class="number hits">{{ .Hits }}
-              <td class="number active">{{ .ActiveIPs }}
-              <td class="number new">{{ .NewIPs }}
-              <td class="number hide-small dim">{{ .FeedSize }}
-              {{- if $hasPages }}
-              <td class="arrow" aria-hidden="true">›
-              {{- end }}
-            {{- end }}
-          </tbody>
-        </table>
+        {{- /* This isn't a table, so that each row can be a link. */}}
+        <ul class="report-list" role="list">
+          <li class="report header" aria-hidden="true">
+            <span>{{ if eq .Type "hourly" }}Time{{ else }}Date{{ end }}</span>
+            <span class="number">Hits</span>
+            <span class="number">Active IPs</span>
+            <span class="number">New IPs</span>
+            <span class="number hide-small">Feed size</span>
+          </li>
+          {{- range .Reports }}
+          {{- if eq $.Type "hourly" }}
+          <li class="report">
+            <span>{{ .Timestamp.Format "Jan 2, 3:04 PM" }}</span>
+            {{- template "report-numbers" . }}
+          </li>
+          {{- else }}
+          <li><a class="report" href="/reports/{{ $.Type }}/{{ .ID }}">
+            <span>{{ .Timestamp.Format "Jan 2, 2006" }}</span>
+            {{- template "report-numbers" . }}
+          </a></li>
+          {{- end }}
+          {{- end }}
+        </ul>
         {{- else }}
         <p class="empty">No reports yet.</p>
         {{- end }}
       </div>
     </div>
   </main>
-  {{- template "clickable-script" }}
   <script>
     // Add thousands separators to the numbers.
     const numberFormat = new Intl.NumberFormat();
-    document.querySelectorAll('td.number, .count').forEach((e) => {
+    document.querySelectorAll('.count').forEach((e) => {
       e.textContent = numberFormat.format(e.textContent);
     });
   </script>
 </body>
 </html>
+
+{{- define "report-numbers" }}
+            <span class="number hits"><span class="count">{{ .Hits }}</span><span class="visually-hidden"> hits</span></span>
+            <span class="number active"><span class="count">{{ .ActiveIPs }}</span><span class="visually-hidden"> active IPs</span></span>
+            <span class="number new"><span class="count">{{ .NewIPs }}</span><span class="visually-hidden"> new IPs</span></span>
+            <span class="number hide-small dim"><span class="count">{{ .FeedSize }}</span><span class="visually-hidden"> in the feed</span></span>
+{{- end }}
