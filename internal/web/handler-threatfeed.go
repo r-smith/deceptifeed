@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -24,6 +25,7 @@ type threatFeedPage struct {
 	ExpiryHours       string
 	IsPrivateIncluded bool
 	AllowedIPs        string
+	WebAllowedIPs     string
 	RequireToken      bool
 	Token             string
 	LogPath           string
@@ -49,6 +51,7 @@ func (s *webServer) handleThreatFeed(w http.ResponseWriter, r *http.Request) {
 		ExpiryHours:       strconv.Itoa(max(feed.ExpiryHours, 0)),
 		IsPrivateIncluded: feed.IsPrivateIncluded,
 		AllowedIPs:        formatNetworks(feed.AllowedIPs),
+		WebAllowedIPs:     formatNetworks(feed.WebAllowedIPs),
 		RequireToken:      feed.Token != "",
 		Token:             updateToken(feed.Token, true),
 		LogPath:           cfg.LogPath,
@@ -68,6 +71,7 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		ExpiryHours:       text("expiryHours"),
 		IsPrivateIncluded: r.PostFormValue("includePrivate") != "",
 		AllowedIPs:        text("allowedIPs"),
+		WebAllowedIPs:     text("webAllowedIPs"),
 		RequireToken:      r.PostFormValue("requireToken") != "",
 		Token:             text("token"),
 		LogPath:           text("logPath"),
@@ -94,7 +98,21 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 		feed.IsPrivateIncluded = p.IsPrivateIncluded
 		feed.AllowedIPs, err = parseNetworks(p.AllowedIPs)
 		if err != nil {
-			return formError(fmt.Sprintf("Allowed IPs: %v.", err))
+			return formError(fmt.Sprintf("Feed access: %v.", err))
+		}
+		feed.WebAllowedIPs, err = parseNetworks(p.WebAllowedIPs)
+		if err != nil {
+			return formError(fmt.Sprintf("Web UI access: %v.", err))
+		}
+		for _, network := range feed.WebAllowedIPs {
+			if !(config.Access{}).Allows(network.Addr()) {
+				return formError(fmt.Sprintf("Web UI access: '%s' isn't a private IP address or network.", network))
+			}
+		}
+		// Keep the browser that's being used from losing access.
+		client, err := netip.ParseAddrPort(r.RemoteAddr)
+		if err != nil || !(config.Access{AllowedIPs: feed.WebAllowedIPs}).Allows(client.Addr()) {
+			return formError(fmt.Sprintf("Web UI access: your IP address, %s, needs to be allowed.", client.Addr().Unmap()))
 		}
 		feed.Token = updateToken(p.Token, p.RequireToken)
 		cfg.LogPath = p.LogPath

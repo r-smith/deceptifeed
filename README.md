@@ -232,7 +232,7 @@ By default, the feed can be read from any private IP address, without a password
 - Set **Allowed IPs** to choose which IP addresses and networks can read the feed.
 - Check **Require a token**, which is then added to the address, such as `/plain?token=<token>`.
 
-The web UI always requires your password and can only be opened from a private IP address.
+The web UI always requires your password and can only be opened from a private IP address. To limit it to certain ones, set **Allowed IPs** under **Web UI access**.
 
 ### Samples
 

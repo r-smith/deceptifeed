@@ -41,6 +41,15 @@
       </section>
 
       <section>
+        <h3>Web UI access</h3>
+        <div>
+          <label for="webAllowedIPs">Allowed IPs</label>
+          <textarea id="webAllowedIPs" name="webAllowedIPs" rows="3" spellcheck="false" aria-describedby="webAllowedIPs-hint">{{ .WebAllowedIPs }}</textarea>
+          <p id="webAllowedIPs-hint" class="form-hint">Restrict access to these pages. One private IP or network per line. Leave blank to allow all private IPs.</p>
+        </div>
+      </section>
+
+      <section>
         <h3>Logs</h3>
         <div>
           <label for="logPath">Default log file</label>

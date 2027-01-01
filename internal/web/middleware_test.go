@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -58,6 +59,41 @@ func TestAllowedIPs(t *testing.T) {
 		check(tt.ip, feed, tt.feed)
 		check(tt.ip, reports, tt.reports)
 		check(tt.ip, pages, tt.pages)
+	}
+}
+
+// TestWebAllowedIPs verifies which IPs can open the web UI. Public IPs never can,
+// even if they're in the configuration file.
+func TestWebAllowedIPs(t *testing.T) {
+	s := newConfigServer(t)
+	s.auth = newAuth(filepath.Join(t.TempDir(), authFileName))
+	handler := s.newHandler(&threatfeed.Reporter{})
+	networks, err := parseNetworks("192.168.1.20\n203.0.113.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Load().ThreatFeed.WebAllowedIPs = networks
+
+	allowed := map[string]bool{"192.168.1.20": true, "192.168.1.21": false, "203.0.113.5": false, "127.0.0.1": false}
+	for ip, want := range allowed {
+		for _, path := range []string{"/login", "/config", "/live-ws", "/none"} {
+			r := httptest.NewRequest(http.MethodGet, path, nil)
+			r.RemoteAddr = ip + ":50000"
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, r)
+			if got := w.Code != http.StatusForbidden; got != want {
+				t.Errorf("%s from %s: got status %d, want allowed to be %t", path, ip, w.Code, want)
+			}
+		}
+
+		// The threat feed has its own list.
+		r := httptest.NewRequest(http.MethodGet, "/taxii2/none", nil)
+		r.RemoteAddr = ip + ":50000"
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if isPublic := ip == "203.0.113.5"; (w.Code == http.StatusForbidden) != isPublic {
+			t.Errorf("the threat feed from %s: got status %d", ip, w.Code)
+		}
 	}
 }
 

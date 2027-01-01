@@ -16,6 +16,13 @@ func enforcePrivateIP(next http.HandlerFunc) http.HandlerFunc {
 	return enforceAccess(func() config.Access { return config.Access{} }, next)
 }
 
+// enforceWebAccess restricts access to the web UI. Only private IP addresses can
+// open it, even if others are in the list of allowed IPs.
+func (s *webServer) enforceWebAccess(next http.HandlerFunc) http.HandlerFunc {
+	access := func() config.Access { return config.Access{AllowedIPs: s.cfg.Load().ThreatFeed.WebAllowedIPs} }
+	return enforcePrivateIP(enforceAccess(access, next))
+}
+
 // enforceFeedAccess restricts access to the threatfeed, and logs each request.
 func (s *webServer) enforceFeedAccess(next http.HandlerFunc) http.HandlerFunc {
 	access := func() config.Access { return s.cfg.Load().ThreatFeed.Access }

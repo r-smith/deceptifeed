@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/r-smith/deceptifeed/internal/config"
 	"golang.org/x/net/websocket"
 )
 
@@ -15,6 +16,7 @@ import (
 // logging out.
 func TestLiveLogout(t *testing.T) {
 	s := &webServer{auth: newAuth(filepath.Join(t.TempDir(), authFileName))}
+	s.cfg.Store(&config.Config{})
 	server := httptest.NewServer(s.newHandler(nil))
 	defer server.Close()
 

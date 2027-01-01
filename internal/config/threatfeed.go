@@ -19,6 +19,10 @@ type ThreatFeed struct {
 	KeyPath           string    `xml:"keyPath,omitempty"`
 	Reporting         Reporting `xml:"reporting"`
 
+	// WebAllowedIPs are the only private IP addresses and networks that can open
+	// the web UI. If empty, any private IP address can.
+	WebAllowedIPs []Network `xml:"webUI>allowedIP,omitempty"`
+
 	// Access defines who can read the threatfeed.
 	Access
 }

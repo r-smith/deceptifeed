@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"net/netip"
 	"strings"
 	"sync"
 
@@ -89,14 +88,8 @@ func checkOrigin(c *websocket.Config, r *http.Request) error {
 
 // handleWebSocket establishes and maintains WebSocket connections.
 func (s *webServer) handleWebSocket(ws *websocket.Conn) {
-	// Restrict access to private and link-local IP addresses.
 	host, _, err := net.SplitHostPort(ws.Request().RemoteAddr)
 	if err != nil {
-		_ = ws.Close()
-		return
-	}
-	addr, err := netip.ParseAddr(host)
-	if err != nil || (!addr.IsPrivate() && !addr.IsLoopback() && !addr.IsLinkLocalUnicast()) {
 		_ = ws.Close()
 		return
 	}

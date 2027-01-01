@@ -24,6 +24,7 @@ func submitThreatFeed(s *webServer, changes map[string]string) *httptest.Respons
 
 	r := httptest.NewRequest(http.MethodPost, "/config/threatfeed", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.RemoteAddr = "192.168.1.20:50000"
 	w := httptest.NewRecorder()
 	s.handleThreatFeedSubmit(w, r)
 	return w
@@ -66,6 +67,10 @@ func TestChangeThreatFeedErrors(t *testing.T) {
 	}{
 		{"hours", map[string]string{"expiryHours": "-1"}},
 		{"allowed IPs", map[string]string{"allowedIPs": "10.0.0.0/8\r\n10.0.0"}},
+		{"web UI allowed IPs", map[string]string{"webAllowedIPs": "192.168.1.0/24\r\n10.0.0"}},
+		{"web UI public IP", map[string]string{"webAllowedIPs": "192.168.1.20\r\n203.0.113.5"}},
+		{"web UI all IPs", map[string]string{"webAllowedIPs": "0.0.0.0/0"}},
+		{"web UI without this browser's IP", map[string]string{"webAllowedIPs": "192.168.1.21"}},
 		{"no port", map[string]string{"port": ""}},
 		{"honeypot port", map[string]string{"port": "8080"}},
 		{"no private key", map[string]string{"enableTLS": "on", "certPath": path + ".crt"}},
