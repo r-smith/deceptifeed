@@ -33,6 +33,12 @@ type honeypotPage struct {
 	CertType string
 	Cert     *letsencrypt.Status
 
+	// Proxy is the selected way to get the source IP if the honeypot is behind a
+	// proxy. ProxyIPs has one IP or network per line.
+	UseProxy bool
+	Proxy    string
+	ProxyIPs string
+
 	// RuleGroups holds the include and exclude rules shown in the form.
 	RuleGroups []ruleGroup
 
@@ -65,6 +71,13 @@ func certType(srv *config.Server) string {
 		return certSelfSigned
 	}
 }
+
+// These are the ways to get the source IP from a proxy in the form. Only HTTP
+// honeypots can use a header.
+const (
+	proxyHeader   = "header"
+	proxyProtocol = "protocol"
+)
 
 // ruleGroup is a list of rules in the form.
 type ruleGroup struct {
@@ -214,6 +227,9 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 		NavData:          "config",
 		URL:              "/config/honeypot/" + r.PathValue("port"),
 		S:                srv,
+		UseProxy:         srv.UseProxyProtocol || srv.SourceIPHeader != "",
+		Proxy:            proxyProtocol,
+		ProxyIPs:         formatNetworks(srv.ProxyIPs),
 		CreatedFiles:     createdFiles(s.cfg.Load(), &srv),
 		DefaultLogPath:   s.cfg.Load().LogPath,
 		DefaultBanner:    config.DefaultBannerSSH,
@@ -226,6 +242,9 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 	}
 	if srv.Type == config.HTTP || srv.Type == config.HTTPS {
 		d.DefaultTimeout = config.DefaultSessionTimeoutHTTP
+		if !srv.UseProxyProtocol {
+			d.Proxy = proxyHeader
+		}
 		d.RuleGroups = []ruleGroup{
 			newRuleGroup("include", "Only report interactions that match at least one of these. With no rules, everything is reported.", srv.Rules.Include),
 			newRuleGroup("exclude", "Never report interactions that match any of these.", srv.Rules.Exclude),
@@ -250,6 +269,9 @@ func (s *webServer) showHoneypot(w http.ResponseWriter, r *http.Request, srv con
 	}
 
 	if formErr != nil {
+		d.UseProxy = r.PostFormValue("useProxy") != ""
+		d.Proxy = r.PostFormValue("proxy")
+		d.ProxyIPs = r.PostFormValue("proxyIPs")
 		d.Error = formMessage(formErr)
 		w.WriteHeader(http.StatusBadRequest)
 	}
@@ -302,14 +324,17 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 		srv.LogConnections = checked("logConnections")
 		srv.ReportConnections = checked("reportConnections")
 		srv.ReportInteractions = checked("reportInteractions")
-		srv.UseProxyProtocol = checked("useProxyProtocol")
+		srv.UseProxyProtocol = checked("useProxy") && text("proxy") == proxyProtocol
 	}
 
 	isHTTP := srv.Type == config.HTTP || srv.Type == config.HTTPS
 	if isHTTP {
 		srv.Rules.Include = parseRules(r, "include")
 		srv.Rules.Exclude = parseRules(r, "exclude")
-		srv.SourceIPHeader = text("sourceIpHeader")
+		srv.SourceIPHeader = ""
+		if checked("useProxy") && text("proxy") == proxyHeader {
+			srv.SourceIPHeader = text("sourceIpHeader")
+		}
 		srv.HomePagePath = text("homePagePath")
 		srv.ErrorPagePath = text("errorPagePath")
 		srv.Headers = nil
@@ -370,14 +395,20 @@ func parseHoneypot(r *http.Request, srv *config.Server) error {
 		if err != nil {
 			return formError(fmt.Sprintf("The session timeout %v.", err))
 		}
+		srv.ProxyIPs = nil
+		if checked("useProxy") {
+			if srv.ProxyIPs, err = parseNetworks(r.PostFormValue("proxyIPs")); err != nil {
+				return formError(fmt.Sprintf("Proxy IPs: %v.", err))
+			}
+		}
 	}
 	if isHTTP {
 		srv.ErrorCode, err = parseNumber(text("errorCode"), 200, 599, 0)
 		if err != nil {
 			return formError(fmt.Sprintf("The error code %v.", err))
 		}
-		if srv.UseProxyProtocol && srv.SourceIPHeader != "" {
-			return formError("Use either Proxy Protocol or a source IP header, not both.")
+		if checked("useProxy") && text("proxy") == proxyHeader && !config.IsHeaderName(srv.SourceIPHeader) {
+			return formError("Enter the name of the header that your proxy puts the source IP in.")
 		}
 		for _, header := range srv.Headers {
 			if name, _, ok := strings.Cut(header, ":"); !ok || strings.TrimSpace(name) == "" {

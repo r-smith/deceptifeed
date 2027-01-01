@@ -119,7 +119,8 @@ func TestChangeHoneypotErrors(t *testing.T) {
 		{"header", "8080", url.Values{"port": {"8080"}, "headers": {"nginx"}}, "must be a name and a value"},
 		{"rule without a pattern", "8080", url.Values{"port": {"8080"}, "excludeTarget": {"path"}, "excludeNegate": {"false"}, "excludePattern": {""}}, "needs something to check and a pattern"},
 		{"rule with a bad pattern", "8080", url.Values{"port": {"8080"}, "includeTarget": {"path"}, "includeNegate": {"false"}, "includePattern": {"(a"}}, "valid regular expression"},
-		{"two proxy settings", "8080", url.Values{"port": {"8080"}, "useProxyProtocol": {"on"}, "sourceIpHeader": {"X-Real-IP"}}, "not both"},
+		{"no header name", "8080", url.Values{"port": {"8080"}, "useProxy": {"on"}, "proxy": {"header"}}, "Enter the name of the header"},
+		{"invalid proxy IP", "8080", url.Values{"port": {"8080"}, "useProxy": {"on"}, "proxy": {"protocol"}, "proxyIPs": {"my-proxy"}}, "&#39;my-proxy&#39; isn&#39;t an IP address"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -139,6 +140,44 @@ func TestChangeHoneypotErrors(t *testing.T) {
 
 	if w := submitHoneypot(newConfigServer(t), "1234", url.Values{"port": {"1234"}}); w.Code != http.StatusNotFound {
 		t.Errorf("got status %d for a honeypot that doesn't exist, want %d", w.Code, http.StatusNotFound)
+	}
+}
+
+// TestChangeProxy verifies that only the settings for the selected type of proxy
+// are saved.
+func TestChangeProxy(t *testing.T) {
+	s := newConfigServer(t)
+	tests := []struct {
+		useProxy string
+		proxy    string
+		protocol bool
+		header   string
+		ips      string
+	}{
+		{"on", "protocol", true, "", "192.168.1.10\n198.51.100.0/24"},
+		{"on", "header", false, "X-Real-Ip", "192.168.1.10\n198.51.100.0/24"},
+		{"", "header", false, "", ""},
+	}
+	for _, tt := range tests {
+		form := url.Values{"port": {"8080"}, "useProxy": {tt.useProxy}, "proxy": {tt.proxy}, "sourceIpHeader": {"X-Real-IP"}, "proxyIPs": {"192.168.1.10\r\n198.51.100.7/24\r\n"}}
+		if w := submitHoneypot(s, "8080", form); w.Code != http.StatusSeeOther {
+			t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+		}
+		srv, err := findHoneypot(s.cfg.Load(), "8080")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if srv.UseProxyProtocol != tt.protocol || srv.SourceIPHeader != tt.header || formatNetworks(srv.ProxyIPs) != tt.ips {
+			t.Errorf("%s: wrong settings: %+v", tt.proxy, srv)
+		}
+
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.SetPathValue("port", "8080")
+		w := httptest.NewRecorder()
+		s.handleHoneypot(w, r)
+		if body := w.Body.String(); !strings.Contains(body, "</html>") || !strings.Contains(body, `"`+tt.proxy+`" selected`) || !strings.Contains(body, ">"+tt.ips+"</textarea>") {
+			t.Errorf("%s: the page is incomplete or doesn't have the saved settings: %s", tt.proxy, body)
+		}
 	}
 }
 

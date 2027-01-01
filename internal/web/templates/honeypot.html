@@ -75,22 +75,6 @@
           </div>
         </div>
       </section>
-      {{- if ne $type "udp" }}
-
-      <section>
-        <h3>Proxy</h3>
-        <div>
-          <p class="form-hint">Use {{ if $isHTTP }}one of these{{ else }}this{{ end }} if the honeypot is behind a proxy, to get the real source IP.</p>
-          <label class="check"><input name="useProxyProtocol" type="checkbox" {{- if .S.UseProxyProtocol }} checked{{ end }} aria-describedby="useProxyProtocol-hint"> Use Proxy Protocol</label>
-          <p id="useProxyProtocol-hint" class="form-hint check-hint">Must also be turned on in your proxy. Versions 1 and 2 are supported.</p>
-          {{- if $isHTTP }}
-
-          <label for="sourceIpHeader">Source IP header</label>
-          <input id="sourceIpHeader" name="sourceIpHeader" type="text" value="{{ .S.SourceIPHeader }}" aria-describedby="sourceIpHeader-hint">
-          <p id="sourceIpHeader-hint" class="form-hint">The header your proxy puts the source IP in. Example: X-Forwarded-For</p>
-          {{- end }}
-        </div>
-      </section>
       {{- if $isHTTP }}
 
       <section>
@@ -136,7 +120,7 @@
           </div>
         </div>
       </section>
-      {{- else }}
+      {{- else if ne $type "udp" }}
 
       <section>
         {{- if eq $type "ssh" }}
@@ -160,7 +144,6 @@
         </div>
         {{- end }}
       </section>
-      {{- end }}
       {{- end }}
       {{- if eq $type "https" }}
 
@@ -234,6 +217,39 @@
           {{- end }}
         </div>
       </section>
+
+      <section>
+        <h3>Proxy</h3>
+        <div>
+          <label class="check"><input name="useProxy" type="checkbox" {{- if .UseProxy }} checked{{ end }}> This honeypot is behind a proxy</label>
+          <div class="proxy check-fields">
+            {{- if $isHTTP }}
+            <label for="proxy">Get the source IP from</label>
+            <select id="proxy" name="proxy">
+              <option value="header" {{- if eq .Proxy "header" }} selected{{ end }}>HTTP header</option>
+              <option value="protocol" {{- if eq .Proxy "protocol" }} selected{{ end }}>Proxy Protocol</option>
+            </select>
+
+            <div data-show="proxy=header" {{- if ne .Proxy "header" }} hidden{{ end }}>
+              <label for="sourceIpHeader">Header name</label>
+              <input id="sourceIpHeader" name="sourceIpHeader" type="text" value="{{ .S.SourceIPHeader }}" spellcheck="false" aria-describedby="sourceIpHeader-hint">
+              <p id="sourceIpHeader-hint" class="form-hint">The header your proxy puts the source IP in. Example: X-Forwarded-For</p>
+            </div>
+            <p class="form-hint" data-show="proxy=protocol" {{- if ne .Proxy "protocol" }} hidden{{ end }}>Proxy Protocol must also be turned on in your proxy. Versions 1 and 2 are supported.</p>
+            {{- else }}
+            <p class="form-hint">Proxy Protocol is how your proxy tells the honeypot the source IP. It must be turned on in your proxy. Versions 1 and 2 are supported.</p>
+            <input id="proxy" name="proxy" type="hidden" value="protocol">
+            {{- end }}
+
+            <label for="proxyIPs">Proxy IPs <span class="dim">(optional)</span></label>
+            <textarea id="proxyIPs" name="proxyIPs" rows="3" spellcheck="false" aria-describedby="proxyIPs-hint">{{ .ProxyIPs }}</textarea>
+            <p id="proxyIPs-hint" class="form-hint">
+              <span data-show="proxy=header" {{- if ne .Proxy "header" }} hidden{{ end }}>Only trust the header from these IPs. One IP or network per line. Leave blank to trust any IP.</span>
+              <span data-show="proxy=protocol" {{- if ne .Proxy "protocol" }} hidden{{ end }}>Only trust Proxy Protocol from these IPs. One IP or network per line. Leave blank to trust any private IP.</span>
+            </p>
+          </div>
+        </div>
+      </section>
       {{- end }}
 
       <div class="form-actions">
@@ -248,7 +264,7 @@
   <script>
     const form = document.querySelector('form.settings');
 
-    // Only show the fields that go with the selected type of certificate.
+    // Only show the fields that go with the selected options.
     function updateFields() {
       document.querySelectorAll('[data-show]').forEach((e) => {
         const [id, value] = e.dataset.show.split('=');

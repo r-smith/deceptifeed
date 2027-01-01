@@ -988,8 +988,9 @@ button.delete:hover {
     min-width: 0;
 }
 
-/* The token is only shown if it's required. */
-.check:has(input:not(:checked))+.token {
+/* These settings are only shown if the checkbox above them is checked. */
+.check:has(input:not(:checked))+.token,
+.check:has(input:not(:checked))+.proxy {
     display: none;
 }
 
