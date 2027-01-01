@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -39,7 +38,7 @@ func sendWebhook(n config.Notification, msg Message) error {
 	if n.Token.Encrypted {
 		return errors.New("the saved access token can't be read")
 	}
-	if slices.ContainsFunc(n.Headers, func(h config.Header) bool { return h.Encrypted }) {
+	if n.HeadersEncrypted() {
 		return errors.New("the saved headers can't be read")
 	}
 

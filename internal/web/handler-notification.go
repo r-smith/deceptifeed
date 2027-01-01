@@ -62,6 +62,12 @@ type notificationPage struct {
 	Token         string
 	HasToken      bool
 	NewToken      bool
+
+	// Headers works the same way, except that SavedHeaders has the names of the
+	// saved headers.
+	Headers      string
+	SavedHeaders string
+	NewHeaders   bool
 }
 
 // setSaved sets which of the secrets in a notification are saved.
@@ -70,6 +76,13 @@ func (p *notificationPage) setSaved(n *config.Notification) {
 	p.HasClientSecret = n.ClientSecret.IsSet()
 	p.HasWebhookURL = n.URL.IsSet()
 	p.HasToken = n.Token.IsSet()
+	if !n.HeadersEncrypted() {
+		var names []string
+		for _, header := range n.Headers {
+			names = append(names, header.Name)
+		}
+		p.SavedHeaders = strings.Join(names, ", ")
+	}
 }
 
 // typeWebhook is used in the address of the page for adding a webhook. The
@@ -158,6 +171,8 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		p.Error = "The saved URL can't be read, so it needs to be entered again."
 	case n.Token.Encrypted:
 		p.Error = "The saved access token can't be read, so it needs to be entered again."
+	case n.HeadersEncrypted():
+		p.Error = "The saved headers can't be read, so they need to be entered again."
 	}
 	showNotification(w, r, p, nil)
 }
@@ -298,6 +313,8 @@ func readNotificationForm(r *http.Request) notificationPage {
 		NewWebhookURL: r.PostFormValue("newWebhookURL") != "",
 		Token:         text("token"),
 		NewToken:      r.PostFormValue("newToken") != "",
+		Headers:       text("headers"),
+		NewHeaders:    r.PostFormValue("newHeaders") != "",
 	}
 }
 
@@ -422,7 +439,7 @@ func parseMicrosoft365(p *notificationPage, old *config.Notification, n *config.
 }
 
 // parseWebhook updates the settings for a webhook. The old settings are used for
-// the saved URL and access token.
+// the saved URL, access token, and headers.
 func parseWebhook(p *notificationPage, old *config.Notification, n *config.Notification) error {
 	n.URL = config.Secret{Value: p.WebhookURL}
 	if p.HasWebhookURL && !p.NewWebhookURL {
@@ -435,20 +452,52 @@ func parseWebhook(p *notificationPage, old *config.Notification, n *config.Notif
 	if !n.URL.Encrypted && !config.IsWebURL(n.URL.Value) {
 		return formError("Enter a URL that starts with https:// or http://.")
 	}
-	if n.Type != config.NotificationNtfy {
-		return nil
-	}
 
-	// The saved access token is only used with the server it was entered for.
-	n.Token = config.Secret{Value: p.Token}
-	if p.HasToken && !p.NewToken {
-		if n.URLHost() != old.URLHost() {
+	// The saved access token and headers are only used with the server they were
+	// entered for.
+	isNewServer := n.URLHost() != old.URLHost()
+	switch n.Type {
+	case config.NotificationNtfy:
+		if !p.HasToken || p.NewToken {
+			n.Token = config.Secret{Value: p.Token}
+			return nil
+		}
+		if isNewServer {
 			p.NewToken = true
 			return formError("The server was changed, so the access token needs to be entered again.")
 		}
 		n.Token = old.Token
+	case config.NotificationJSON:
+		if p.SavedHeaders == "" || p.NewHeaders {
+			var err error
+			n.Headers, err = parseHeaders(p.Headers)
+			return err
+		}
+		if isNewServer {
+			p.NewHeaders = true
+			return formError("The server was changed, so the headers need to be entered again.")
+		}
+		n.Headers = old.Headers
 	}
 	return nil
+}
+
+// parseHeaders returns the HTTP headers in a form value, with one on each line.
+func parseHeaders(text string) ([]config.Header, error) {
+	var headers []config.Header
+	for line := range strings.Lines(text) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		name, value, _ := strings.Cut(line, ":")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+		if !config.IsHeaderName(name) || value == "" {
+			return nil, formError("Enter one header per line, like X-API-Key: your-key.")
+		}
+		headers = append(headers, config.Header{Name: name, Secret: config.Secret{Value: value}})
+	}
+	return headers, nil
 }
 
 // isServerName returns whether a form value is a host name or an IP address.

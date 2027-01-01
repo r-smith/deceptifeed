@@ -48,6 +48,8 @@ func (t NotificationType) Label() string {
 		return "Microsoft Teams"
 	case NotificationDiscord:
 		return "Discord"
+	case NotificationJSON:
+		return "JSON"
 	default:
 		return string(t)
 	}
@@ -156,6 +158,11 @@ func (n Notification) URLHost() string {
 		return ""
 	}
 	return u.Host
+}
+
+// HeadersEncrypted returns whether any of the headers can't be decrypted.
+func (n Notification) HeadersEncrypted() bool {
+	return slices.ContainsFunc(n.Headers, func(h Header) bool { return h.Encrypted })
 }
 
 // secrets returns the settings that are encrypted in the configuration file.

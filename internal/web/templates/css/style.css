@@ -1025,6 +1025,7 @@ button.delete:hover {
 
 .saved-password:has(:checked) p,
 .saved-password:not(:has(:checked)) input:not([type="checkbox"]),
+.saved-password:not(:has(:checked)) textarea,
 .saved-password:not(:has(:checked))+.saved-hint {
     display: none;
 }

@@ -234,6 +234,65 @@ func TestChangeWebhook(t *testing.T) {
 	}
 }
 
+// TestChangeHeaders verifies the HTTP headers for a webhook that uses JSON.
+func TestChangeHeaders(t *testing.T) {
+	s := newConfigServer(t)
+	get := func() config.Notification { return s.cfg.Load().Notifications[0] }
+	header := func(name, value string) config.Header {
+		return config.Header{Name: name, Secret: config.Secret{Value: value}}
+	}
+
+	submitNotification(s, "", map[string]string{"type": "json", "webhookURL": "https://example.com/a", "headers": "X-Id: test-id\r\n\r\n Authorization :Bearer a:b \r\n"})
+	saved := get()
+	want := []config.Header{header("X-Id", "test-id"), header("Authorization", "Bearer a:b")}
+	if saved.Type != config.NotificationJSON || !slices.Equal(saved.Headers, want) {
+		t.Fatalf("got %+v, want headers %+v", saved, want)
+	}
+
+	// Only the names are shown.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", saved.ID)
+	w := httptest.NewRecorder()
+	s.handleNotification(w, r)
+	if body := w.Body.String(); !strings.Contains(body, "</html>") || !strings.Contains(body, "X-Id, Authorization") || strings.Contains(body, "test-id") {
+		t.Errorf("the page is incomplete or shows the headers: %s", body)
+	}
+
+	// They're kept unless there are new ones.
+	submitNotification(s, saved.ID, map[string]string{"type": "json", "webhookURL": "https://example.com/b", "newWebhookURL": "on"})
+	if got := get(); got.URL.Value != "https://example.com/b" || !slices.Equal(got.Headers, want) {
+		t.Errorf("got %+v, want a new URL with the same headers", got)
+	}
+	tests := []struct {
+		name    string
+		changes map[string]string
+		want    string
+	}{
+		{"new server with the saved headers", map[string]string{"webhookURL": "https://example.org/b", "newWebhookURL": "on"}, "The server was changed"},
+		{"no value", map[string]string{"headers": "X-Id:", "newHeaders": "on"}, "Enter one header per line"},
+		{"no name", map[string]string{"headers": "test", "newHeaders": "on"}, "Enter one header per line"},
+		{"invalid name", map[string]string{"headers": "X Id: test", "newHeaders": "on"}, "Enter one header per line"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.changes["type"] = "json"
+			w := submitNotification(s, saved.ID, tt.changes)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), tt.want) {
+				t.Errorf("got status %d, want %d and %q: %s", w.Code, http.StatusBadRequest, tt.want, w.Body)
+			}
+		})
+	}
+	if got := get(); !slices.Equal(got.Headers, want) {
+		t.Errorf("the headers changed: %+v", got.Headers)
+	}
+
+	// They can be removed.
+	submitNotification(s, saved.ID, map[string]string{"type": "json", "headers": "", "newHeaders": "on"})
+	if got := get(); len(got.Headers) != 0 {
+		t.Errorf("got headers %+v, want none", got.Headers)
+	}
+}
+
 // TestNotificationError verifies that the Config page shows the last error, and
 // that a test message with the saved settings updates it.
 func TestNotificationError(t *testing.T) {

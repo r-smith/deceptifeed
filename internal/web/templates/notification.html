@@ -29,6 +29,7 @@
             <option value="teams" {{- if eq .Type "teams" }} selected{{ end }}>Microsoft Teams</option>
             <option value="discord" {{- if eq .Type "discord" }} selected{{ end }}>Discord</option>
             <option value="ntfy" {{- if eq .Type "ntfy" }} selected{{ end }}>ntfy</option>
+            <option value="json" {{- if eq .Type "json" }} selected{{ end }}>Other (JSON)</option>
           </select>
 
           <div {{- if .HasWebhookURL }} class="saved-password"{{ end }}>
@@ -46,6 +47,7 @@
             <p class="form-hint" data-type="teams">In the channel's menu, choose Workflows, then "Send webhook alerts to a channel".</p>
             <p class="form-hint" data-type="discord">In the channel's settings, choose Integrations, then Webhooks, and create a webhook.</p>
             <p class="form-hint" data-type="ntfy">Your topic's URL, like https://ntfy.sh/your-topic. Anyone who knows it can read the messages, so pick a name that's hard to guess.</p>
+            <p class="form-hint" data-type="json">Alerts and reports are sent to this URL as JSON, in a POST request.</p>
             <p id="unencrypted" class="form-hint form-warning" role="status" hidden>Messages will be sent unencrypted.</p>
           </div>
 
@@ -61,6 +63,20 @@
               <label class="check"><input name="newToken" type="checkbox" {{- if .NewToken }} checked{{ end }}> Enter a new access token</label>
               {{- end }}
             </div>
+          </fieldset>
+
+          <fieldset data-type="json" {{- if ne .Type "json" }} hidden disabled{{ end }}>
+            <div {{- if .SavedHeaders }} class="saved-password"{{ end }}>
+              <label for="headers">HTTP headers {{- if not .SavedHeaders }} <span class="dim">(optional)</span>{{ end }}</label>
+              {{- if .SavedHeaders }}
+              <p class="created">Saved ({{ .SavedHeaders }})</p>
+              {{- end }}
+              <textarea id="headers" name="headers" rows="3" spellcheck="false" aria-describedby="headers-hint">{{ .Headers }}</textarea>
+              {{- if .SavedHeaders }}
+              <label class="check"><input name="newHeaders" type="checkbox" {{- if .NewHeaders }} checked{{ end }}> Enter new headers</label>
+              {{- end }}
+            </div>
+            <p id="headers-hint" class="form-hint saved-hint">One per line, like X-API-Key: your-key.</p>
           </fieldset>
         </div>
       </section>
