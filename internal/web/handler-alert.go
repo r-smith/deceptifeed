@@ -32,6 +32,10 @@ type alertPage struct {
 	Hits    string
 	Minutes string
 
+	// These are used by failed login alerts.
+	Attempts       string
+	AttemptMinutes string
+
 	// These are used by SSH login alerts.
 	Usernames string
 	Passwords string
@@ -40,9 +44,9 @@ type alertPage struct {
 	// none.
 	Matches []config.RequestMatch
 
-	// These limit what can cause an alert. They aren't used by excessive hits
-	// alerts. From is "any", "private", or "list". FromIPs is only used by "list".
-	// Honeypots is only used if AllHoneypots is false.
+	// These limit what can cause an alert. They aren't used by excessive hits or
+	// failed login alerts. From is "any", "private", or "list". FromIPs is only
+	// used by "list". Honeypots is only used if AllHoneypots is false.
 	From           string
 	FromIPs        string
 	IgnoreExcluded bool
@@ -125,6 +129,8 @@ func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
 		QuietMinutes:   strconv.Itoa(rule.QuietMinutes),
 		Hits:           "100",
 		Minutes:        "10",
+		Attempts:       "3",
+		AttemptMinutes: "30",
 		Usernames:      strings.Join(rule.Usernames, "\n"),
 		Passwords:      strings.Join(rule.Passwords, "\n"),
 		Matches:        rule.Matches,
@@ -139,9 +145,13 @@ func newAlertPage(cfg *config.Config, rule config.AlertRule) alertPage {
 	} else if rule.FromPrivate {
 		p.From = "private"
 	}
-	if rule.Type == config.AlertExcessiveHits {
+	switch rule.Type {
+	case config.AlertExcessiveHits:
 		p.Hits = strconv.Itoa(rule.Hits)
 		p.Minutes = strconv.Itoa(rule.Minutes)
+	case config.AlertFailedLogins:
+		p.Attempts = strconv.Itoa(rule.Hits)
+		p.AttemptMinutes = strconv.Itoa(rule.Minutes)
 	}
 	return p
 }
@@ -179,6 +189,15 @@ func (r alertRow) When() string {
 			}
 			text = "HTTP request with " + shortList(matches, "and")
 		}
+	case config.AlertFailedLogins:
+		logins, minutes := "logins", "minutes"
+		if r.Hits == 1 {
+			logins = "login"
+		}
+		if r.Minutes == 1 {
+			minutes = "minute"
+		}
+		text = fmt.Sprintf("%d failed %s in %d %s", r.Hits, logins, r.Minutes, minutes)
 	}
 
 	if len(r.FromIPs) > 0 {
@@ -297,6 +316,8 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 		QuietMinutes:   text("quietMinutes"),
 		Hits:           text("hits"),
 		Minutes:        text("minutes"),
+		Attempts:       text("attempts"),
+		AttemptMinutes: text("attemptMinutes"),
 		Usernames:      text("usernames"),
 		Passwords:      text("passwords"),
 		From:           text("from"),
@@ -357,6 +378,13 @@ func parseAlert(p alertPage, rule *config.AlertRule) error {
 			return err
 		}
 		if updated.Minutes, err = parseAlertNumber("minutes", p.Minutes, config.MaxAlertMinutes); err != nil {
+			return err
+		}
+	case config.AlertFailedLogins:
+		if updated.Hits, err = parseAlertNumber("failed logins", p.Attempts, config.MaxAlertHits); err != nil {
+			return err
+		}
+		if updated.Minutes, err = parseAlertNumber("minutes", p.AttemptMinutes, config.MaxAlertMinutes); err != nil {
 			return err
 		}
 	case config.AlertConnection:

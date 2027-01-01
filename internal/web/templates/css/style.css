@@ -947,9 +947,13 @@ button.delete:hover {
 }
 
 .settings input[type="number"],
-.settings input[type="time"],
-.settings select {
+.settings input[type="time"] {
     max-width: 10rem;
+}
+
+.settings select {
+    min-width: 10rem;
+    width: auto;
 }
 
 .settings .code {

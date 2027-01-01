@@ -29,6 +29,7 @@
             <option value="connection" {{- if eq .Type "connection" }} selected{{ end }}>Connection</option>
             <option value="ssh-login" {{- if eq .Type "ssh-login" }} selected{{ end }}>SSH login</option>
             <option value="http-request" {{- if eq .Type "http-request" }} selected{{ end }}>HTTP request</option>
+            <option value="failed-logins" {{- if eq .Type "failed-logins" }} selected{{ end }}>Failed web UI logins</option>
           </select>
 
           {{- /* Browsers can't show a problem with a hidden field, so these are only checked by the server. */}}
@@ -39,6 +40,15 @@
 
             <label for="minutes">Within this many minutes</label>
             <input id="minutes" name="minutes" type="number" value="{{ .Minutes }}">
+          </div>
+
+          <div data-show="type=failed-logins" {{- if ne .Type "failed-logins" }} hidden{{ end }}>
+            <label for="attempts">Failed logins from one IP</label>
+            <input id="attempts" name="attempts" type="number" value="{{ .Attempts }}" aria-describedby="attempts-hint">
+            <p id="attempts-hint" class="form-hint">Counts wrong passwords entered for this web UI. IPs on the exclude list are counted too.</p>
+
+            <label for="attemptMinutes">Within this many minutes</label>
+            <input id="attemptMinutes" name="attemptMinutes" type="number" value="{{ .AttemptMinutes }}">
           </div>
 
           <p class="form-hint" data-show="type=connection" {{- if ne .Type "connection" }} hidden{{ end }}>Alerts as soon as someone connects to a honeypot. UDP honeypots aren't included.</p>
@@ -80,7 +90,7 @@
         </div>
       </section>
 
-      <section class="alert-limits" data-show="type=connection,ssh-login,http-request" {{- if eq .Type "excessive-hits" }} hidden{{ end }}>
+      <section class="alert-limits" data-show="type=connection,ssh-login,http-request" {{- if eq .Type "excessive-hits" "failed-logins" }} hidden{{ end }}>
         <h3>Applies to</h3>
         <div>
           <label for="from">From</label>

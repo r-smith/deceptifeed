@@ -147,6 +147,41 @@ func TestChangeAlertType(t *testing.T) {
 	}
 }
 
+// TestChangeFailedLoginsAlert verifies the settings for failed login alerts.
+func TestChangeFailedLoginsAlert(t *testing.T) {
+	s := newConfigServer(t)
+	rule := func() config.AlertRule { return s.cfg.Load().Alerts.Rules[0] }
+	id := rule().ID
+
+	// The limits for excessive hits are ignored, and so are the IPs and honeypots.
+	changes := map[string]string{"type": "failed-logins", "attempts": "4", "attemptMinutes": "20", "hits": "0", "from": "private", "honeypots": "some"}
+	if w := submitAlert(s, id, changes); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	if got := rule(); got.Type != config.AlertFailedLogins || got.Hits != 4 || got.Minutes != 20 || got.FromPrivate || len(got.Honeypots) != 0 {
+		t.Errorf("wrong settings: %+v", got)
+	}
+	if text := (alertRow{AlertRule: rule()}).When(); text != "4 failed logins in 20 minutes" {
+		t.Errorf("got %q for failed logins", text)
+	}
+
+	// The page has the saved settings, and the default ones for excessive hits.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	s.handleAlert(w, r)
+	for _, want := range []string{`"failed-logins" selected`, `name="attempts" type="number" value="4"`, `name="attemptMinutes" type="number" value="20"`, `name="hits" type="number" value="100"`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("the page doesn't have %s: %s", want, w.Body)
+		}
+	}
+
+	submitAlert(s, id, map[string]string{"type": "failed-logins", "attempts": "1", "attemptMinutes": "1"})
+	if text := (alertRow{AlertRule: rule()}).When(); text != "1 failed login in 1 minute" {
+		t.Errorf("got %q for one failed login", text)
+	}
+}
+
 // TestChangeAlertLimits verifies the settings for which IPs and honeypots can
 // cause an alert.
 func TestChangeAlertLimits(t *testing.T) {
@@ -282,6 +317,7 @@ func TestChangeAlertErrors(t *testing.T) {
 		{"no hits", "", map[string]string{"hits": ""}, http.StatusBadRequest},
 		{"zero minutes", "", map[string]string{"minutes": "0"}, http.StatusBadRequest},
 		{"too many quiet minutes", "", map[string]string{"quietMinutes": "1441"}, http.StatusBadRequest},
+		{"no failed logins", "", map[string]string{"type": "failed-logins", "attempts": "0", "attemptMinutes": "15"}, http.StatusBadRequest},
 		{"no IPs", "", map[string]string{"type": "ssh-login", "from": "list"}, http.StatusBadRequest},
 		{"no honeypots", "", map[string]string{"type": "ssh-login", "honeypots": "some"}, http.StatusBadRequest},
 		{"not an IP", "", map[string]string{"type": "ssh-login", "from": "list", "fromIPs": "office"}, http.StatusBadRequest},
