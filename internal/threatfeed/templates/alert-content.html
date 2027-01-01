@@ -20,6 +20,8 @@
     <tr><td style="padding: 1.25px 0;">Honeypot: {{ .Data.honeypot }} on port {{ .Data.port }}</td></tr>
     {{- else if .IsConnection }}
     <tr><td style="padding: 1.25px 0;">Connected to: {{ .Data.honeypot }} on port {{ .Data.port }}</td></tr>
+    {{- else if .IsFailedLogins }}
+    <tr><td style="padding: 1.25px 0;">{{ .Activity }}</td></tr>
     {{- else }}
     <tr><td style="padding: 1.25px 0;">Interactions: {{ .Data.hits }} hits in {{ .Duration }}</td></tr>
     {{- end }}

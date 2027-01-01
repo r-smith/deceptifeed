@@ -3,6 +3,7 @@ package threatfeed
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"net/netip"
 	"time"
 
@@ -28,6 +29,7 @@ const (
 	alertSSHLogin
 	alertConnection
 	alertHTTPRequest
+	alertFailedLogins
 )
 
 // Alert represents a notable security event detected by the threatfeed.
@@ -52,9 +54,10 @@ func (a Alert) Title() string {
 }
 
 // These return what the alert is for. They're used by the templates.
-func (a Alert) IsSSHLogin() bool    { return a.Category == alertSSHLogin }
-func (a Alert) IsConnection() bool  { return a.Category == alertConnection }
-func (a Alert) IsHTTPRequest() bool { return a.Category == alertHTTPRequest }
+func (a Alert) IsSSHLogin() bool     { return a.Category == alertSSHLogin }
+func (a Alert) IsConnection() bool   { return a.Category == alertConnection }
+func (a Alert) IsHTTPRequest() bool  { return a.Category == alertHTTPRequest }
+func (a Alert) IsFailedLogins() bool { return a.Category == alertFailedLogins }
 
 // Duration returns how long the activity lasted, in minutes.
 func (a Alert) Duration() string {
@@ -80,6 +83,11 @@ func (a Alert) Activity() string {
 		return fmt.Sprintf("Requested %v", a.Data["path"])
 	case alertConnection:
 		return fmt.Sprintf("Connected to %v on port %v", a.Data["honeypot"], a.Data["port"])
+	case alertFailedLogins:
+		if fmt.Sprint(a.Data["attempts"]) == "1" {
+			return "Entered the wrong password"
+		}
+		return fmt.Sprintf("Entered the wrong password %v times in %s", a.Data["attempts"], a.Duration())
 	default:
 		return fmt.Sprintf("%v hits in %s", a.Data["hits"], a.Duration())
 	}
@@ -106,6 +114,15 @@ func newExcessiveHitsAlert(rule *config.AlertRule, ip netip.Addr, hits int, elap
 	})
 }
 
+// newFailedLoginsAlert returns an alert for an IP that reached the given number
+// of failed logins over the elapsed time.
+func newFailedLoginsAlert(rule *config.AlertRule, ip netip.Addr, attempts int, elapsed time.Duration) Alert {
+	return newAlert(rule, alertFailedLogins, ip, map[string]any{
+		"attempts": attempts,
+		"duration": elapsed.Round(time.Second).String(),
+	})
+}
+
 // session counts the hits from an IP for an alert rule.
 type session struct {
 	ruleID string
@@ -127,12 +144,14 @@ func (t *threat) session(ruleID string, now time.Time) *session {
 	return &t.sessions[len(t.sessions)-1]
 }
 
-// checkActivity counts a new hit and queues an alert for each rule where the IP
-// reached the limit. It must be called before lastSeen is updated.
-func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time, rules []config.AlertRule) {
+// checkActivity counts a new hit, or a failed login, and queues an alert for each
+// rule of that type where the IP reached the limit. It must be called before
+// lastSeen is updated.
+func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time, alertType config.AlertType) {
+	rules := *tdb.alertRules.Load()
 	for i := range rules {
 		rule := &rules[i]
-		if !rule.Enabled || rule.Type != config.AlertExcessiveHits {
+		if !rule.Enabled || rule.Type != alertType {
 			continue
 		}
 		period := time.Duration(rule.Minutes) * time.Minute
@@ -151,9 +170,35 @@ func (tdb *DB) checkActivity(t *threat, ip netip.Addr, now time.Time, rules []co
 		s.hits++
 		if s.hits >= rule.Hits && !s.alerted {
 			s.alerted = true
-			tdb.queueAlert(newExcessiveHitsAlert(rule, ip, s.hits, now.Sub(s.start)))
+			if alertType == config.AlertFailedLogins {
+				tdb.queueAlert(newFailedLoginsAlert(rule, ip, s.hits, now.Sub(s.start)))
+			} else {
+				tdb.queueAlert(newExcessiveHitsAlert(rule, ip, s.hits, now.Sub(s.start)))
+			}
 		}
 	}
+}
+
+// FailedLogin counts a wrong password entered in the web UI and checks if it
+// causes any alerts.
+func (tdb *DB) FailedLogin(ip netip.Addr) {
+	ip = ip.Unmap().WithZone("")
+	now := time.Now()
+	tdb.failedLoginsMu.Lock()
+	defer tdb.failedLoginsMu.Unlock()
+
+	// Remove the IPs that are too old to matter to any rule.
+	maps.DeleteFunc(tdb.failedLogins, func(_ netip.Addr, t *threat) bool {
+		return now.Sub(t.lastSeen) > config.MaxAlertMinutes*time.Minute
+	})
+
+	t, found := tdb.failedLogins[ip]
+	if !found {
+		t = &threat{}
+		tdb.failedLogins[ip] = t
+	}
+	tdb.checkActivity(t, ip, now, config.AlertFailedLogins)
+	t.lastSeen = now
 }
 
 // queueAlert adds an alert to the queue. It never blocks. If the queue is

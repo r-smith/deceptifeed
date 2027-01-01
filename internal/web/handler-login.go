@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -41,6 +42,9 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.checkPassword(r.PostFormValue("password")) {
 		console.Warning(console.Feed, "Wrong web interface password entered from %s", r.RemoteAddr)
+		if client, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+			s.db.FailedLogin(client.Addr())
+		}
 		s.showLogin(w, "The password is incorrect.")
 		return
 	}

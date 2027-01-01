@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/r-smith/deceptifeed/internal/config"
 )
 
 // TestReportMessage verifies the emails for the daily and weekly reports.
@@ -40,6 +42,24 @@ func TestReportMessage(t *testing.T) {
 					t.Errorf("the %s report doesn't have %q: %s", tt.interval, want, text)
 				}
 			}
+		}
+	}
+}
+
+// TestFailedLoginsMessage verifies the email for failed logins.
+func TestFailedLoginsMessage(t *testing.T) {
+	rule := &config.AlertRule{Name: "Failed web UI logins"}
+	alert := newFailedLoginsAlert(rule, netip.MustParseAddr("192.168.1.50"), 3, 2*time.Minute)
+	msg, err := newAlertMessage(alert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Deceptifeed alert: Failed web UI logins from 192.168.1.50"; msg.Subject != want {
+		t.Errorf("got subject %q, want %q", msg.Subject, want)
+	}
+	for _, text := range []string{msg.Text, msg.HTML} {
+		if !strings.Contains(text, "Entered the wrong password 3 times in 2 minutes") || strings.Contains(text, "hits") {
+			t.Errorf("the email is wrong: %s", text)
 		}
 	}
 }

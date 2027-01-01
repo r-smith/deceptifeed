@@ -16,6 +16,7 @@ const (
 	AlertConnection    AlertType = "connection"     // A connection to any honeypot, except UDP.
 	AlertSSHLogin      AlertType = "ssh-login"      // An attempt to log in to an SSH honeypot.
 	AlertHTTPRequest   AlertType = "http-request"   // A request to an HTTP or HTTPS honeypot.
+	AlertFailedLogins  AlertType = "failed-logins"  // Too many wrong web UI passwords from one IP.
 )
 
 // These are the highest values allowed.
@@ -47,18 +48,22 @@ type AlertRule struct {
 	// cause the same one again.
 	QuietMinutes int `xml:"quietMinutes,omitempty"`
 
-	// These are used by AlertExcessiveHits. An alert is created when an IP
-	// reaches this many hits within this many minutes.
+	// These are used by AlertExcessiveHits and AlertFailedLogins. An alert is
+	// created when an IP reaches this many hits within this many minutes.
 	Hits    int `xml:"hits,omitempty"`
 	Minutes int `xml:"minutes,omitempty"`
 
-	// These limit which IPs and honeypots can cause an alert. They aren't used by
-	// AlertExcessiveHits. If FromPrivate is false and there are no FromIPs, any
-	// IP can. If there are no Honeypots, which are port numbers, all of them can.
+	// These limit which IPs can cause an alert. If FromPrivate is false and there
+	// are no FromIPs, any IP can. They aren't used by AlertExcessiveHits or
+	// AlertFailedLogins.
 	FromPrivate     bool      `xml:"fromPrivateIPs,omitempty"`
 	FromIPs         []Network `xml:"fromIP,omitempty"`
 	IncludeExcluded bool      `xml:"includeExcludedIPs,omitempty"`
-	Honeypots       []uint16  `xml:"honeypot,omitempty"`
+
+	// Honeypots has the port numbers of the honeypots that can cause an alert. If
+	// it's empty, any honeypot can. It isn't used by AlertExcessiveHits or
+	// AlertFailedLogins.
+	Honeypots []uint16 `xml:"honeypot,omitempty"`
 
 	// These are used by AlertSSHLogin. An alert is created when a login matches
 	// both. In each value, "*" matches any text. Anything matches if there are no
@@ -147,7 +152,7 @@ func validateAlertRules(rules []AlertRule) error {
 		seenIDs[rule.ID] = true
 
 		switch rule.Type {
-		case AlertExcessiveHits:
+		case AlertExcessiveHits, AlertFailedLogins:
 			if rule.Hits < 1 || rule.Hits > MaxAlertHits {
 				errs = append(errs, fmt.Errorf("invalid <hits> for alert #%d: %d; use a number between 1 and %d", i+1, rule.Hits, MaxAlertHits))
 			}

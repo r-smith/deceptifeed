@@ -120,7 +120,7 @@ func TestLogin(t *testing.T) {
 
 func testLogin(t *testing.T) {
 	a := newAuth(filepath.Join(t.TempDir(), authFileName))
-	s := &webServer{auth: a}
+	s := &webServer{auth: a, db: threatfeed.NewDB(config.ThreatFeed{})}
 	s.cfg.Store(&config.Config{})
 	const password = "correct horse battery"
 

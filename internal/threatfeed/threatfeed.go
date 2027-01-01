@@ -85,6 +85,10 @@ type DB struct {
 	// saveMu ensures only one save runs at a time.
 	saveMu sync.Mutex
 
+	// failedLogins has the IPs that entered a wrong password in the web UI.
+	failedLogins   map[netip.Addr]*threat
+	failedLoginsMu sync.Mutex
+
 	// alertQueue holds new alerts waiting to be recorded by the reporter.
 	alertQueue chan Alert
 
@@ -103,9 +107,10 @@ const dateFormat = time.RFC3339Nano
 // threatfeed is enabled, the exclude list and any saved entries are loaded.
 func NewDB(settings config.ThreatFeed) *DB {
 	tdb := &DB{
-		entries:    make(map[netip.Addr]*threat),
-		alertQueue: make(chan Alert, alertQueueSize),
-		eventQueue: make(chan Event, eventQueueSize),
+		entries:      make(map[netip.Addr]*threat),
+		failedLogins: make(map[netip.Addr]*threat),
+		alertQueue:   make(chan Alert, alertQueueSize),
+		eventQueue:   make(chan Event, eventQueueSize),
 	}
 	tdb.settings.Store(&settings)
 	tdb.SetAlertRules(nil)
@@ -215,7 +220,7 @@ func (tdb *DB) Update(ip netip.Addr) bool {
 		t = &threat{added: now, lastSeen: now}
 		tdb.entries[ip] = t
 	}
-	tdb.checkActivity(t, ip, now, *tdb.alertRules.Load())
+	tdb.checkActivity(t, ip, now, config.AlertExcessiveHits)
 	t.lastSeen = now
 	if t.hits < maxHits {
 		t.hits++
