@@ -41,16 +41,21 @@ func (s *webServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 // form again with an error.
 func (s *webServer) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.checkPassword(r.PostFormValue("password")) {
-		console.Warning(console.Feed, "Wrong web interface password entered from %s", r.RemoteAddr)
-		if client, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
-			s.db.FailedLogin(client.Addr())
-		}
+		console.Warning(console.Feed, "Wrong web interface password entered from %s", clientIP(r))
+		s.db.FailedLogin(clientIP(r))
 		s.showLogin(w, "The password is incorrect.")
 		return
 	}
 
+	console.Info(console.Feed, "Web interface login from %s", clientIP(r))
 	s.startSession(w, r)
 	http.Redirect(w, r, nextPage(r), http.StatusSeeOther)
+}
+
+// clientIP returns the IP address of the browser that sent a request.
+func clientIP(r *http.Request) netip.Addr {
+	client, _ := netip.ParseAddrPort(r.RemoteAddr)
+	return client.Addr().Unmap().WithZone("")
 }
 
 // nextPage returns the page to open after logging in. It's the home page unless

@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -86,7 +85,7 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 	var newListener *listener
 	address := "/config"
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		feed := &cfg.ThreatFeed
 
 		const maxHours = 100_000
@@ -110,9 +109,8 @@ func (s *webServer) handleThreatFeedSubmit(w http.ResponseWriter, r *http.Reques
 			}
 		}
 		// Keep the browser that's being used from losing access.
-		client, err := netip.ParseAddrPort(r.RemoteAddr)
-		if err != nil || !(config.Access{AllowedIPs: feed.WebAllowedIPs}).Allows(client.Addr()) {
-			return formError(fmt.Sprintf("Web UI access: your IP address, %s, needs to be allowed.", client.Addr().Unmap()))
+		if !(config.Access{AllowedIPs: feed.WebAllowedIPs}).Allows(clientIP(r)) {
+			return formError(fmt.Sprintf("Web UI access: your IP address, %s, needs to be allowed.", clientIP(r)))
 		}
 		feed.Token = updateToken(p.Token, p.RequireToken)
 		cfg.LogPath = p.LogPath

@@ -41,7 +41,7 @@ func (s *webServer) handleAtomSubmit(w http.ResponseWriter, r *http.Request) {
 		Token:        strings.TrimSpace(r.PostFormValue("token")),
 	}
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		allowed, err := parseNetworks(p.AllowedIPs)
 		if err != nil {
 			return formError(fmt.Sprintf("Allowed IPs: %v.", err))

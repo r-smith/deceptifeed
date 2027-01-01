@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
+	"github.com/r-smith/deceptifeed/internal/console"
 	"github.com/r-smith/deceptifeed/internal/honeypot"
 	"github.com/r-smith/deceptifeed/internal/notify"
 	"github.com/r-smith/deceptifeed/internal/threatfeed"
@@ -111,6 +112,29 @@ func submitLogin(s *webServer, password string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	s.handleLoginSubmit(w, r)
 	return w
+}
+
+// TestLoginLog verifies that logins and wrong passwords are logged with only the
+// IP address.
+func TestLoginLog(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := newAuth(filepath.Join(t.TempDir(), authFileName))
+		s := &webServer{auth: a, db: threatfeed.NewDB(config.ThreatFeed{})}
+		s.cfg.Store(&config.Config{})
+		const password = "correct horse battery"
+		if err := a.setup(password); err != nil {
+			t.Fatal(err)
+		}
+
+		submitLogin(s, "wrong")
+		if got, want := console.History()[0].Message, "Wrong web interface password entered from 192.0.2.1"; got != want {
+			t.Errorf("got %q after a wrong password, want %q", got, want)
+		}
+		submitLogin(s, password)
+		if got, want := console.History()[0].Message, "Web interface login from 192.0.2.1"; got != want {
+			t.Errorf("got %q after logging in, want %q", got, want)
+		}
+	})
 }
 
 // TestLogin verifies only the correct password logs in.

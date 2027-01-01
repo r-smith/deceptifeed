@@ -286,7 +286,7 @@ func (s *webServer) handleNewAlertSubmit(w http.ResponseWriter, r *http.Request)
 // handleDeleteAlert deletes an alert and returns to the Config page.
 func (s *webServer) handleDeleteAlert(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		if _, err := findAlert(cfg, id); err != nil {
 			return err
 		}
@@ -336,7 +336,7 @@ func (s *webServer) saveAlert(w http.ResponseWriter, r *http.Request, find func(
 	p.Notify = newNotifyChoices(cfg.Notifications, r.PostForm["notify"])
 	p.Honeypots = newHoneypotChoices(cfg.Servers, ports)
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		rule, err := find(cfg)
 		if err != nil {
 			return err

@@ -151,7 +151,7 @@ func (s *webServer) handleNewHoneypotSubmit(w http.ResponseWriter, r *http.Reque
 func (s *webServer) handleDeleteHoneypot(w http.ResponseWriter, r *http.Request) {
 	var deleted config.Server
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		srv, err := findHoneypot(cfg, r.PathValue("port"))
 		if err != nil {
 			return err
@@ -179,7 +179,7 @@ func (s *webServer) handleDeleteHoneypot(w http.ResponseWriter, r *http.Request)
 func (s *webServer) saveHoneypot(w http.ResponseWriter, r *http.Request, find func(*config.Config) (*config.Server, error)) {
 	var submitted config.Server
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		srv, err := find(cfg)
 		if err != nil {
 			return err

@@ -100,7 +100,7 @@ func (s *webServer) handleReportSettingsSubmit(w http.ResponseWriter, r *http.Re
 	for _, n := range checked(p.Notify) {
 		ids = append(ids, n.ID)
 	}
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		reporting := &cfg.ThreatFeed.Reporting
 		if p.IsWeekly {
 			reporting.Weekly.Day = p.Day

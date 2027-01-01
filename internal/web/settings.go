@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -12,8 +13,9 @@ import (
 )
 
 // changeConfig changes the settings, saves them to the configuration file, and
-// applies them. Nothing changes if it returns an error.
-func (s *webServer) changeConfig(change func(*config.Config) error) error {
+// applies them. Nothing changes if it returns an error. The request is only used
+// to log who made the change.
+func (s *webServer) changeConfig(r *http.Request, change func(*config.Config) error) error {
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 
@@ -28,7 +30,7 @@ func (s *webServer) changeConfig(change func(*config.Config) error) error {
 	if err != nil {
 		return err
 	}
-	console.Info(console.Cfg, "Settings saved to '%s'", cfg.FilePath)
+	console.Info(console.Cfg, "Settings saved to '%s' by %s", cfg.FilePath, clientIP(r))
 	s.cfg.Store(ready)
 	s.notifier.Apply(ready.Notifications)
 	s.db.Apply(ready.ThreatFeed)

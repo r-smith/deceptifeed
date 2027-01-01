@@ -141,7 +141,7 @@ func (s *webServer) handleNewNotificationSubmit(w http.ResponseWriter, r *http.R
 // page.
 func (s *webServer) handleDeleteNotification(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		if _, err := findNotification(cfg, id); err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func (s *webServer) handleDeleteNotification(w http.ResponseWriter, r *http.Requ
 func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, find func(*config.Config) (*config.Notification, error)) {
 	p := readNotificationForm(r)
 
-	err := s.changeConfig(func(cfg *config.Config) error {
+	err := s.changeConfig(r, func(cfg *config.Config) error {
 		n, err := find(cfg)
 		if err != nil {
 			return err
