@@ -21,20 +21,19 @@
     <p class="lead">The threat feed is a list of IP addresses that have interacted with your honeypots. Point your
       firewall or other security tools at one of the addresses below, or <a href="/webfeed">view the feed</a> here.</p>
 
-    <div class="section-title"><h2>Feed addresses</h2></div>
-    <table class="compact feeds">
-      <thead>
-        <tr><th>Format<th>Address
-      </thead>
-      <tbody>
-        <tr><td>Plain text<td><a class="mono" href="/plain{{ .FeedQuery }}">{{ .URL }}/plain{{ .FeedQuery }}</a>
-        <tr><td>JSON<td><a class="mono" href="/json{{ .FeedQuery }}">{{ .URL }}/json{{ .FeedQuery }}</a>
-        <tr><td>CSV<td><a class="mono" href="/csv{{ .FeedQuery }}">{{ .URL }}/csv{{ .FeedQuery }}</a>
-        <tr><td>STIX<td><a class="mono" href="/stix{{ .FeedQuery }}">{{ .URL }}/stix{{ .FeedQuery }}</a>
-        <tr><td>TAXII<td><a class="mono" href="/taxii2/api/">{{ .URL }}/taxii2/api/</a>
-      </tbody>
-    </table>
-    <p class="lead">The feed can also be sorted and filtered. <a href="/docs">See the docs</a> for the options.</p>
+    <section class="box">
+      <h2>Feed addresses</h2>
+      <table class="compact feeds">
+        <tbody>
+          <tr><td>Plain text<td><a class="mono" href="/plain{{ .FeedQuery }}">{{ .URL }}/plain{{ .FeedQuery }}</a>
+          <tr><td>JSON<td><a class="mono" href="/json{{ .FeedQuery }}">{{ .URL }}/json{{ .FeedQuery }}</a>
+          <tr><td>CSV<td><a class="mono" href="/csv{{ .FeedQuery }}">{{ .URL }}/csv{{ .FeedQuery }}</a>
+          <tr><td>STIX<td><a class="mono" href="/stix{{ .FeedQuery }}">{{ .URL }}/stix{{ .FeedQuery }}</a>
+          <tr><td>TAXII<td><a class="mono" href="/taxii2/api/">{{ .URL }}/taxii2/api/</a>
+        </tbody>
+      </table>
+    </section>
+    <p class="lead">To sort or filter the feed, <a href="/docs">see the docs</a>.</p>
   </main>
 
   <script>

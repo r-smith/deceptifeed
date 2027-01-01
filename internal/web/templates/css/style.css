@@ -9,6 +9,8 @@
     --bg-inset: #0c0c12;
     --bg-hover: #12141f;
     --bg-header: #12141f;
+    --bg-box: #08080c;
+    --bg-box-heading: #151825;
 
     /* Lines */
     --line: #2f3346;
@@ -563,13 +565,48 @@ main th a:hover {
     text-decoration: none;
 }
 
-/* Feed addresses on the home page */
+/* Box around the feed addresses. The heading is optional. */
+.box {
+    background: var(--bg-box);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    margin-top: 1rem;
+    max-width: 100%;
+    overflow: hidden;
+    width: fit-content;
+}
+
+.lead+.box {
+    margin-top: 2.5rem;
+}
+
+.box+p {
+    margin-top: 1.5rem;
+}
+
+.box h2 {
+    background: var(--bg-box-heading);
+    border-bottom: 1px solid var(--line);
+    font-size: 1rem;
+    padding: 0.45rem 1.1rem;
+}
+
+/* Feed addresses on the home page and RSS page */
+.feeds {
+    padding: 0.5rem;
+}
+
 .feeds a {
     overflow-wrap: anywhere;
 }
 
 .feeds td:first-child {
+    color: var(--text-dim);
     white-space: nowrap;
+}
+
+.feeds tr:first-child td {
+    padding-top: 0.35rem;
 }
 
 /* Totals in a report */
@@ -698,10 +735,6 @@ footer p {
 /* ======= */
 /* Reports */
 /* ======= */
-.reports .url {
-    overflow-wrap: anywhere;
-}
-
 .reports .number {
     font-variant-numeric: tabular-nums;
 }
@@ -1502,6 +1535,10 @@ main.login {
         padding-left: 0.25rem;
     }
 
+    .box h2 {
+        padding-left: 0.75rem;
+    }
+
     .facts {
         grid-template-columns: 9rem 1fr;
     }
@@ -1550,8 +1587,12 @@ main.login {
         border-bottom: 0;
     }
 
-    .feeds th:first-child {
+    .feeds td:first-child {
         width: 1%;
+    }
+
+    .feeds td:last-child {
+        padding-right: 0;
     }
 
     /* Extend the background of these headers to the edges of the screen. */

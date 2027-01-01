@@ -11,18 +11,17 @@
       <div>
         {{- if .Enabled }}
         <p>Add any of these URLs to your RSS reader.{{ if .Token }} Each one includes the token.{{ end }}</p>
-        <table class="compact reports">
-          <thead>
-            <tr><th>Reports<th>URL
-          </thead>
-          <tbody>
-            {{- range .Feeds }}
-            <tr>
-              <td>{{ .Name }}</td>
-              <td class="url"><a class="mono" href="{{ .URL }}">{{ .URL }}</a></td>
-            {{- end }}
-          </tbody>
-        </table>
+        <div class="box">
+          <table class="compact feeds">
+            <tbody>
+              {{- range .Feeds }}
+              <tr>
+                <td>{{ .Name }}</td>
+                <td><a class="mono" href="{{ .URL }}">{{ .URL }}</a></td>
+              {{- end }}
+            </tbody>
+          </table>
+        </div>
         {{- else }}
         <p class="empty">RSS is turned off. You can turn it on in the <a href="/config/rss">RSS settings</a>.</p>
         {{- end }}
