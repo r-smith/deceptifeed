@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 // TestNotificationTypes verifies the settings that each type needs.
@@ -19,6 +21,8 @@ func TestNotificationTypes(t *testing.T) {
 		{"Microsoft 365", Notification{Type: NotificationMicrosoft365, TenantID: "a", ClientID: "b"}, true},
 		{"Microsoft 365 without a tenant ID", Notification{Type: NotificationMicrosoft365, ClientID: "b"}, false},
 		{"Microsoft 365 without a client ID", Notification{Type: NotificationMicrosoft365, TenantID: "a"}, false},
+		{"Microsoft 365 with an expiry date", Notification{Type: NotificationMicrosoft365, TenantID: "a", ClientID: "b", ClientSecretExpires: "2028-11-23"}, true},
+		{"Microsoft 365 with an invalid expiry date", Notification{Type: NotificationMicrosoft365, TenantID: "a", ClientID: "b", ClientSecretExpires: "2028-23-11"}, false},
 		{"unknown type", Notification{Type: "test", Security: MailTLS}, false},
 	}
 	for _, tt := range tests {
@@ -27,6 +31,31 @@ func TestNotificationTypes(t *testing.T) {
 			t.Errorf("%s: got error %v", tt.name, err)
 		}
 	}
+}
+
+// TestSecretExpiry verifies the description for each number of days left.
+func TestSecretExpiry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(15 * time.Hour)
+		tests := map[int]string{
+			400: "",
+			8:   "",
+			7:   "expires in 7 days",
+			2:   "expires in 2 days",
+			1:   "expires tomorrow",
+			0:   "expires today",
+			-1:  "has expired",
+		}
+		for days, want := range tests {
+			n := Notification{ClientSecretExpires: time.Now().AddDate(0, 0, days).Format(time.DateOnly)}
+			if got := n.SecretExpiry(); got != want {
+				t.Errorf("%d days: got %q, want %q", days, got, want)
+			}
+		}
+		if got := (Notification{}).SecretExpiry(); got != "" {
+			t.Errorf("got %q without a date", got)
+		}
+	})
 }
 
 // TestClientSecret verifies that the client secret is encrypted when saving, and

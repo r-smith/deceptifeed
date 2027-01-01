@@ -123,12 +123,12 @@ func TestChangeNotificationType(t *testing.T) {
 	get := func() config.Notification { return s.cfg.Load().Notifications[0] }
 
 	// The settings for a mail server are ignored, even if they're not valid.
-	microsoft := map[string]string{"type": "microsoft365", "tenantID": "tenant", "clientID": "client", "clientSecret": " test-key ", "port": "0"}
+	microsoft := map[string]string{"type": "microsoft365", "tenantID": "tenant", "clientID": "client", "clientSecret": " test-key ", "clientSecretExpires": "2028-11-23", "port": "0"}
 	if w := submitNotification(s, saved.ID, microsoft); w.Code != http.StatusSeeOther {
 		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
 	}
 	want := config.Notification{ID: saved.ID, Type: config.NotificationMicrosoft365, Name: saved.Name, Enabled: true, From: saved.From, To: saved.To,
-		TenantID: "tenant", ClientID: "client", ClientSecret: config.Secret{Value: "test-key"}}
+		TenantID: "tenant", ClientID: "client", ClientSecret: config.Secret{Value: "test-key"}, ClientSecretExpires: "2028-11-23"}
 	if got := get(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
@@ -227,6 +227,7 @@ func TestChangeNotificationErrors(t *testing.T) {
 		{"unknown type", saved.ID, map[string]string{"type": "test"}, "be saved: invalid"},
 		{"no tenant ID", saved.ID, map[string]string{"type": "microsoft365", "clientID": "a", "clientSecret": "b"}, "Enter the tenant ID"},
 		{"no client ID", saved.ID, map[string]string{"type": "microsoft365", "tenantID": "a", "clientSecret": "b"}, "Enter the client ID"},
+		{"invalid expiry date", saved.ID, map[string]string{"type": "microsoft365", "tenantID": "a", "clientID": "b", "clientSecret": "c", "clientSecretExpires": "11/23/2028"}, "The expiry date"},
 		{"no client secret", saved.ID, map[string]string{"type": "microsoft365", "tenantID": "a", "clientID": "b"}, "Enter the client secret"},
 		{"new server with the saved password", saved.ID, map[string]string{"server": "mail.example.com", "password": ""}, "The mail server was changed"},
 	}

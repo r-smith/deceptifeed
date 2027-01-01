@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/r-smith/deceptifeed/internal/config"
 	"github.com/r-smith/deceptifeed/internal/notify"
@@ -49,6 +50,8 @@ type notificationPage struct {
 	ClientSecret    string
 	HasClientSecret bool
 	NewClientSecret bool
+
+	ClientSecretExpires string
 }
 
 // notifyChoice is a notification in a form that something can be sent to.
@@ -124,6 +127,7 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		p.TenantID = n.TenantID
 		p.ClientID = n.ClientID
 		p.HasClientSecret = n.ClientSecret.IsSet()
+		p.ClientSecretExpires = n.ClientSecretExpires
 	}
 	if n.Password.Encrypted {
 		p.Error = "The saved password can't be read, so it needs to be entered again."
@@ -265,6 +269,8 @@ func readNotificationForm(r *http.Request) notificationPage {
 		ClientID:        text("clientID"),
 		ClientSecret:    text("clientSecret"),
 		NewClientSecret: r.PostFormValue("newClientSecret") != "",
+
+		ClientSecretExpires: text("clientSecretExpires"),
 	}
 }
 
@@ -365,10 +371,14 @@ func parseMicrosoft365(p *notificationPage, old *config.Notification, n *config.
 	if !secret.IsSet() {
 		return formError("Enter the client secret.")
 	}
+	if _, err := time.Parse(time.DateOnly, p.ClientSecretExpires); err != nil && p.ClientSecretExpires != "" {
+		return formError("The expiry date must be a date like 2028-11-23.")
+	}
 
 	n.TenantID = p.TenantID
 	n.ClientID = p.ClientID
 	n.ClientSecret = secret
+	n.ClientSecretExpires = p.ClientSecretExpires
 	return nil
 }
 

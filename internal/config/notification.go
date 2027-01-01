@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // NotificationType is a way to send notifications.
@@ -45,6 +46,45 @@ type Notification struct {
 	TenantID     string `xml:"tenantID,omitempty"`
 	ClientID     string `xml:"clientID,omitempty"`
 	ClientSecret Secret `xml:"clientSecret"`
+
+	// ClientSecretExpires is the date that the client secret expires, such as
+	// 2028-11-23. It's optional, and only used for reminders.
+	ClientSecretExpires string `xml:"clientSecretExpires,omitempty"`
+}
+
+// SecretReminderDays is how many days before a client secret expires to send a
+// reminder.
+const SecretReminderDays = 7
+
+// SecretDaysLeft returns how many days are left until the client secret expires.
+// It's negative if it already expired. It returns false if there's no date.
+func (n Notification) SecretDaysLeft() (int, bool) {
+	expires, err := time.Parse(time.DateOnly, n.ClientSecretExpires)
+	if err != nil {
+		return 0, false
+	}
+	// Use UTC for both dates, so every day has 24 hours.
+	year, month, day := time.Now().Date()
+	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	return int(expires.Sub(today).Hours() / 24), true
+}
+
+// SecretExpiry describes when the client secret expires, such as "expires in 7
+// days". It's blank if that's not soon, or if there's no date.
+func (n Notification) SecretExpiry() string {
+	days, ok := n.SecretDaysLeft()
+	switch {
+	case !ok || days > SecretReminderDays:
+		return ""
+	case days > 1:
+		return fmt.Sprintf("expires in %d days", days)
+	case days == 1:
+		return "expires tomorrow"
+	case days == 0:
+		return "expires today"
+	default:
+		return "has expired"
+	}
 }
 
 // secrets returns the settings that are encrypted in the configuration file.
@@ -89,6 +129,9 @@ func validateNotifications(notifications []Notification) error {
 		case NotificationMicrosoft365:
 			if n.TenantID == "" || n.ClientID == "" {
 				errs = append(errs, fmt.Errorf("notification #%d needs a <tenantID> and a <clientID>", i+1))
+			}
+			if _, err := time.Parse(time.DateOnly, n.ClientSecretExpires); err != nil && n.ClientSecretExpires != "" {
+				errs = append(errs, fmt.Errorf("invalid <clientSecretExpires> for notification #%d: '%s'; use a date like 2028-11-23", i+1, n.ClientSecretExpires))
 			}
 		default:
 			errs = append(errs, fmt.Errorf("invalid type for notification #%d: '%s'", i+1, n.Type))

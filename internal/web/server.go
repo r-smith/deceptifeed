@@ -58,6 +58,8 @@ func Start(c *config.Config, db *threatfeed.DB, monitor *logmonitor.Monitor, hon
 		return
 	}
 
+	go notifier.StartReminders()
+
 	// Handle WebSocket clients in the web UI (/live).
 	go broadcastLogsToClients(monitor.Channel)
 

@@ -954,6 +954,7 @@ button.delete:hover {
 }
 
 .settings input[type="number"],
+.settings input[type="date"],
 .settings input[type="time"] {
     max-width: 10rem;
 }

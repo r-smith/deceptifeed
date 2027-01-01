@@ -87,6 +87,10 @@
               {{- end }}
             </div>
             <p id="clientSecret-hint" class="form-hint">Use the secret's Value, not its Secret ID.</p>
+
+            <label for="clientSecretExpires">Secret expires <span class="dim">(optional)</span></label>
+            <input id="clientSecretExpires" name="clientSecretExpires" type="date" value="{{ .ClientSecretExpires }}" aria-describedby="clientSecretExpires-hint">
+            <p id="clientSecretExpires-hint" class="form-hint">A reminder is sent 7 days before.</p>
           </fieldset>
         </div>
       </section>
