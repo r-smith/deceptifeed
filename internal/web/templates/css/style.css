@@ -8,6 +8,7 @@
     --bg: #000;
     --bg-inset: #0c0c12;
     --bg-hover: #12141f;
+    --bg-header: #12141f;
 
     /* Lines */
     --line: #2f3346;
@@ -293,8 +294,7 @@ pre {
     white-space: pre-wrap;
 }
 
-td a:not(.mono),
-.facts .action {
+td a:not(.mono) {
     text-decoration: none;
 }
 
@@ -330,13 +330,14 @@ td a:not(.mono),
 /* Tables */
 /* ====== */
 table {
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     text-align: left;
     width: 100%;
 }
 
 th {
-    border-bottom: 1px solid var(--line-strong);
+    background: var(--bg-header);
     color: var(--text-dim);
     font-size: 0.9375rem;
     font-weight: 400;
@@ -372,7 +373,7 @@ main th a:hover {
     color: var(--text);
 }
 
-/* Tables with only a line under the header */
+/* Tables without lines between the rows */
 .compact td {
     border: 0;
     padding-bottom: 0.35rem;
@@ -386,6 +387,12 @@ main th a:hover {
 
 .compact td:first-child code {
     white-space: nowrap;
+}
+
+/* Link on the right side of a row */
+.compact .action {
+    float: right;
+    margin-left: 3rem;
 }
 
 .compact+p {
@@ -415,13 +422,15 @@ main th a:hover {
     content: '▼';
 }
 
-/* Tables of threats and logs */
-.data thead {
-    background: var(--bg);
+/* Headers of full-page tables. These stay at the top while scrolling. */
+.data th,
+.alerts th,
+.report-list .header {
     position: sticky;
     top: 0;
 }
 
+/* Tables of threats and logs */
 .data td {
     border: 0;
     font-family: var(--mono);
@@ -563,10 +572,10 @@ main th a:hover {
     white-space: nowrap;
 }
 
-/* Settings shown as a list */
+/* Totals in a report */
 .facts {
     align-items: baseline;
-    border-top: 1px solid var(--line-strong);
+    border-top: 1px solid var(--line);
     display: grid;
     grid-template-columns: 14rem 1fr;
     margin: 0;
@@ -582,11 +591,6 @@ main th a:hover {
 
 .facts dt {
     color: var(--text-dim);
-}
-
-.facts .action {
-    float: right;
-    margin-left: 3rem;
 }
 
 .port {
@@ -747,7 +751,8 @@ footer p {
 
 .report-list .header {
     align-items: end;
-    border-color: var(--line-strong);
+    background: var(--bg-header);
+    border: 0;
     color: var(--text-dim);
     font-size: 0.9375rem;
 }
@@ -1249,7 +1254,7 @@ main.login {
 }
 
 .empty {
-    border-top: 1px solid var(--line-strong);
+    border-top: 1px solid var(--line);
     color: var(--text-soft);
     max-width: none;
     padding-top: 1.25rem;
@@ -1547,6 +1552,14 @@ main.login {
 
     .feeds th:first-child {
         width: 1%;
+    }
+
+    /* Extend the background of these headers to the edges of the screen. */
+    .data th:first-child,
+    .alerts th:first-child,
+    .report-list .header {
+        box-shadow: 0 0 0 100vmax var(--bg-header);
+        clip-path: inset(0 -100vmax);
     }
 
     .data td {

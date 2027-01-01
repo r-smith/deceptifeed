@@ -41,13 +41,18 @@
     <section>
       <div class="section-title"><h2>Threat feed</h2></div>
       {{- with .C.ThreatFeed }}
-      <dl class="facts">
-        <dt>Port<dd class="port">{{ .Port }}
-        <dt>HTTPS<dd>{{ if .EnableTLS }}On{{ else }}Off{{ end }}
-        <dt>Inactive IPs<dd>{{ if .ExpiryHours }}Removed after {{ .ExpiryHours }} hours{{ else }}Kept forever{{ end }}
-        <dt>Private IPs<dd>{{ if .IsPrivateIncluded }}Included{{ else }}Not included{{ end }}
-        <dt>Exclude list<dd><a class="action" href="/config/exclude-list">Edit</a>{{ $.ExcludeCount }} {{ if eq $.ExcludeCount 1 }}entry{{ else }}entries{{ end }}
-      </dl>
+      <table class="compact">
+        <thead>
+          <tr><th>Setting<th>Value
+        </thead>
+        <tbody>
+          <tr><td class="dim">Port<td class="port">{{ .Port }}
+          <tr><td class="dim">HTTPS<td>{{ if .EnableTLS }}On{{ else }}Off{{ end }}
+          <tr><td class="dim">Inactive IPs<td>{{ if .ExpiryHours }}Removed after {{ .ExpiryHours }} hours{{ else }}Kept forever{{ end }}
+          <tr><td class="dim">Private IPs<td>{{ if .IsPrivateIncluded }}Included{{ else }}Not included{{ end }}
+          <tr><td class="dim">Exclude list<td><a class="action" href="/config/exclude-list">Edit</a>{{ $.ExcludeCount }} {{ if eq $.ExcludeCount 1 }}entry{{ else }}entries{{ end }}
+        </tbody>
+      </table>
       {{- end }}
       <a class="button section-end" href="/config/threatfeed">Edit settings</a>
     </section>
