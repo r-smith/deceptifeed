@@ -15,6 +15,7 @@ systemd_check_dir="/run/systemd/system"
 systemd_dir="/etc/systemd/system"
 service_short_name="deceptifeed"
 systemd_unit="${service_short_name}.service"
+security_cfg="${systemd_dir}/${systemd_unit}.d/10-security.conf"
 auto_confirm_prompts=false
 
 # =============================================================================
@@ -73,6 +74,41 @@ print_logo() {
 }
 
 # =============================================================================
+# add_security_settings:
+# Limits what the service can access. The settings are in their own file, which
+# systemd adds to the service. If the file already exists, it isn't changed.
+# =============================================================================
+add_security_settings() {
+    if [[ -f "${security_cfg}" ]]; then
+        return
+    fi
+
+    echo -e " ${msg_info}  ${gray}Adding security settings: ${cyan}${security_cfg}${clear}"
+    mkdir -p "$(dirname "${security_cfg}")"
+    cat > "${security_cfg}" << EOF
+# These settings limit what Deceptifeed can access. Upgrades don't change this
+# file.
+[Service]
+# Allow ports < 1024, but no other privileges.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+
+# Limit access to the rest of the system.
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectProc=invisible
+ProtectSystem=full
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+EOF
+    systemctl daemon-reload
+}
+
+# =============================================================================
 # upgrade_app:
 # Executes the upgrade process. This includes:
 #   1. Stop the service.
@@ -80,7 +116,8 @@ print_logo() {
 #   3. Add execute permissions to the binary.
 #   4. Run setcap on the binary to allow it to bind to ports < 1024 when
 #      running as a non-root user.
-#   5. Start the service.
+#   5. Add the security settings for the service, if needed.
+#   6. Start the service.
 # =============================================================================
 upgrade_app() {
     # Prompt for upgrade.
@@ -126,6 +163,9 @@ upgrade_app() {
     chmod 755 "${target_bin}"
     setcap cap_net_bind_service=+ep "${target_bin}"
 
+    # Limit what the service can access.
+    add_security_settings
+
     # Start the service.
     echo -e " ${msg_info}  ${gray}Starting the service.${clear}"
     systemctl start "${systemd_unit}"
@@ -149,8 +189,8 @@ upgrade_app() {
 #      directory and the binary.
 #   6. Run setcap on the binary to allow it to bind to ports < 1024 when
 #      running as a non-root user.
-#   7. Create a systemd service, start the service, and configure for automatic
-#      startup.
+#   7. Create a systemd service with security settings, start the service, and
+#      configure for automatic startup.
 # =============================================================================
 install_app() {
     # Locate the application's binary relative to the script's path.
@@ -247,6 +287,9 @@ ExecStart=${target_bin} -config ${target_cfg}
 WantedBy=multi-user.target
 EOF
 
+    # Limit what the service can access.
+    add_security_settings
+
     # Reload systemd, enable, and start the service.
     systemctl daemon-reload
     systemctl enable "${systemd_unit}" &>/dev/null
@@ -287,7 +330,8 @@ uninstall_app() {
         echo -e " ${msg_info}  ${gray}Disabling service: ${cyan}${systemd_unit}${clear}"
         systemctl disable "${systemd_unit}" &>/dev/null
         echo -e " ${msg_info}  ${gray}Deleting: ${cyan}${systemd_dir}/${systemd_unit}${clear}"
-        rm -f "${systemd_dir}/${systemd_unit}"
+        rm -f "${systemd_dir}/${systemd_unit}" "${security_cfg}"
+        rmdir "$(dirname "${security_cfg}")" 2>/dev/null
         echo -e " ${msg_info}  ${gray}Reloading the systemd configuration.${clear}"
         systemctl daemon-reload
     else
