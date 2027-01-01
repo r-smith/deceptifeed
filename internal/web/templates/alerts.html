@@ -17,10 +17,10 @@
           <tbody>
             {{- range . }}
             <tr>
-              <td>{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
+              <td class="dim">{{ .Timestamp.Format "Jan 2" }}<span class="hide-small">{{ .Timestamp.Format ", 2006" }}</span>, <span class="time">{{ .Timestamp.Format "3:04 PM" }}</span></td>
               <td>{{ .DisplayName }}</td>
               <td class="ip">{{ .IP }}</td>
-              <td class="hide-small">{{ if .Data.hits }}<span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}{{ else }}{{ .Activity }}{{ end }}</td>
+              <td class="hide-small dim">{{ if .Data.hits }}<span class="count">{{ .Data.hits }}</span> hits in {{ .Duration }}{{ else }}{{ .Activity }}{{ end }}</td>
             {{- end }}
           </tbody>
         </table>

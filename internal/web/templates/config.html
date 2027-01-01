@@ -119,20 +119,12 @@
       <p>Config file: {{ .C.FilePath }}</p>
     </footer>
   </main>
+  {{- template "clickable-script" }}
   <script>
     // Add thousands separators to the numbers.
     const numberFormat = new Intl.NumberFormat();
     document.querySelectorAll('.count').forEach((e) => {
       e.textContent = numberFormat.format(e.textContent);
-    });
-
-    // Open an item by clicking anywhere on its row, unless selecting text.
-    document.querySelectorAll('.clickable').forEach((table) => {
-      table.addEventListener('click', (event) => {
-        if (!event.target.closest('a') && getSelection().isCollapsed) {
-          event.target.closest('tr').querySelector('td a')?.click();
-        }
-      });
     });
 
     // While a honeypot is requesting a certificate, check if it's done.

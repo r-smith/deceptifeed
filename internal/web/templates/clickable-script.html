@@ -1,0 +1,12 @@
+{{ define "clickable-script" }}
+  <script>
+    // Open an item by clicking anywhere on its row, unless selecting text.
+    document.querySelectorAll('.clickable').forEach((table) => {
+      table.addEventListener('click', (event) => {
+        if (!event.target.closest('a') && getSelection().isCollapsed) {
+          event.target.closest('tr').querySelector('td a')?.click();
+        }
+      });
+    });
+  </script>
+{{- end }}

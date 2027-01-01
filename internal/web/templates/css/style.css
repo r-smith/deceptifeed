@@ -706,6 +706,40 @@ footer p {
     white-space: nowrap;
 }
 
+.reports td.time,
+.reports td.time a {
+    color: var(--text-soft);
+    text-decoration: none;
+}
+
+.reports .hits,
+.reports .count {
+    color: var(--yellow);
+}
+
+.reports .active {
+    color: var(--cyan);
+}
+
+.reports .new {
+    color: var(--green);
+}
+
+/* Shows that a row opens a report */
+.reports .arrow {
+    color: var(--text-faint);
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.reports tr:hover td.time a {
+    color: var(--text);
+}
+
+.reports tr:hover .arrow {
+    color: var(--accent-hover);
+}
+
 /* Leave room for an IPv4 address. Long IPv6 addresses wrap. */
 .reports .ip {
     color: var(--cyan);
