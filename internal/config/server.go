@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +25,7 @@ type Server struct {
 	SessionTimeout     int               `xml:"sessionTimeout"`
 	UseProxyProtocol   bool              `xml:"useProxyProtocol"`
 	SourceIPHeader     string            `xml:"sourceIpHeader,omitempty"`
+	ProxyIPs           []Network         `xml:"proxyIP,omitempty"`
 	CertPath           string            `xml:"certPath,omitempty"`
 	KeyPath            string            `xml:"keyPath,omitempty"`
 	Domain             string            `xml:"domain,omitempty"`
@@ -42,6 +45,21 @@ type Server struct {
 type Rules struct {
 	Include []Rule `xml:"include,omitempty"`
 	Exclude []Rule `xml:"exclude,omitempty"`
+}
+
+// IsProxy returns whether an IP is in the list of proxies.
+func (s *Server) IsProxy(ip netip.Addr) bool {
+	return slices.ContainsFunc(s.ProxyIPs, func(network Network) bool { return network.Contains(ip) })
+}
+
+// TrustsProxy returns whether an IP can send the client's IP, using either Proxy
+// Protocol or an HTTP header. If there's no list of proxies, any IP can send the
+// header, and any private IP can use Proxy Protocol.
+func (s *Server) TrustsProxy(ip netip.Addr) bool {
+	if len(s.ProxyIPs) > 0 {
+		return s.IsProxy(ip)
+	}
+	return !s.UseProxyProtocol || ip.IsPrivate() || ip.IsLoopback()
 }
 
 // DefaultCertPath returns the certificate file used when a path isn't set. It

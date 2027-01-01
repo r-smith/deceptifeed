@@ -53,7 +53,7 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	listener = connlimit.New(listener, console.SSH)
 
 	if srv.UseProxyProtocol {
-		listener = &proxyproto.Listener{Listener: listener}
+		listener = &proxyproto.Listener{Listener: listener, IsTrusted: srv.TrustsProxy}
 	}
 	console.Info(console.SSH, "Honeypot running on port %d", srv.Port)
 
@@ -88,7 +88,7 @@ func handleConnection(conn net.Conn, baseConfig *ssh.ServerConfig, srv *config.S
 
 	// Report and log the connection.
 	reported := false
-	if srv.ReportConnections {
+	if srv.ReportConnections && evt.CanReport(srv) {
 		reported = feed.Update(evt.SourceIP)
 	}
 	feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
@@ -118,7 +118,7 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 	// then reject the attempt.
 	conf.PasswordCallback = func(conn ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
 		reported := false
-		if srv.ReportInteractions {
+		if srv.ReportInteractions && evt.CanReport(srv) {
 			reported = feed.Update(evt.SourceIP)
 		}
 		feed.CheckAlerts(threatfeed.SSHLogin{
@@ -150,7 +150,7 @@ func configureCallbacks(base *ssh.ServerConfig, srv *config.Server, feed *threat
 	// because the login is rejected before the client proves key ownership.
 	conf.PublicKeyCallback = func(conn ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
 		reported := false
-		if srv.ReportInteractions {
+		if srv.ReportInteractions && evt.CanReport(srv) {
 			reported = feed.Update(evt.SourceIP)
 		}
 		feed.CheckAlerts(threatfeed.SSHLogin{

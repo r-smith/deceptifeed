@@ -29,10 +29,17 @@ var v2Signature = []byte{
 // Protocol header before the connection is closed.
 const readHeaderTimeout = 2 * time.Second
 
+// ErrNotTrusted is the error for a valid Proxy Protocol header from an IP that
+// isn't a trusted proxy.
+var ErrNotTrusted = errors.New("proxy protocol header from an IP that isn't a proxy")
+
 // Listener wraps a net.Listener to automatically parse Proxy Protocol headers
 // from incoming connections.
 type Listener struct {
 	net.Listener
+
+	// IsTrusted returns whether an IP can use Proxy Protocol.
+	IsTrusted func(netip.Addr) bool
 }
 
 // Ensure Listener satisfies the net.Listener interface.
@@ -48,8 +55,9 @@ func (l *Listener) Accept() (net.Conn, error) {
 	}
 
 	return &Conn{
-		Conn: rawConn,
-		r:    bufio.NewReaderSize(rawConn, 512),
+		Conn:      rawConn,
+		r:         bufio.NewReaderSize(rawConn, 512),
+		isTrusted: l.IsTrusted,
 	}, nil
 }
 
@@ -58,6 +66,7 @@ func (l *Listener) Accept() (net.Conn, error) {
 type Conn struct {
 	net.Conn
 	r           *bufio.Reader
+	isTrusted   func(netip.Addr) bool
 	parseOnce   sync.Once
 	extractedIP netip.Addr
 	proxyErr    error
@@ -139,13 +148,10 @@ func (c *Conn) readHeader() {
 		return
 	}
 
-	// Restrict Proxy Protocol usage to private IP addresses.
-	if addr, ok := c.Conn.RemoteAddr().(*net.TCPAddr); ok {
-		remoteIP := addr.AddrPort().Addr().Unmap()
-		if !remoteIP.IsPrivate() && !remoteIP.IsLoopback() {
-			c.proxyErr = errors.New("proxy connection must originate from a private IP address")
-			return
-		}
+	addr, ok := c.Conn.RemoteAddr().(*net.TCPAddr)
+	if !ok || !c.isTrusted(addr.AddrPort().Addr().Unmap()) {
+		c.proxyErr = ErrNotTrusted
+		return
 	}
 
 	c.extractedIP = clientIP

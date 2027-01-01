@@ -35,7 +35,7 @@ func connect(t *testing.T, data string) *Conn {
 		t.Fatal(err)
 	}
 
-	conn, err := (&Listener{Listener: l}).Accept()
+	conn, err := (&Listener{Listener: l, IsTrusted: netip.Addr.IsLoopback}).Accept()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,14 +143,15 @@ type addrConn struct {
 
 func (c addrConn) RemoteAddr() net.Addr { return net.TCPAddrFromAddrPort(c.remote) }
 
-// Headers are only trusted when the proxy has a private IP.
-func TestProxyMustBePrivate(t *testing.T) {
+// Headers are only used when they're from a trusted proxy.
+func TestTrustedProxy(t *testing.T) {
 	tests := []struct {
-		proxy string
-		want  string
+		proxy   string
+		want    string
+		wantErr error
 	}{
-		{"192.168.1.10:5000", "203.0.113.5"},
-		{"198.51.100.20:5000", "198.51.100.20"},
+		{"192.168.1.10:5000", "203.0.113.5", nil},
+		{"198.51.100.20:5000", "198.51.100.20", ErrNotTrusted},
 	}
 
 	for _, tt := range tests {
@@ -160,11 +161,14 @@ func TestProxyMustBePrivate(t *testing.T) {
 			go client.Write([]byte("PROXY TCP4 203.0.113.5 198.51.100.1 12345 80\r\n"))
 
 			raw := addrConn{Conn: server, remote: netip.MustParseAddrPort(tt.proxy)}
-			conn := &Conn{Conn: raw, r: bufio.NewReader(raw)}
+			conn := &Conn{Conn: raw, r: bufio.NewReader(raw), isTrusted: netip.Addr.IsPrivate}
 			defer conn.Close()
 
 			if got := remoteIP(conn); got != tt.want {
 				t.Errorf("client IP = %s, want %s", got, tt.want)
+			}
+			if _, err := conn.ProxyData(); err != tt.wantErr {
+				t.Errorf("error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}

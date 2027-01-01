@@ -246,6 +246,50 @@ func TestLogThreatfeed(t *testing.T) {
 	}
 }
 
+// TestProxyIPs verifies that the header is only used if it's from a proxy, and
+// that other IPs in the header aren't reported to the threatfeed.
+func TestProxyIPs(t *testing.T) {
+	const client = "203.0.113.5"
+	tests := []struct {
+		name    string
+		proxy   string
+		header  string
+		wantLog string
+		want    bool
+	}{
+		{"no proxy IPs", "", client, `"source_ip":"203.0.113.5","proxy_ip":"127.0.0.1","proxy_parsed":true`, true},
+		{"from a proxy", "127.0.0.0/8", client, `"source_ip":"203.0.113.5","proxy_ip":"127.0.0.1","proxy_parsed":true`, true},
+		{"not from a proxy", "192.0.2.1", client, `"source_ip":"127.0.0.1","proxy_ip":"127.0.0.1","proxy_parsed":false,"proxy_error":"header X-Real-Ip from an IP that isn't a proxy"`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, logs := newTestServer(t, config.HTTP)
+			srv.ReportConnections = true
+			srv.SourceIPHeader = "X-Real-Ip"
+			if tt.proxy != "" {
+				network, err := config.ParseNetwork(tt.proxy)
+				if err != nil {
+					t.Fatal(err)
+				}
+				srv.ProxyIPs = []config.Network{network}
+			}
+			feed := threatfeed.NewDB(config.ThreatFeed{Enabled: true})
+			honeypot, err := Start(srv, feed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer honeypot.Close()
+
+			conn := connect(t, srv, logs)
+			fmt.Fprintf(conn, "GET / HTTP/1.1\r\nHost: example.com\r\nX-Real-Ip: %s\r\n\r\n", tt.header)
+			waitForLog(t, logs, tt.wantLog)
+			if got := len(feed.Snapshot(threatfeed.Options{})) == 1; got != tt.want {
+				t.Errorf("client is in the threat feed = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestAllRequestsHandled verifies that requests with unusual paths and methods
 // are logged and reported like any other request.
 func TestAllRequestsHandled(t *testing.T) {

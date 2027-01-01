@@ -138,8 +138,8 @@ func (h *honeypot) Close() error {
 // background.
 func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (*honeypot, error) {
 	// noRequest has the open connections that haven't sent a request. It's only
-	// used if the client's IP comes from a header, since each request is checked
-	// for connection alerts instead of the connection.
+	// used if the client's IP comes from a header, since each request is treated
+	// as a connection.
 	var noRequest sync.Map
 	useHeader := srv.SourceIPHeader != ""
 
@@ -165,7 +165,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 			case http.StateClosed:
 				if _, ok := noRequest.LoadAndDelete(c); ok && !letsencrypt.IsChecking() {
 					evt := eventdata.FromConn(c)
-					feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
+					reportConnection(&evt, srv, feed)
 				}
 			}
 		},
@@ -190,7 +190,7 @@ func listen(srv *config.Server, response *responseConfig, feed *threatfeed.DB) (
 
 	// Wrap the listener if Proxy Protocol is enabled.
 	if srv.UseProxyProtocol {
-		l = &proxyproto.Listener{Listener: l}
+		l = &proxyproto.Listener{Listener: l, IsTrusted: srv.TrustsProxy}
 	}
 	console.Info(console.HTTP, "Honeypot running on port %d", srv.Port)
 
@@ -266,15 +266,19 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 		// If configured to use a proxy header, extract the client IP and
 		// record proxy information.
 		if srv.SourceIPHeader != "" {
-			// If the header is missing, invalid, contains multiple IPs, or if
-			// there are multiple headers with the same name, parsing will fail,
-			// and SourceIP will contain the IP that connected to the honeypot.
+			// If the header is missing, invalid, not from a trusted proxy,
+			// contains multiple IPs, or if there are multiple headers with the
+			// same name, parsing will fail, and SourceIP will contain the IP that
+			// connected to the honeypot.
 			evt.ProxyIP = evt.SourceIP
 			header := r.Header[srv.SourceIPHeader]
-			switch len(header) {
-			case 0:
+			switch {
+			case len(header) == 0:
 				evt.ProxyError = "missing header " + srv.SourceIPHeader
-			case 1:
+			case !srv.TrustsProxy(evt.ProxyIP):
+				evt.ProxyError = "header " + srv.SourceIPHeader + " from an IP that isn't a proxy"
+				evt.IsNotTrusted = true
+			case len(header) == 1:
 				// Accept a single IP address without a zone.
 				v := strings.TrimSpace(header[0])
 				if ip, err := netip.ParseAddr(v); err != nil || ip.Zone() != "" {
@@ -291,9 +295,9 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 				evt.ProxyError = "multiple instances of header " + srv.SourceIPHeader
 			}
 
-			// The connection was from the proxy, so check for connection alerts
-			// here instead, using the client's IP.
-			feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
+			// The connection was from the proxy, so report it here instead, using
+			// the client's IP.
+			reportConnection(&evt, srv, feed)
 		}
 
 		// Record the HTTP request information.
@@ -321,7 +325,7 @@ func handleRequest(srv *config.Server, response *responseConfig, feed *threatfee
 
 		// Report and log the interaction.
 		reported := false
-		if shouldUpdateThreatFeed(srv, r) {
+		if shouldUpdateThreatFeed(srv, r) && evt.CanReport(srv) {
 			reported = feed.Update(evt.SourceIP)
 		}
 		feed.CheckAlerts(threatfeed.HTTPRequest{
@@ -380,19 +384,22 @@ func handleConnection(c net.Conn, srv *config.Server, feed *threatfeed.DB) {
 	evt := eventdata.FromConn(c)
 
 	// Report and log the connection. While Let's Encrypt is validating a domain,
-	// only log it.
+	// only log it. If the client's IP comes from a header, it's reported later.
 	reported := false
-	isChecking := letsencrypt.IsChecking()
-	if srv.ReportConnections && !isChecking {
-		reported = feed.Update(evt.SourceIP)
-	}
-	if srv.SourceIPHeader == "" && !isChecking {
-		feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
+	if srv.SourceIPHeader == "" && !letsencrypt.IsChecking() {
+		reported = reportConnection(&evt, srv, feed)
 	}
 	if srv.LogConnections {
 		srv.Logger.LogAttrs(context.Background(), slog.LevelInfo, "connection", evt.LogAttrs(srv, reported)...)
 		console.Debug(console.HTTP, "%s connected to port %d", evt.SourceIP, evt.ServerPort)
 	}
+}
+
+// reportConnection checks a connection for alerts, and reports it to the
+// threatfeed if that's turned on. It returns whether the threatfeed was updated.
+func reportConnection(evt *eventdata.Connection, srv *config.Server, feed *threatfeed.DB) bool {
+	feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
+	return srv.ReportConnections && evt.CanReport(srv) && feed.Update(evt.SourceIP)
 }
 
 // serveErrorPage serves an error HTTP response code and optional html page.

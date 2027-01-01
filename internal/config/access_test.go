@@ -80,3 +80,32 @@ func TestLoadInvalidAllowedIP(t *testing.T) {
 		}
 	}
 }
+
+// TestTrustsProxy verifies which IPs can send the client's IP.
+func TestTrustsProxy(t *testing.T) {
+	network, err := ParseNetwork("198.51.100.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := []Network{network}
+
+	tests := []struct {
+		name string
+		srv  Server
+		ip   string
+		want bool
+	}{
+		{"header without a list", Server{SourceIPHeader: "X-Real-Ip"}, "203.0.113.5", true},
+		{"header from the list", Server{SourceIPHeader: "X-Real-Ip", ProxyIPs: list}, "198.51.100.20", true},
+		{"header not from the list", Server{SourceIPHeader: "X-Real-Ip", ProxyIPs: list}, "192.168.1.10", false},
+		{"Proxy Protocol from a private IP", Server{UseProxyProtocol: true}, "192.168.1.10", true},
+		{"Proxy Protocol from a public IP", Server{UseProxyProtocol: true}, "198.51.100.20", false},
+		{"Proxy Protocol from the list", Server{UseProxyProtocol: true, ProxyIPs: list}, "198.51.100.20", true},
+		{"Proxy Protocol not from the list", Server{UseProxyProtocol: true, ProxyIPs: list}, "192.168.1.10", false},
+	}
+	for _, tt := range tests {
+		if got := tt.srv.TrustsProxy(netip.MustParseAddr(tt.ip)); got != tt.want {
+			t.Errorf("%s: got %t, want %t", tt.name, got, tt.want)
+		}
+	}
+}

@@ -38,7 +38,7 @@ func Start(srv *config.Server, feed *threatfeed.DB) (io.Closer, error) {
 	listener = connlimit.New(listener, console.TCP)
 
 	if srv.UseProxyProtocol {
-		listener = &proxyproto.Listener{Listener: listener}
+		listener = &proxyproto.Listener{Listener: listener, IsTrusted: srv.TrustsProxy}
 	}
 	console.Info(console.TCP, "Honeypot running on port %d", srv.Port)
 
@@ -84,7 +84,7 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 
 	// Report and log the connection.
 	reported := false
-	if srv.ReportConnections {
+	if srv.ReportConnections && evt.CanReport(srv) {
 		reported = feed.Update(evt.SourceIP)
 	}
 	feed.CheckAlerts(threatfeed.Connection{IP: evt.SourceIP, Port: evt.ServerPort, Type: srv.Type})
@@ -166,7 +166,7 @@ func handleConnection(conn net.Conn, srv *config.Server, feed *threatfeed.DB) {
 
 	// Report and log the interaction.
 	reported = false
-	if srv.ReportInteractions {
+	if srv.ReportInteractions && evt.CanReport(srv) {
 		reported = feed.Update(evt.SourceIP)
 	}
 	if srv.LogInteractions {

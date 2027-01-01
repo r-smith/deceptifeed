@@ -2,6 +2,7 @@ package eventdata
 
 import (
 	"crypto/tls"
+	"errors"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -38,6 +39,20 @@ type Connection struct {
 	// ProxyError describes any error encountered while parsing a proxy header.
 	// It is only set when parsing fails.
 	ProxyError string
+
+	// IsNotTrusted indicates the client sent a proxy header, but isn't one of
+	// the proxies.
+	IsNotTrusted bool
+}
+
+// CanReport returns whether the source IP can be added to the threatfeed. If the
+// honeypot has a list of proxies, this keeps them off of the threatfeed, along
+// with any IPs that might be missing from the list.
+func (c *Connection) CanReport(srv *config.Server) bool {
+	if len(srv.ProxyIPs) == 0 || c.ProxyParsed {
+		return true
+	}
+	return !c.IsNotTrusted && !srv.IsProxy(c.SourceIP)
 }
 
 // FromConn returns the details of a client connection. If the connection uses
@@ -71,6 +86,7 @@ func FromConn(conn net.Conn) Connection {
 			c.ProxyParsed = true
 		} else if err != nil {
 			c.ProxyError = err.Error()
+			c.IsNotTrusted = errors.Is(err, proxyproto.ErrNotTrusted)
 		}
 	}
 
