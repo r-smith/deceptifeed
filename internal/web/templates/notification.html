@@ -20,6 +20,78 @@
       </section>
 
       <section>
+        <h3>Connection</h3>
+        <div>
+          <label for="type">Send with</label>
+          <select id="type" name="type">
+            <option value="email" {{- if eq .Type "email" }} selected{{ end }}>SMTP server</option>
+            <option value="microsoft365" {{- if eq .Type "microsoft365" }} selected{{ end }}>Microsoft 365</option>
+          </select>
+
+          {{- /* Fields that are disabled aren't submitted or checked by the browser. */}}
+          <fieldset data-type="email" {{- if ne .Type "email" }} hidden disabled{{ end }}>
+            <label for="server">Server</label>
+            <input id="server" name="server" type="text" value="{{ .Server }}" placeholder="smtp.example.com" spellcheck="false" required>
+
+            <label for="security">Security</label>
+            <select id="security" name="security">
+              <option value="starttls" {{- if eq .Security "starttls" }} selected{{ end }}>STARTTLS</option>
+              <option value="tls" {{- if eq .Security "tls" }} selected{{ end }}>TLS</option>
+              <option value="none" {{- if eq .Security "none" }} selected{{ end }}>None</option>
+            </select>
+
+            <label for="port">Port</label>
+            <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required>
+
+            <label for="username">Username <span class="dim">(optional)</span></label>
+            <input id="username" name="username" type="text" value="{{ .Username }}" spellcheck="false">
+
+            <div {{- if .HasPassword }} class="saved-password"{{ end }}>
+              <label for="password">Password {{- if not .HasPassword }} <span class="dim">(optional)</span>{{ end }}</label>
+              {{- if .HasPassword }}
+              <p class="created">Saved</p>
+              {{- end }}
+              <input id="password" name="password" type="password" value="{{ .Password }}" autocomplete="new-password">
+              {{- if .HasPassword }}
+              <label class="check"><input name="newPassword" type="checkbox" {{- if .NewPassword }} checked{{ end }}> Enter a new password</label>
+              {{- end }}
+            </div>
+            <p id="unencrypted" class="form-hint form-warning" role="status" hidden>The username and password will be sent unencrypted.</p>
+          </fieldset>
+
+          <fieldset data-type="microsoft365" {{- if ne .Type "microsoft365" }} hidden disabled{{ end }}>
+            <div class="form-hint">
+              Your app registration needs permission to send email, in one of two ways:
+              <ul>
+                <li><strong>Any mailbox:</strong> the Mail.Send application permission in Microsoft Graph, with admin consent.
+                <li><strong>Only one mailbox:</strong> an Exchange Online RBAC for Applications role assignment.
+              </ul>
+            </div>
+
+            <label for="tenantID">Tenant ID</label>
+            <input id="tenantID" name="tenantID" type="text" value="{{ .TenantID }}" spellcheck="false" required aria-describedby="tenantID-hint">
+            <p id="tenantID-hint" class="form-hint">Shown as Directory (tenant) ID in your app registration.</p>
+
+            <label for="clientID">Client ID</label>
+            <input id="clientID" name="clientID" type="text" value="{{ .ClientID }}" spellcheck="false" required aria-describedby="clientID-hint">
+            <p id="clientID-hint" class="form-hint">Shown as Application (client) ID in your app registration.</p>
+
+            <div {{- if .HasClientSecret }} class="saved-password"{{ end }}>
+              <label for="clientSecret">Client secret</label>
+              {{- if .HasClientSecret }}
+              <p class="created">Saved</p>
+              {{- end }}
+              <input id="clientSecret" name="clientSecret" type="password" value="{{ .ClientSecret }}" autocomplete="new-password" aria-describedby="clientSecret-hint" {{- if not .HasClientSecret }} required{{ end }}>
+              {{- if .HasClientSecret }}
+              <label class="check"><input name="newClientSecret" type="checkbox" {{- if .NewClientSecret }} checked{{ end }}> Enter a new client secret</label>
+              {{- end }}
+            </div>
+            <p id="clientSecret-hint" class="form-hint">Use the secret's Value, not its Secret ID.</p>
+          </fieldset>
+        </div>
+      </section>
+
+      <section>
         <h3>Addresses</h3>
         <div>
           <label for="to">Send to</label>
@@ -27,40 +99,8 @@
           <p id="to-hint" class="form-hint">One address per line.</p>
 
           <label for="from">From</label>
-          <input id="from" name="from" type="text" value="{{ .From }}" required>
-        </div>
-      </section>
-
-      <section>
-        <h3>Mail server</h3>
-        <div>
-          <label for="server">Server</label>
-          <input id="server" name="server" type="text" value="{{ .Server }}" placeholder="smtp.example.com" spellcheck="false" required>
-
-          <label for="security">Security</label>
-          <select id="security" name="security">
-            <option value="starttls" {{- if eq .Security "starttls" }} selected{{ end }}>STARTTLS</option>
-            <option value="tls" {{- if eq .Security "tls" }} selected{{ end }}>TLS</option>
-            <option value="none" {{- if eq .Security "none" }} selected{{ end }}>None</option>
-          </select>
-
-          <label for="port">Port</label>
-          <input id="port" name="port" type="number" min="1" max="65535" value="{{ .Port }}" required>
-
-          <label for="username">Username <span class="dim">(optional)</span></label>
-          <input id="username" name="username" type="text" value="{{ .Username }}" spellcheck="false">
-
-          <div {{- if .HasPassword }} class="saved-password"{{ end }}>
-            <label for="password">Password {{- if not .HasPassword }} <span class="dim">(optional)</span>{{ end }}</label>
-            {{- if .HasPassword }}
-            <p class="created">Saved</p>
-            {{- end }}
-            <input id="password" name="password" type="password" value="{{ .Password }}" autocomplete="new-password">
-            {{- if .HasPassword }}
-            <label class="check"><input name="newPassword" type="checkbox" {{- if .NewPassword }} checked{{ end }}> Enter a new password</label>
-            {{- end }}
-          </div>
-          <p id="unencrypted" class="form-hint form-warning" role="status" hidden>The username and password will be sent unencrypted.</p>
+          <input id="from" name="from" type="text" value="{{ .From }}" required aria-describedby="from-hint">
+          <p id="from-hint" class="form-hint" data-type="microsoft365" {{- if ne .Type "microsoft365" }} hidden{{ end }}>Must be a mailbox in your tenant.</p>
         </div>
       </section>
 
@@ -83,6 +123,16 @@
     </form>
   </main>
   <script>
+    // Only show the fields that go with the selected type.
+    const type = document.getElementById('type');
+    function updateFields() {
+      document.querySelectorAll('[data-type]').forEach((e) => {
+        e.hidden = e.disabled = e.dataset.type !== type.value;
+      });
+    }
+    type.addEventListener('change', updateFields);
+    window.addEventListener('pageshow', updateFields);
+
     // Change the port to match the security, unless it's a custom port.
     const ports = { starttls: '587', tls: '465', none: '25' };
     const port = document.getElementById('port');

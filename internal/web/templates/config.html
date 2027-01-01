@@ -92,8 +92,8 @@
           {{- range .C.Notifications }}
           <tr>
             <td><a href="/config/notification/{{ .ID }}">{{ .Name }}</a>
-            <td>Email
-            <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if index $.NotifyFailed .ID }}<span class="state failed">Last attempt failed: {{ index $.NotifyFailed .ID }}</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
+            <td>Email{{ if eq .Type "microsoft365" }} (Microsoft 365){{ end }}
+            <td>{{ if .Password.Encrypted }}<span class="state failed">Password needed</span>{{ else if .ClientSecret.Encrypted }}<span class="state failed">Client secret needed</span>{{ else if index $.NotifyFailed .ID }}<span class="state failed">Last attempt failed: {{ index $.NotifyFailed .ID }}</span>{{ else if .Enabled }}<span class="state on">On</span>{{ else }}<span class="state off">Off</span>{{ end }}
             <td class="hide-small {{- if not .Enabled }} dim{{ end }}">{{ range $i, $to := .To }}{{ if $i }}, {{ end }}{{ $to }}{{ end }}
           {{- end }}
           {{- with .C.ThreatFeed.Reporting }}

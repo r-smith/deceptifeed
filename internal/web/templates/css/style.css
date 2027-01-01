@@ -934,6 +934,13 @@ button.delete:hover {
     display: none;
 }
 
+.settings fieldset {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
 .settings>label:first-child,
 .settings section>div>:first-child,
 .settings .log-file>:first-child,
@@ -1016,7 +1023,8 @@ button.delete:hover {
 }
 
 .saved-password:has(:checked) p,
-.saved-password:not(:has(:checked)) #password {
+.saved-password:not(:has(:checked)) input[type="password"],
+.saved-password:not(:has(:checked))+#clientSecret-hint {
     display: none;
 }
 

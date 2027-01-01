@@ -25,10 +25,13 @@ type notificationPage struct {
 	ID    string
 	IsNew bool
 
-	Enabled  bool
-	Name     string
-	From     string
-	To       string
+	Enabled bool
+	Name    string
+	Type    string
+	From    string
+	To      string
+
+	// These are used by a mail server.
 	Server   string
 	Port     string
 	Security string
@@ -39,6 +42,13 @@ type notificationPage struct {
 	Password    string
 	HasPassword bool
 	NewPassword bool
+
+	// These are used by Microsoft 365. The client secret works like the password.
+	TenantID        string
+	ClientID        string
+	ClientSecret    string
+	HasClientSecret bool
+	NewClientSecret bool
 }
 
 // notifyChoice is a notification in a form that something can be sent to.
@@ -80,6 +90,16 @@ func findNotification(cfg *config.Config, id string) (*config.Notification, erro
 	return &cfg.Notifications[i], nil
 }
 
+// newNotificationPage returns the data for a new notification's page.
+func newNotificationPage() notificationPage {
+	return notificationPage{
+		Enabled:  true,
+		Type:     string(config.NotificationEmail),
+		Port:     "587",
+		Security: config.MailStartTLS,
+	}
+}
+
 // handleNotification serves the page for changing a notification.
 func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 	n, err := findNotification(s.cfg.Load(), r.PathValue("id"))
@@ -87,19 +107,28 @@ func (s *webServer) handleNotification(w http.ResponseWriter, r *http.Request) {
 		handleNotFound(w, r)
 		return
 	}
-	p := notificationPage{
-		Enabled:     n.Enabled,
-		Name:        n.Name,
-		From:        n.From,
-		To:          strings.Join(n.To, "\n"),
-		Server:      n.Server,
-		Port:        strconv.Itoa(int(n.Port)),
-		Security:    n.Security,
-		Username:    n.Username,
-		HasPassword: n.Password.IsSet(),
+	p := newNotificationPage()
+	p.Enabled = n.Enabled
+	p.Name = n.Name
+	p.Type = string(n.Type)
+	p.From = n.From
+	p.To = strings.Join(n.To, "\n")
+	switch n.Type {
+	case config.NotificationEmail:
+		p.Server = n.Server
+		p.Port = strconv.Itoa(int(n.Port))
+		p.Security = n.Security
+		p.Username = n.Username
+		p.HasPassword = n.Password.IsSet()
+	case config.NotificationMicrosoft365:
+		p.TenantID = n.TenantID
+		p.ClientID = n.ClientID
+		p.HasClientSecret = n.ClientSecret.IsSet()
 	}
 	if n.Password.Encrypted {
 		p.Error = "The saved password can't be read, so it needs to be entered again."
+	} else if n.ClientSecret.Encrypted {
+		p.Error = "The saved client secret can't be read, so it needs to be entered again."
 	}
 	showNotification(w, r, p, nil)
 }
@@ -118,7 +147,7 @@ func (s *webServer) handleNewNotification(w http.ResponseWriter, r *http.Request
 		handleNotFound(w, r)
 		return
 	}
-	showNotification(w, r, notificationPage{Enabled: true, Port: "587", Security: config.MailStartTLS}, nil)
+	showNotification(w, r, newNotificationPage(), nil)
 }
 
 // handleNewNotificationSubmit handles the submitted form for adding a
@@ -129,10 +158,7 @@ func (s *webServer) handleNewNotificationSubmit(w http.ResponseWriter, r *http.R
 		return
 	}
 	s.saveNotification(w, r, func(cfg *config.Config) (*config.Notification, error) {
-		cfg.Notifications = append(cfg.Notifications, config.Notification{
-			ID:   newID(),
-			Type: config.NotificationEmail,
-		})
+		cfg.Notifications = append(cfg.Notifications, config.Notification{ID: newID()})
 		return &cfg.Notifications[len(cfg.Notifications)-1], nil
 	})
 }
@@ -170,6 +196,7 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 			return err
 		}
 		p.HasPassword = n.Password.IsSet()
+		p.HasClientSecret = n.ClientSecret.IsSet()
 		for _, other := range cfg.Notifications {
 			if other.ID != n.ID && strings.EqualFold(other.Name, p.Name) {
 				return formError(fmt.Sprintf("Another notification is already named %q.", other.Name))
@@ -191,7 +218,7 @@ func (s *webServer) saveNotification(w http.ResponseWriter, r *http.Request, fin
 // handleTestNotification sends a test email using the submitted form, without
 // saving it. The response is a message to show on the page.
 func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Request) {
-	n := config.Notification{Type: config.NotificationEmail}
+	var n config.Notification
 	if id := r.URL.Query().Get("id"); id != "" {
 		saved, err := findNotification(s.cfg.Load(), id)
 		if err != nil {
@@ -203,6 +230,7 @@ func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Reques
 
 	p := readNotificationForm(r)
 	p.HasPassword = n.Password.IsSet()
+	p.HasClientSecret = n.ClientSecret.IsSet()
 	if err := parseNotification(&p, &n); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -222,20 +250,26 @@ func (s *webServer) handleTestNotification(w http.ResponseWriter, r *http.Reques
 func readNotificationForm(r *http.Request) notificationPage {
 	text := func(name string) string { return strings.TrimSpace(r.PostFormValue(name)) }
 	return notificationPage{
-		Enabled:     r.PostFormValue("enabled") != "",
-		Name:        text("name"),
-		From:        text("from"),
-		To:          text("to"),
-		Server:      text("server"),
-		Port:        text("port"),
-		Security:    text("security"),
-		Username:    text("username"),
-		Password:    r.PostFormValue("password"),
-		NewPassword: r.PostFormValue("newPassword") != "",
+		Enabled:         r.PostFormValue("enabled") != "",
+		Name:            text("name"),
+		Type:            text("type"),
+		From:            text("from"),
+		To:              text("to"),
+		Server:          text("server"),
+		Port:            text("port"),
+		Security:        text("security"),
+		Username:        text("username"),
+		Password:        r.PostFormValue("password"),
+		NewPassword:     r.PostFormValue("newPassword") != "",
+		TenantID:        text("tenantID"),
+		ClientID:        text("clientID"),
+		ClientSecret:    text("clientSecret"),
+		NewClientSecret: r.PostFormValue("newClientSecret") != "",
 	}
 }
 
-// parseNotification updates a notification with the submitted form.
+// parseNotification updates a notification with the submitted form. Only the
+// settings for the notification's type are kept.
 func parseNotification(p *notificationPage, n *config.Notification) error {
 	if p.Name == "" {
 		return formError("Enter a name.")
@@ -258,6 +292,31 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 		return formError("Enter at least one address to send to.")
 	}
 
+	updated := config.Notification{
+		ID:      n.ID,
+		Type:    config.NotificationType(p.Type),
+		Name:    p.Name,
+		Enabled: p.Enabled,
+		From:    p.From,
+		To:      to,
+	}
+	var err error
+	switch updated.Type {
+	case config.NotificationEmail:
+		err = parseMailServer(p, n, &updated)
+	case config.NotificationMicrosoft365:
+		err = parseMicrosoft365(p, n, &updated)
+	}
+	if err != nil {
+		return err
+	}
+	*n = updated
+	return nil
+}
+
+// parseMailServer updates the settings for a mail server. The old settings are
+// used for the saved password.
+func parseMailServer(p *notificationPage, old *config.Notification, n *config.Notification) error {
 	if !isServerName(p.Server) {
 		return formError("The server must be a name or an IP address, without a port.")
 	}
@@ -270,10 +329,10 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 	// the server it was entered for.
 	password := config.Secret{Value: p.Password}
 	if p.HasPassword && !p.NewPassword {
-		password = n.Password
+		password = old.Password
 		if p.Username == "" {
 			password = config.Secret{}
-		} else if !strings.EqualFold(p.Server, n.Server) {
+		} else if !strings.EqualFold(p.Server, old.Server) {
 			p.NewPassword = true
 			return formError("The mail server was changed, so the password needs to be entered again.")
 		}
@@ -282,15 +341,34 @@ func parseNotification(p *notificationPage, n *config.Notification) error {
 		return formError("Enter a username.")
 	}
 
-	n.Enabled = p.Enabled
-	n.Name = p.Name
-	n.From = p.From
-	n.To = to
 	n.Server = p.Server
 	n.Port = uint16(port)
 	n.Security = p.Security
 	n.Username = p.Username
 	n.Password = password
+	return nil
+}
+
+// parseMicrosoft365 updates the settings for Microsoft 365. The old settings are
+// used for the saved client secret.
+func parseMicrosoft365(p *notificationPage, old *config.Notification, n *config.Notification) error {
+	if p.TenantID == "" {
+		return formError("Enter the tenant ID.")
+	}
+	if p.ClientID == "" {
+		return formError("Enter the client ID.")
+	}
+	secret := config.Secret{Value: p.ClientSecret}
+	if p.HasClientSecret && !p.NewClientSecret {
+		secret = old.ClientSecret
+	}
+	if !secret.IsSet() {
+		return formError("Enter the client secret.")
+	}
+
+	n.TenantID = p.TenantID
+	n.ClientID = p.ClientID
+	n.ClientSecret = secret
 	return nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -18,13 +19,14 @@ func submitNotification(s *webServer, id string, changes map[string]string) *htt
 	fields := map[string]string{
 		"enabled":  "on",
 		"name":     "IT team",
+		"type":     "email",
 		"to":       "it@example.com\r\n\r\nhelpdesk@example.com\r\n",
 		"from":     "Deceptifeed <deceptifeed@example.com>",
 		"server":   "smtp.example.com",
 		"port":     "587",
 		"security": "starttls",
 		"username": "user",
-		"password": "secret",
+		"password": "test-password",
 	}
 	maps.Copy(fields, changes)
 	form := url.Values{}
@@ -58,7 +60,7 @@ func addNotification(t *testing.T, s *webServer) config.Notification {
 func TestChangeNotification(t *testing.T) {
 	s := newConfigServer(t)
 	added := addNotification(t, s)
-	if added.ID == "" || !added.Enabled || added.Port != 587 || added.Password.Value != "secret" ||
+	if added.ID == "" || !added.Enabled || added.Port != 587 || added.Password.Value != "test-password" ||
 		!slices.Equal(added.To, []string{"it@example.com", "helpdesk@example.com"}) {
 		t.Errorf("wrong settings after adding: %+v", added)
 	}
@@ -68,20 +70,20 @@ func TestChangeNotification(t *testing.T) {
 	r.SetPathValue("id", added.ID)
 	w := httptest.NewRecorder()
 	s.handleNotification(w, r)
-	if body := w.Body.String(); !strings.Contains(body, "</html>") || strings.Contains(body, "secret") {
+	if body := w.Body.String(); !strings.Contains(body, "</html>") || strings.Contains(body, "test-password") {
 		t.Errorf("the page is incomplete or shows the password: %s", body)
 	}
 
 	// The ID and the saved password are kept.
 	submitNotification(s, added.ID, map[string]string{"name": "Help desk", "enabled": "", "username": "user2", "password": ""})
 	changed := s.cfg.Load().Notifications[0]
-	if changed.ID != added.ID || changed.Name != "Help desk" || changed.Enabled || changed.Username != "user2" || changed.Password.Value != "secret" {
+	if changed.ID != added.ID || changed.Name != "Help desk" || changed.Enabled || changed.Username != "user2" || changed.Password.Value != "test-password" {
 		t.Errorf("wrong settings after changing: %+v", changed)
 	}
 
 	// The password is replaced, including for a new server.
-	submitNotification(s, added.ID, map[string]string{"server": "192.0.2.25", "security": "none", "password": "secret2", "newPassword": "on"})
-	if n := s.cfg.Load().Notifications[0]; n.Server != "192.0.2.25" || n.Password.Value != "secret2" {
+	submitNotification(s, added.ID, map[string]string{"server": "192.0.2.25", "security": "none", "password": "new-password", "newPassword": "on"})
+	if n := s.cfg.Load().Notifications[0]; n.Server != "192.0.2.25" || n.Password.Value != "new-password" {
 		t.Errorf("got server %q and password %q, want the new ones", n.Server, n.Password.Value)
 	}
 
@@ -113,6 +115,54 @@ func TestChangeNotification(t *testing.T) {
 	}
 }
 
+// TestChangeNotificationType verifies the settings for Microsoft 365, and that
+// switching keeps the ID and only the settings for the selected type.
+func TestChangeNotificationType(t *testing.T) {
+	s := newConfigServer(t)
+	saved := addNotification(t, s)
+	get := func() config.Notification { return s.cfg.Load().Notifications[0] }
+
+	// The settings for a mail server are ignored, even if they're not valid.
+	microsoft := map[string]string{"type": "microsoft365", "tenantID": "tenant", "clientID": "client", "clientSecret": " test-key ", "port": "0"}
+	if w := submitNotification(s, saved.ID, microsoft); w.Code != http.StatusSeeOther {
+		t.Fatalf("got status %d, want %d: %s", w.Code, http.StatusSeeOther, w.Body)
+	}
+	want := config.Notification{ID: saved.ID, Type: config.NotificationMicrosoft365, Name: saved.Name, Enabled: true, From: saved.From, To: saved.To,
+		TenantID: "tenant", ClientID: "client", ClientSecret: config.Secret{Value: "test-key"}}
+	if got := get(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+
+	// The saved client secret isn't shown.
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.SetPathValue("id", saved.ID)
+	page, configPage := httptest.NewRecorder(), httptest.NewRecorder()
+	s.handleNotification(page, r)
+	s.handleConfig(configPage, r)
+	if body := page.Body.String(); !strings.Contains(body, "</html>") || !strings.Contains(body, `"microsoft365" selected`) || strings.Contains(body, "test-key") {
+		t.Errorf("the page is incomplete or shows the client secret: %s", body)
+	}
+	if !strings.Contains(configPage.Body.String(), "Email (Microsoft 365)") {
+		t.Error("the Config page doesn't show the type")
+	}
+
+	// It's kept unless there's a new one.
+	submitNotification(s, saved.ID, map[string]string{"type": "microsoft365", "tenantID": "tenant2", "clientID": "client", "clientSecret": "other"})
+	if got := get(); got.TenantID != "tenant2" || got.ClientSecret.Value != "test-key" {
+		t.Errorf("got %+v, want a new tenant ID with the same client secret", got)
+	}
+	submitNotification(s, saved.ID, map[string]string{"type": "microsoft365", "tenantID": "tenant", "clientID": "client", "clientSecret": "other", "newClientSecret": "on"})
+	if got := get(); got.ClientSecret.Value != "other" {
+		t.Errorf("got client secret %q, want the new one", got.ClientSecret.Value)
+	}
+
+	// Switch back.
+	submitNotification(s, saved.ID, nil)
+	if got := get(); !reflect.DeepEqual(got, saved) {
+		t.Errorf("got %+v after switching back, want %+v", got, saved)
+	}
+}
+
 // TestNotificationError verifies that the Config page shows the last error, and
 // that a test email with the saved settings updates it.
 func TestNotificationError(t *testing.T) {
@@ -133,7 +183,7 @@ func TestNotificationError(t *testing.T) {
 	}
 	test := func(port string) {
 		t.Helper()
-		form := url.Values{"enabled": {"on"}, "name": {saved.Name}, "to": {strings.Join(saved.To, "\n")}, "from": {saved.From},
+		form := url.Values{"enabled": {"on"}, "name": {saved.Name}, "type": {"email"}, "to": {strings.Join(saved.To, "\n")}, "from": {saved.From},
 			"server": {saved.Server}, "port": {port}, "security": {saved.Security}, "username": {saved.Username}}
 		r := httptest.NewRequest(http.MethodPost, "/?id="+saved.ID, strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -174,6 +224,10 @@ func TestChangeNotificationErrors(t *testing.T) {
 		{"invalid port", saved.ID, map[string]string{"port": "0"}, "between 1 and 65535"},
 		{"invalid security", saved.ID, map[string]string{"security": "other"}, "be saved: invalid"},
 		{"password without a username", "", map[string]string{"name": "New", "username": ""}, "Enter a username"},
+		{"unknown type", saved.ID, map[string]string{"type": "test"}, "be saved: invalid"},
+		{"no tenant ID", saved.ID, map[string]string{"type": "microsoft365", "clientID": "a", "clientSecret": "b"}, "Enter the tenant ID"},
+		{"no client ID", saved.ID, map[string]string{"type": "microsoft365", "tenantID": "a", "clientSecret": "b"}, "Enter the client ID"},
+		{"no client secret", saved.ID, map[string]string{"type": "microsoft365", "tenantID": "a", "clientID": "b"}, "Enter the client secret"},
 		{"new server with the saved password", saved.ID, map[string]string{"server": "mail.example.com", "password": ""}, "The mail server was changed"},
 	}
 	for _, tt := range tests {
